@@ -6,6 +6,9 @@ import { ArticleBody } from "@/components/help/RichText";
 import { PublicPage } from "@/components/landing/PublicPage";
 import { LEGAL_DOCS, LEGAL_UPDATED, legalBySlug } from "@/content/legal";
 
+/** A readable, link-safe id for a section heading, so "On this page" links and shared links work. */
+const anchor = (heading: string) => heading.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
 export function generateStaticParams() {
   return LEGAL_DOCS.map((d) => ({ doc: d.slug }));
 }
@@ -22,13 +25,25 @@ export default async function LegalPage({ params }: { params: Promise<{ doc: str
     <PublicPage>
       <h1 className="text-3xl font-semibold tracking-tight">{doc.title}</h1>
       <p className="mt-2 text-sm text-muted">Last updated {LEGAL_UPDATED}</p>
-      <p role="note" className="mt-6 rounded-md border border-warn/60 bg-warn/10 px-4 py-3 text-sm text-warn-text">
-        This document is a draft for legal review. It describes the product as it works today and will be reviewed by qualified counsel before public launch.
-      </p>
+      <p className="mt-5 max-w-[62ch] leading-relaxed text-muted">{doc.summary}</p>
+      {doc.sections.length > 3 ? (
+        <nav aria-label="On this page" className="mt-8 rounded-xl border border-line bg-surface p-5">
+          <p className="text-sm font-semibold">On this page</p>
+          <ol className="mt-3 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
+            {doc.sections.map((s, i) => (
+              <li key={s.heading}>
+                <a href={`#${anchor(s.heading)}`} className="text-primary hover:underline">
+                  {i + 1}. {s.heading}
+                </a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      ) : null}
       <div className="mt-10 space-y-10">
         {doc.sections.map((s) => (
-          <section key={s.heading} aria-labelledby={`h-${s.heading}`}>
-            <h2 id={`h-${s.heading}`} className="mb-3 text-lg font-semibold">
+          <section key={s.heading} aria-labelledby={anchor(s.heading)} className="scroll-mt-24">
+            <h2 id={anchor(s.heading)} className="mb-3 text-lg font-semibold">
               {s.heading}
             </h2>
             <ArticleBody blocks={s.blocks} />

@@ -43,7 +43,8 @@ describe("help content integrity", () => {
     const known = new Set([
       "/app", "/app/transactions", "/app/transactions/new", "/app/accounts", "/app/accounts/new", "/app/budgets", "/app/budgets/new",
       "/app/goals", "/app/goals/new", "/app/bills", "/app/bills/new", "/app/subscriptions", "/app/subscriptions/new", "/app/income", "/app/income/new", "/app/calendar", "/app/debt", "/app/import", "/app/analytics", "/app/forecast",
-      "/contact", "/security", "/forgot-password", "/help",
+      "/contact", "/security", "/forgot-password", "/help", "/app/assistant", "/app/billing", "/app/settings/privacy", "/app/members",
+      "/legal/privacy", "/legal/billing", "/legal/refunds", "/legal/disclaimer",
     ]);
     const check = (href: string, where: string) => expect(known.has(href.split("?")[0]), `${where}: ${href}`).toBe(true);
     for (const d of DESTINATIONS) check(d.href, `destination ${d.label}`);

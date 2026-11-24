@@ -1,20 +1,22 @@
-import { PLANS, TRIAL_DAYS, formatPrice, planName, priceFor } from "@/config/plans";
+import { AI_ALLOWANCE, PLANS, TRIAL_DAYS, formatPrice, planName, priceFor } from "@/config/plans";
+import { BRAND } from "@/config/brand";
 import type { Block } from "./help/articles";
 
 const ONE = PLANS.find((x) => x.id === "pro")!;
-const oneUsd = formatPrice(priceFor(ONE, "year", "USD")!);
+const oneYearlyUsd = formatPrice(priceFor(ONE, "year", "USD")!);
 const oneMonthlyInr = formatPrice(priceFor(ONE, "month")!);
 const oneMonthlyUsd = formatPrice(priceFor(ONE, "month", "USD")!);
-const oneYearly = formatPrice(priceFor(ONE, "year")!);
+const oneYearlyInr = formatPrice(priceFor(ONE, "year")!);
+const FINN = BRAND.assistantName;
+const FREE_AI = AI_ALLOWANCE.free;
+const ONE_AI = AI_ALLOWANCE.pro;
 
 /**
- * Policy text for the product as built today. These are drafts for qualified
- * legal review: they make no compliance claims, and they describe capabilities
- * that are not live yet (bank connections) only as not live. Paid plans and
- * Finn, the AI assistant, are live. Update this file in the same change as any
- * feature that alters what data is collected or shared.
+ * Policy text for the product exactly as it is built today. Every statement here must be true of the code: when a
+ * feature changes what is collected, stored, sent or charged, update this file in the same change. Prices, the trial and
+ * Finn's allowances are read from the plan configuration so the policies cannot disagree with what is offered.
  */
-export const LEGAL_UPDATED = "24 November 2026";
+export const LEGAL_UPDATED = "25 November 2026";
 
 export interface LegalDoc {
   slug: string;
@@ -25,135 +27,303 @@ export interface LegalDoc {
 
 const p = (text: string): Block => ({ t: "p", text });
 const list = (...items: string[]): Block => ({ t: "list", items });
+const note = (text: string): Block => ({ t: "note", text });
 
 export const LEGAL_DOCS: LegalDoc[] = [
   {
     slug: "privacy",
     title: "Privacy Policy",
-    summary: "What FinTrack collects, why, who handles it, and the choices you have.",
+    summary: "Exactly what FinTrack collects, where it is stored, who processes it, what Finn sends to AI providers, and how to export or delete it.",
     sections: [
+      {
+        heading: "The short version",
+        blocks: [
+          list(
+            "You decide what goes into FinTrack. It never connects to your bank, never asks for your bank password and never sees your card number.",
+            "Your records live in a database in Mumbai, India, behind access rules enforced by the database itself, so no other user can read them.",
+            `When you ask ${FINN} about your own money, only the figures that question needs are sent to an AI provider to write the answer. Your name, email, password and payment details are never sent.`,
+            "We do not sell your data, run ads, or use advertising or behavioural analytics trackers.",
+            "You can download everything or delete your account yourself, at any time, on any plan, from Settings, Data and privacy.",
+          ),
+        ],
+      },
       {
         heading: "What we collect",
         blocks: [
+          p("Only what the product needs to work, in these groups:"),
           list(
-            "Account details: your name, email address and a password. Passwords are handled by our authentication provider and are not stored in readable form.",
-            "Financial records you enter: accounts, balances, transactions, categories, budgets and notes. You choose what to enter; FinTrack does not connect to your bank.",
-            "Messages you send to support, including any file you attach.",
-            "Technical data needed to run the service, such as the cookies described in the Cookie Policy and standard server logs.",
+            "Account details: your name, email address and, if you sign in with a password, a password (stored by our authentication provider as a one-way hash, never in readable form). If you sign in with Google or GitHub we receive your name, email address and the fact that the provider verified it, nothing else.",
+            "Optional profile details: a profile photo, a phone number (only if you sign in by SMS or link WhatsApp), your country, currency, timezone and number and date format. Other members of a shared space see your display name only, never your photo or phone number.",
+            "Financial records you enter or import: accounts and their balances, transactions, categories, budgets, savings goals, bills, subscriptions, expected income, loans and notes. You choose what to record.",
+            `Your conversations with ${FINN}: the messages you send and its replies, saved in your account so you can return to them. You can delete any conversation.`,
+            "Files you upload: receipts attached to transactions, your profile photo, and files attached to a support request. They are kept in private storage.",
+            "Billing records, if you subscribe: the plan, the payment provider's subscription and payment references, the amount, currency, date and status, and invoice details. Never your card number, UPI PIN or bank login.",
+            "Support messages you send us, and the Yes/No feedback you give on help articles.",
+            "Technical records: the essential cookies listed in the Cookie Policy, and standard server logs (time, page requested, response code, approximate network address) kept by our hosting provider for security and troubleshooting.",
+            `Usage counters for ${FINN}: for each message, when it was sent, which AI provider and model answered, how many tokens it used and how long it took. These counters do not contain the text of your messages; they exist to enforce fair-use limits and to find faults.`,
           ),
-          p("We do not run advertising or behavioural analytics on the product today. If that changes, this policy and the Cookie Policy will be updated first."),
+        ],
+      },
+      {
+        heading: "Bank statements and their passwords",
+        blocks: [
+          p("When you import a statement in Import and export:"),
+          list(
+            "A CSV file is read on our servers. If you leave the AI option ticked, only the transaction descriptions (never the amounts or balances) are sent to an AI provider to suggest categories.",
+            "A PDF statement's text is sent to an AI provider to list the transactions, because bank PDFs have no standard layout. Every date, amount and description it returns is checked against your file, and anything not found in the file is dropped.",
+            "If the PDF is password protected, the password you type is used only to open the file in memory for that one import. It is not saved, not logged, not shown again and not sent to any AI provider.",
+            "The closing balance printed on the statement is read by our own code, not by an AI, so it can be compared with your account in FinTrack.",
+            "Nothing from the file is added to your records until you review the rows and confirm. The uploaded file itself is not kept after it has been read.",
+          ),
         ],
       },
       {
         heading: "Why we use it",
-        blocks: [list("To provide the service: sign you in, calculate balances, budgets and totals, and show them back to you.", "To keep the service secure and prevent abuse.", "To answer your support requests.", "To meet legal obligations.")],
-      },
-      {
-        heading: "Who handles your data",
         blocks: [
-          p("We use service providers to run FinTrack. Today these are a database, authentication and file-storage provider (Supabase) and a web hosting provider. They process data on our behalf and only to provide those services."),
-          p("Payments for FinTrack One go through Razorpay for customers in India (cards, UPI and net banking) and PayPal for international customers. Card numbers, UPI details and bank logins go to the payment provider and never reach FinTrack. We receive what we need to run your plan: the payment's status, amount, date and the provider's reference."),
-          p("Finn, the money assistant, uses outside AI providers to write its answers. What it sends and to whom is described in the last section of this policy, \"Finn and the AI providers it uses\"."),
-          p("We do not sell your personal data."),
+          list(
+            "To provide the service you asked for: sign you in, calculate balances, budgets, forecasts and reports, and show them only to you and the people you share a space with. This is the basis for almost everything we process.",
+            `To run ${FINN}: to understand what you typed, work out the answer from your records, and write it in plain words.`,
+            "To keep the service and your account secure: detect abuse, enforce rate limits, investigate faults and protect against fraud.",
+            "To bill you and keep the accounting records the law requires, if you subscribe.",
+            "To answer support requests and tell you about changes that affect your account or these policies.",
+          ),
+          p("We do not use your financial records for advertising, we do not build marketing profiles from them, and we do not use them to train AI models."),
         ],
       },
       {
-        heading: "Where data is stored",
-        blocks: [p("Your data is stored with our database provider in the region it is configured for. Our providers may process data in other countries. We will describe transfers more precisely, with the legal basis for them, after legal review.")],
-      },
-      {
-        heading: "Keeping data and deleting it",
+        heading: "Who processes your data for us",
         blocks: [
-          p("We keep your records while your account is open. Your financial history is kept intact on purpose: transactions are reversed, not deleted, so reports stay accurate."),
-          p("To export or delete your data, or to close your account, use [Contact us](/contact) and choose Account. A self-service export and deletion tool is planned and this section will be updated when it ships."),
+          p("We use a small number of service providers. Each processes data only to provide its service to us:"),
+          list(
+            "Supabase: database, sign-in and private file storage. Your records are stored in its Mumbai, India (ap-south-1) region.",
+            "Vercel: hosts the website and the servers that run FinTrack.",
+            "Razorpay (customers in India) and PayPal (customers elsewhere): take payments for FinTrack One. Card, UPI and bank details go straight to them and never reach FinTrack.",
+            `AI providers used by ${FINN} and the statement reader, listed in the next section.`,
+            "Meta (WhatsApp), only if you choose to link WhatsApp to talk to Finn: messages you send there pass through WhatsApp as they would for any chat.",
+          ),
+          p("We do not sell or rent personal data, and we do not share it with anyone else except where the law requires it (for example a valid order from a court or authority), and then only what is required."),
         ],
       },
       {
-        heading: "Your rights",
-        blocks: [p("Depending on where you live you may have rights to access, correct, export or delete your personal data, and to object to or restrict some processing. Contact us to use them. The specific rights and how we handle them will be confirmed after legal review of the laws that apply to our users, including India's data protection law.")],
+        heading: `${FINN} and the AI providers it uses`,
+        blocks: [
+          p(`${FINN} is built so that numbers come from your records and words come from the model. Every amount it states about your money is checked against figures our code calculated before you see it; if it cannot be checked, it is not shown.`),
+          list(
+            "Recording a spend in plain words (\"400 on food\") is understood by our own code and does not go to any AI provider.",
+            `For a question about your own money, ${FINN} sends the provider only the figures that question needs (for example totals by category this month, upcoming bills or progress on a goal) and the last few messages of the conversation. Your name, email, phone number, password and payment details are never sent.`,
+            "Questions about your own money go to Groq, Google (the Gemini API) or Cloudflare (Workers AI), whichever is available.",
+            "A question with nothing about you in it (\"what is a SIP?\") is sent with none of your records, and may also go to Mistral AI or OpenRouter.",
+            "A file you attach to a question is read for that question only and is not stored.",
+            "Answers to general questions, never ones about you, are kept for seven days under a code made from the question, so the same question from someone else can be answered without asking a provider again.",
+            `On the home page, visitors without an account can send ${FINN} two messages. These are treated as general questions, are not saved, and if the visitor then creates an account they count towards that account's allowance.`,
+          ),
+          note(`Google's free Gemini API service, which can receive the figures a question about your own money needs when the other providers are busy, may use what it is sent to improve Google's products. Mistral AI's free plan may do the same, which is why it only ever receives questions with nothing about you in them. If you prefer that none of your figures reach these services, do not ask ${FINN} about your own records: every other part of FinTrack works without it.`),
+        ],
+      },
+      {
+        heading: "Where your data is stored",
+        blocks: [
+          p("Your account and financial records are stored in India, in our database provider's Mumbai region. Some providers we use, including the AI providers and PayPal, may process the specific data sent to them in other countries, under their own security and privacy commitments. We send each one only what it needs for its task."),
+        ],
+      },
+      {
+        heading: "How long we keep it",
+        blocks: [
+          list(
+            "Your records and conversations: while your account is open. Delete a conversation and it is gone from your account immediately.",
+            "Your ledger is append-only while your account is active: a mistake is corrected by a reversal rather than erased, so your history and reports stay accurate.",
+            "When you delete your account, your profile, spaces you own (with all their accounts, transactions, budgets, goals, bills and files), support messages and AI usage history are permanently deleted. Records you added to a space someone else owns stay in that space, because they are part of its shared ledger.",
+            "Billing and invoice records: kept for as long as tax and accounting law requires, even after your account is deleted.",
+            "Cached answers to general questions: seven days.",
+            "Server logs held by our hosting provider: kept for a limited period for security, then deleted by the provider.",
+          ),
+        ],
+      },
+      {
+        heading: "Your rights and choices",
+        blocks: [
+          p("You can do the most important things yourself, at any time and on any plan:"),
+          list(
+            "Download all your data as JSON, or your transactions as CSV, from Settings, Data and privacy, or Import and export.",
+            "Correct your details in Settings, and correct any record by editing or reversing it.",
+            "Delete your account and data from Settings, Data and privacy.",
+            `Stop using ${FINN} at any time; the rest of FinTrack works without it.`,
+          ),
+          p("Under India's Digital Personal Data Protection Act, 2023 and other laws that may apply to you, you may also ask us to confirm what we hold about you, correct or erase it, or nominate someone to exercise your rights if you are unable to. Write to us through [Contact us](/contact) and choose Account; we will reply from the address we have on file and may ask you to confirm the request from your account."),
+        ],
       },
       {
         heading: "Security",
-        blocks: [p("Access to your data is controlled in the database itself, so another user cannot read your records. See [Security and privacy](/security). No system is perfectly secure, and we cannot guarantee absolute security.")],
-      },
-      {
-        heading: "Finn and the AI providers it uses",
         blocks: [
-          p("When you ask Finn about your own money, the figures that question needs (for example totals by category, upcoming bills or progress on a goal) and the last few messages of the chat are sent to an AI provider, which writes the answer. A question that is not about your own money is sent with none of your records. Your password and payment details are never sent."),
           list(
-            "Questions about your own money go to Groq, Google (the Gemini API) or Cloudflare (Workers AI), whichever is available.",
-            "Questions with nothing about you in them may also go to Mistral AI or OpenRouter.",
-            "A file you attach to a question is read for that question only and is not stored.",
-            "Answers to general questions (never ones about you) are kept for seven days under a code made from the question, so the same question from someone else can be answered without asking a provider again.",
-            "Your chats with Finn are saved in your account so you can come back to them, and you can delete any chat.",
+            "Access rules live in the database (row-level security), so a request can only read rows your account is allowed to see, whatever any screen asks for.",
+            "All traffic is encrypted in transit (HTTPS). Passwords are hashed by our authentication provider. Password-reset links work once and expire after an hour.",
+            "Files are kept in private storage and are only readable by members of the space they belong to.",
+            "Payments run on the payment provider's own checkout. FinTrack decides your plan only after the provider confirms a payment on our servers, never from your browser.",
           ),
-          p("Please note: Google's free Gemini API service, which can receive the figures a question about your own money needs when other providers are busy, may use what it is sent to improve Google's products. Mistral AI's free plan may do the same, which is why it is only sent questions with nothing about you in them. If you prefer that none of your figures reach these services, do not ask Finn about your own records; every other part of FinTrack works without Finn."),
+          p("No online service can promise perfect security, and we do not claim any certification. If you find a vulnerability, tell us privately through [Contact us](/contact). More detail: [Security and privacy](/security)."),
         ],
       },
-      { heading: "Contact", blocks: [p("Questions about this policy: [Contact us](/contact).")] },
+      {
+        heading: "Children",
+        blocks: [p("FinTrack is meant for people who can enter a contract where they live (18 in India). We do not knowingly collect data from children. If you believe a child has created an account, contact us and we will delete it.")],
+      },
+      {
+        heading: "Changes to this policy",
+        blocks: [p("When we change what we collect or who processes it, we update this page and its date first. If a change materially affects how your existing data is used, we will tell you in the app or by email before it takes effect.")],
+      },
+      {
+        heading: "Contact and grievances",
+        blocks: [p("For any question, request or complaint about your data, use [Contact us](/contact) and choose Account. You will receive a reference number. We acknowledge requests promptly and aim to resolve them within 15 days. If you are not satisfied with our answer you may also complain to the data protection authority where you live, including the Data Protection Board of India.")],
+      },
     ],
   },
   {
     slug: "terms",
     title: "Terms and Conditions",
-    summary: "The terms that apply when you create a FinTrack account and use its tracking, budgeting and planning tools.",
+    summary: "The agreement between you and FinTrack: what the service does, your responsibilities, plans and payment, Finn, liability and how disputes are handled.",
     sections: [
       {
-        heading: "Using FinTrack",
+        heading: "About these terms",
         blocks: [
-          p("By creating an account you agree to these terms. You must be old enough to form a binding contract where you live, and you must give accurate information."),
-          p("You are responsible for your account and for keeping your password private. Tell us promptly if you think someone else has access."),
+          p(`These terms apply when you create a ${BRAND.name} account or use the website, the app or ${FINN}. By creating an account you agree to them, to the [Privacy Policy](/legal/privacy) and, if you subscribe, to [Pricing and billing](/legal/billing) and the [Refund policy](/legal/refunds). If you do not agree, do not use the service.`),
+        ],
+      },
+      {
+        heading: "What FinTrack is, and is not",
+        blocks: [
+          list(
+            "FinTrack is a personal finance ledger: you record or import your accounts and transactions, and it calculates balances, budgets, bills, goals, forecasts and reports from them.",
+            `${FINN} is an assistant inside FinTrack that records spending from plain words, answers questions from your own records and explains money topics in general terms.`,
+            "FinTrack does not connect to your bank, hold your money, make payments or move money, and it is not a bank, payment service, lender, broker or registered adviser.",
+            "Nothing in FinTrack is financial, investment, tax or legal advice. See the [Financial disclaimer](/legal/disclaimer).",
+          ),
+        ],
+      },
+      {
+        heading: "Your account",
+        blocks: [
+          list(
+            "You must be at least 18, or the age of majority where you live, and able to enter a binding contract.",
+            "Give accurate details and keep your password private. You are responsible for what happens under your account; tell us straight away if you think someone else has used it.",
+            "One person per account. In a shared space, the owner decides who joins and with what role, and is responsible for the people they invite.",
+          ),
         ],
       },
       {
         heading: "Acceptable use",
-        blocks: [list("Do not break the law or help others to.", "Do not try to access other people's data, probe or disrupt the service, or bypass its limits.", "Do not upload malicious files or send abusive messages to support.")],
+        blocks: [
+          p("You agree not to:"),
+          list(
+            "Use FinTrack for anything unlawful, including recording or hiding the proceeds of crime.",
+            "Try to read another person's data, probe or overload the service, get around its limits (including Finn's allowances), or reverse-engineer it beyond what the law allows.",
+            `Use ${FINN} to produce harmful, abusive or misleading content, or try to make it ignore its rules.`,
+            "Upload malicious files, or files you have no right to share.",
+            "Resell, scrape or automate access to the service without our written permission.",
+          ),
+          p("We may limit, suspend or close an account that breaks these rules, and where the breach is serious we may do so without notice."),
+        ],
       },
       {
-        heading: "Your data and our service",
+        heading: "Your data",
         blocks: [
-          p("You own the financial records you enter. You give us permission to store and process them to run the service for you."),
-          p("FinTrack is a tool for recording and understanding your finances. It is not financial advice. See the [Financial disclaimer](/legal/disclaimer)."),
+          p("You own the records you put into FinTrack. You give us permission to store, process and display them only as needed to provide the service to you and the people you share a space with, as described in the Privacy Policy. You can export or delete them at any time."),
+          p("You are responsible for the accuracy of what you record. Balances and reports are only as complete as the records behind them."),
+        ],
+      },
+      {
+        heading: FINN,
+        blocks: [
+          list(
+            `On ${planName("free")}, ${FINN} answers ${FREE_AI.questionsPerWindow} messages in any ${FREE_AI.windowHours} hours (up to ${FREE_AI.questionsPerDay} a day). On ${planName("pro")} it answers ${ONE_AI.questionsPerWindow} every ${ONE_AI.windowHours} hours (up to ${ONE_AI.questionsPerDay} a day). Recording a spend in plain words never counts. These allowances keep the service free to run and may be adjusted with notice.`,
+            `${FINN} asks before it changes your records, except for quick records you have told it to save without asking in its settings. Every entry it adds can be undone.`,
+            `${FINN}'s explanations are general guidance and education. Check anything important before acting on it, and speak to a qualified professional for decisions about investments, tax or borrowing.`,
+          ),
         ],
       },
       {
         heading: "Plans and payment",
-        blocks: [p(`The free plan has no charge. ${planName("pro")} starts with a ${TRIAL_DAYS}-day free trial and then renews monthly or yearly, as you chose. Prices, the trial, renewal and cancellation are shown before you pay and are described in [Pricing and billing](/legal/billing). Refunds are covered by the [Refund policy](/legal/refunds).`)],
+        blocks: [
+          p(`${planName("free")} costs nothing and has no time limit. ${planName("pro")} costs ${oneMonthlyInr} a month or ${oneYearlyInr} a year in India (${oneMonthlyUsd} or ${oneYearlyUsd} elsewhere). First-time subscribers can start with a ${TRIAL_DAYS}-day free trial or pay straight away. Subscriptions renew automatically until cancelled. The full terms, including the trial, renewal, cancellation and promotion codes, are in [Pricing and billing](/legal/billing); refunds are in the [Refund policy](/legal/refunds).`),
+        ],
       },
       {
-        heading: "Availability and changes",
-        blocks: [p("We aim to keep the service available but cannot promise it will always be uninterrupted or error-free. We may change features, with reasonable notice for changes that materially affect you.")],
+        heading: "Availability and changes to the service",
+        blocks: [
+          p("We work to keep FinTrack available and correct, but we cannot promise it will always be uninterrupted or free of errors, and some features depend on third parties (such as AI providers) that may be unavailable at times. We may add, change or remove features. If a change materially reduces what you have paid for, we will tell you in advance and you may cancel."),
+        ],
       },
       {
         heading: "Ending your account",
-        blocks: [p("You can stop using FinTrack at any time and ask us to close your account through [Contact us](/contact). We may suspend or end accounts that break these terms.")],
+        blocks: [
+          p("You can delete your account at any time from Settings, Data and privacy. Deleting an account cancels its subscription's future renewals. We may close an account that breaks these terms. Sections about liability, disputes and your data survive the end of the agreement."),
+        ],
       },
       {
-        heading: "Liability and disputes",
-        blocks: [p("Nothing in these terms limits rights you have by law that cannot be limited. The extent to which we limit our liability, the governing law and how disputes are resolved will be set out here once confirmed by legal review.")],
+        heading: "Liability",
+        blocks: [
+          list(
+            "FinTrack is provided as it is and as available. To the extent the law allows, we do not give warranties that it will meet every need or that every calculation from incomplete records will match your bank.",
+            "We are not liable for decisions you make using FinTrack or Finn, for losses caused by records that are incomplete or wrong, or for indirect or consequential losses such as lost profits or opportunities.",
+            "Our total liability to you for any claim is limited to the amount you paid us in the twelve months before the claim, or ₹1,000 if you paid nothing.",
+            "Nothing in these terms limits liability that cannot be limited by law, including for fraud, or your rights as a consumer.",
+          ),
+        ],
       },
+      {
+        heading: "Governing law and disputes",
+        blocks: [
+          p("These terms are governed by the laws of India. If something goes wrong, contact us first through [Contact us](/contact): most problems are resolved quickly that way. If a dispute cannot be resolved within 30 days, it may be taken to the courts of India with jurisdiction, and you keep any right to approach a consumer forum."),
+        ],
+      },
+      {
+        heading: "Changes to these terms",
+        blocks: [p("We may update these terms as the product changes. We update the date at the top first, and for changes that materially affect you we give notice in the app or by email at least 14 days before they apply. Continuing to use FinTrack after that means you accept the new terms; if you do not, you may delete your account.")],
+      },
+      { heading: "Contact", blocks: [p("Questions about these terms: [Contact us](/contact). You will receive a reference number for every request.")] },
     ],
   },
   {
     slug: "refunds",
     title: "Refund Policy",
-    summary: "How refunds work for paid plans, once they are available.",
+    summary: "When FinTrack One is refunded, when it is not, and how to ask: free trials, cancellations, duplicate charges and unrecognised payments.",
     sections: [
       {
-        heading: "The free plan",
-        blocks: [p("The free plan costs nothing, so there is nothing to refund.")],
+        heading: "In short",
+        blocks: [
+          list(
+            `Cancel during the ${TRIAL_DAYS}-day free trial and you are never charged.`,
+            "Cancel after a charge and you keep FinTrack One until the end of the period you paid for; it simply does not renew.",
+            "Charged twice, charged after you cancelled, or charged by mistake? We refund it in full once verified.",
+            "Where consumer law gives you a stronger right, that right applies.",
+          ),
+        ],
       },
       {
-        heading: "Paid plans",
+        heading: "The free plan and the free trial",
         blocks: [
-          p(`${planName("pro")} starts with a ${TRIAL_DAYS}-day free trial. If you cancel before the trial ends you are not charged. This is how refunds work after a charge:`),
+          p(`${planName("free")} costs nothing, so there is nothing to refund. The ${planName("pro")} trial costs nothing either: cancel in Settings, Plan and billing before it ends and no charge is made.`),
+          p("In India, setting up card or UPI autopay can show a small authorisation of up to ₹5. It is not a purchase, it is not kept, and your bank releases or refunds it automatically."),
+        ],
+      },
+      {
+        heading: "After a charge",
+        blocks: [
           list(
-            "Refund requests are reviewed under these terms and the law that applies to you. Where consumer law gives you a right, that right comes first.",
-            "A duplicate charge, where you were billed twice for the same period, is investigated and refunded once verified.",
-            "If you see a charge you did not authorise, tell us through [Contact us](/contact) and we will investigate.",
-            "Cancelling stops future renewals. It does not automatically refund a billing period that has already been charged.",
+            "Renewal charges are for the coming month or year. Cancelling stops the next renewal; it does not refund the period that has already started, and you keep full access until it ends.",
+            "If a fault on our side stopped you using FinTrack One for a significant part of a paid period, tell us and we will refund or extend that period.",
           ),
-          p("How long a refund takes to reach you depends on your bank and the payment provider."),
+        ],
+      },
+      {
+        heading: "Charges we always refund",
+        blocks: [list("A duplicate charge for the same period.", "A charge made after you cancelled.", "A charge for the wrong amount or currency.", "A payment you did not authorise, after we have checked it with the payment provider.")],
+      },
+      {
+        heading: "How to ask for a refund",
+        blocks: [
+          { t: "steps", items: ["Open [Contact us](/contact) and choose Billing.", "Tell us the date and amount of the charge and, if you have it, the invoice number from Settings, Plan and billing.", "You get a reference number straight away, and we confirm the outcome as soon as we have checked the charge with the payment provider."] },
+          p("Refunds go back to the original payment method through Razorpay or PayPal. Once issued, Razorpay refunds usually reach you in 5 to 7 working days and PayPal refunds in up to 5 working days, depending on your bank."),
         ],
       },
     ],
@@ -161,49 +331,79 @@ export const LEGAL_DOCS: LegalDoc[] = [
   {
     slug: "cookies",
     title: "Cookie Policy",
-    summary: "The cookies and browser storage FinTrack uses, and why.",
+    summary: "Every cookie and browser storage item FinTrack sets, what each one does and how long it lasts. No advertising or analytics cookies.",
     sections: [
       {
-        heading: "What we set",
+        heading: "Our approach",
+        blocks: [p("FinTrack sets only what it needs to work and to remember a few choices you make. There are no advertising, analytics or third-party tracking cookies. The payment providers' checkout windows (Razorpay, PayPal) set their own cookies while you are paying, under their own policies.")],
+      },
+      {
+        heading: "Cookies",
         blocks: [
-          p("FinTrack uses only what it needs to work. There are no advertising or analytics cookies today."),
-          {
-            t: "list",
-            items: [
-              "sb-budgetbuddy-auth-token (cookie, essential): keeps you signed in. It lasts until you log out or the session ends.",
-              "bb-recovery (cookie, essential, 15 minutes): set only after you open a valid password-reset link, so only that session can set a new password.",
-              "bb-last-provider (cookie, convenience, 180 days): remembers whether you last signed in with email or Google on this device, to show a hint on the login page. It stores no email address.",
-              "bb-theme (browser storage, convenience): remembers your light, dark or device theme choice.",
-            ],
-          },
+          list(
+            "sb-budgetbuddy-auth-token (essential): keeps you signed in. It lasts until you log out or your session expires.",
+            "bb-recovery (essential, 15 minutes): set only after you open a valid password-reset link, so that only that session can set a new password.",
+            "bb-space (essential, 1 year): remembers which of your spaces (for example personal or household) you last opened.",
+            "bb-last-provider (convenience, 180 days): remembers whether you last signed in with email, phone, Google or GitHub on this device, to show a hint on the login page. It stores no email address.",
+            "bb-finn-try (essential for the home page demo, 30 days): a signed counter of the two messages a visitor can send Finn without an account, so they can be counted towards an account created afterwards. It holds only the count.",
+          ),
         ],
       },
       {
+        heading: "Browser storage",
+        blocks: [list("bb-theme (local storage): your light, dark or device theme choice.", "bb-nav-last (session storage): the last page you opened in the app, used for the Back button. Cleared when you close the tab.")],
+      },
+      {
         heading: "Your choices",
-        blocks: [p("The essential items are needed for the service to work, so they are not optional while you are signed in. You can clear cookies and browser storage in your browser settings; you will be signed out and your theme resets to light. If we add optional cookies later, we will ask for your consent first.")],
+        blocks: [p("Essential cookies are needed for sign-in and security, so they cannot be switched off while you use the app. You can clear cookies and storage in your browser at any time: you will be signed out and your theme resets. If we ever add optional cookies, we will ask for your consent first and list them here.")],
       },
     ],
   },
   {
     slug: "billing",
     title: "Pricing and Billing",
-    summary: "The FinTrack Free and FinTrack One plans, their prices, and how billing will work once paid plans are available.",
+    summary: "FinTrack Free and FinTrack One: prices in INR and USD, the optional free trial, paying straight away, renewal, cancellation and promotion codes.",
     sections: [
       {
-        heading: "Plans",
+        heading: "Plans and prices",
         blocks: [
-          p(`${planName("free")} costs nothing. ${planName("pro")} is billed monthly (${oneMonthlyInr} in India, or ${oneMonthlyUsd} elsewhere) or yearly (${oneYearly} in India, or ${oneUsd} elsewhere), as you choose. Prices are shown on the [home page](/#pricing) in the currency they are charged in, and you will see the final amount before you pay.`),
+          list(
+            `${planName("free")}: ₹0, with no time limit and no card needed. Accounts, transactions, budgets, goals, bills, CSV and PDF import, exports and ${FINN} (${FREE_AI.questionsPerWindow} messages every ${FREE_AI.windowHours} hours).`,
+            `${planName("pro")}: ${oneMonthlyInr} a month or ${oneYearlyInr} a year in India; ${oneMonthlyUsd} a month or ${oneYearlyUsd} a year elsewhere. Adds forecasting and what-if scenarios, ${FINN} with ${ONE_AI.questionsPerWindow} messages every ${ONE_AI.windowHours} hours, advanced analytics and reports, smart categorisation, larger imports and automation rules.`,
+          ),
+          p("The exact amount and currency are always shown before you confirm a payment."),
         ],
       },
       {
-        heading: "The free trial and renewal",
+        heading: "Start with a free trial, or pay now",
+        blocks: [
+          p("If you have never subscribed before, checkout offers you a choice:"),
+          list(
+            `Free trial: ${TRIAL_DAYS} days of ${planName("pro")} with nothing charged today. You add a payment method so the plan can continue; on day ${TRIAL_DAYS} the price of the plan you chose is charged automatically, unless you cancel first.`,
+            `Start now: pay the first month or year today and ${planName("pro")} is active straight away.`,
+          ),
+          p("The trial is once per person. If you have subscribed before, checkout goes straight to paying."),
+        ],
+      },
+      {
+        heading: "Renewal and cancellation",
         blocks: [
           list(
-            `${planName("pro")} starts with a ${TRIAL_DAYS}-day free trial. Nothing is charged when you start it.`,
-            `When the ${TRIAL_DAYS} days end, the price of the plan you chose (monthly or yearly) is charged automatically to the payment method you added, and then every month or year until you cancel.`,
-            "Cancel any time in Settings, Plan and billing. Cancel before the trial ends and you are not charged. After a charge, you keep access until the end of the year you paid for.",
-            "In India, setting up a card or UPI autopay may involve a small authorisation charge of up to ₹5, which is refunded. It is not a purchase.",
-            "One free trial per person.",
+            "Subscriptions renew automatically at the end of each month or year, at the price shown when you subscribed, until you cancel.",
+            "Cancel any time in Settings, Plan and billing. Cancelling during a trial means you are never charged. Cancelling after a charge stops the next renewal, and you keep access until the end of the period you paid for.",
+            "If a renewal payment fails, we and the payment provider will retry for a short time; if it keeps failing, your account returns to the free plan with all your data intact.",
+            "If we ever change the price, existing subscribers are told at least 30 days in advance and can cancel before the new price applies.",
+          ),
+        ],
+      },
+      {
+        heading: "How payment works",
+        blocks: [
+          list(
+            "Customers in India pay in INR through Razorpay (UPI, cards and net banking). Customers elsewhere pay in USD through PayPal.",
+            "You pay on the provider's own secure checkout. Card, UPI and bank details never reach FinTrack.",
+            "In India, setting up autopay can show a small authorisation of up to ₹5, which is refunded. It is not a purchase.",
+            `Your plan changes only after our servers confirm the payment with the provider. Every payment gets an invoice in Settings, Plan and billing that you can print or save as a PDF.`,
           ),
         ],
       },
@@ -211,48 +411,49 @@ export const LEGAL_DOCS: LegalDoc[] = [
         heading: "Promotion codes",
         blocks: [
           list(
-            "A promotion code can give a longer free trial. It applies only to new subscribers, only once per person, and only to the plans and dates stated with the code.",
-            "A code has no cash value, cannot be combined with another, and is applied when you start the trial. We may withdraw a code that is abused.",
+            "A promotion code can give a longer free trial. It applies to new subscribers only, once per person, and only to the plans and dates stated with it.",
+            "Codes have no cash value, cannot be combined, and must be entered at checkout. We may withdraw a code that is being misused.",
           ),
         ],
       },
       {
-        heading: "How billing works",
-        blocks: [
-          list(
-            "Customers in India are billed in INR through Razorpay. International customers are billed through PayPal in a supported currency.",
-            "Which provider applies is decided by us from your billing details, not guessed from your browser.",
-            "We never silently change the currency you are charged in.",
-            `Whether you have ${planName("pro")} is decided by our servers after the payment provider confirms payment, never by your browser.`,
-            "You can cancel at any time. Cancelling stops future renewals; see the [Refund policy](/legal/refunds).",
-          ),
-        ],
-      },
-      {
-        heading: "Always free",
-        blocks: [p("Exporting your data, deleting your account and the security controls are never behind a paywall.")],
+        heading: "Always free, on every plan",
+        blocks: [p("Exporting your data, deleting your account, security controls and recording spending with Finn are never behind a paywall.")],
       },
     ],
   },
   {
     slug: "disclaimer",
     title: "Financial Disclaimer",
-    summary: "What FinTrack is and is not: a tool for tracking and planning, not financial, tax or investment advice.",
+    summary: "What FinTrack and Finn are and are not: tools for tracking and planning, not investment, tax or legal advice, and not a SEBI-registered adviser.",
     sections: [
       {
         heading: "Not financial advice",
-        blocks: [p("FinTrack helps you record, organise and understand your own finances. It does not provide investment, tax, legal or other professional advice, and nothing in it is a recommendation to buy or sell anything. Speak to a qualified professional for advice about your situation.")],
+        blocks: [
+          p("FinTrack helps you record, organise and understand your own money. It does not provide investment, tax, legal, insurance or credit advice, and nothing in it is a recommendation to buy, sell or hold anything. For decisions about your situation, speak to a qualified professional."),
+        ],
       },
       {
-        heading: "Your numbers come from you",
+        heading: `About ${FINN}`,
         blocks: [
-          p("Balances and totals are calculated from the records you enter. They are not connected to your bank and may differ from your bank or card statements until everything is recorded. Do not rely on them to confirm what a lender or bank says you owe or hold."),
-          p("Estimates and forecasts, where we provide them, are labelled as estimates. They are based on stated assumptions and are not guarantees of what will happen."),
+          list(
+            `${FINN} gives general guidance and education: budgeting, saving, managing debt, planning for goals and how financial products work.`,
+            `${FINN} is not a SEBI-registered investment adviser or research analyst. It does not recommend specific stocks, mutual funds, insurance policies or other products, and it does not predict markets.`,
+            "Calculations such as EMIs, SIP growth or savings plans are worked out by code from the figures and assumptions shown. Returns used in projections are assumptions, not promises.",
+            `For tax filing, large borrowing or investment decisions, ${FINN} will suggest you speak to a qualified professional, and you should.`,
+          ),
+        ],
+      },
+      {
+        heading: "Your numbers come from your records",
+        blocks: [
+          p("Balances, totals and reports are calculated from the records you enter or import. FinTrack is not connected to your bank, so its figures can differ from your bank or card until everything is recorded. When you import a statement that prints a closing balance, FinTrack shows you any difference and lets you match it. Do not rely on FinTrack to confirm what a bank or lender says you hold or owe."),
+          p("Forecasts and estimates are labelled as estimates, with their assumptions shown. They describe what could happen if the assumptions hold, not what will happen."),
         ],
       },
       {
         heading: "Your responsibility",
-        blocks: [p("You are responsible for decisions you make using FinTrack. We take care to calculate correctly, and we want to know if you find a mistake: [Contact us](/contact).")],
+        blocks: [p("You decide what to do with your money. We take great care that every calculation is correct, and every figure Finn states about your money is checked against your records before it is shown. If you ever find a figure that looks wrong, tell us through [Contact us](/contact) and we will look into it.")],
       },
     ],
   },
