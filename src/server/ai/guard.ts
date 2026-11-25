@@ -100,28 +100,56 @@ const VERBS: Record<ChangeKind, string> = {
   create: "created",
 };
 const ALL_VERBS = Object.values(VERBS).join("|");
-const DEL_VERBS = "deleted|removed|cleared|erased|wiped|purged";
+const DEL_UPD = `${VERBS.delete}|${VERBS.update}`;
+
+/**
+ * What counts as a claim, and what does not.
+ *
+ * A claim is Finn saying that IT changed something, or that something of the person's was changed in this conversation:
+ *   - first person: "I have deleted", "I've saved that", "Finn has recorded it"
+ *   - passive, about their records: "all your transactions have been deleted", "Your entry was updated", "it is now removed"
+ * True statements about the past, about the person, or about what to do are not claims and are left alone:
+ *   "You saved ₹2,000 more than last month", "If you save ₹5,000 a month you reach it in 20 months",
+ *   "You deleted nothing this month", "To delete a budget, open Budgets", "Your chai was recorded on 24 Nov".
+ * The subject decides: only "I" / "Finn", or a passive sentence about "your ..." / "it" / "all ...", is checked.
+ */
 
 /** Filler that can sit between "I" and the verb: "I have just deleted", "I went ahead and saved". */
 const FILL = String.raw`(?:'ve|\s+have|\s+has|\s+had|\s+just|\s+now|\s+already|\s+successfully|\s+also|\s+then|\s+went ahead and|\s+go ahead and|\s+gone ahead and)*`;
-/** "I have deleted", "I've saved", "Finn has recorded". The subject is Finn itself, never "you saved". */
-const I_DID = new RegExp(String.raw`\b(?:I|Finn)${FILL}\s+(${ALL_VERBS})\b`, "i");
-/** "have been removed", "has all been cleared": something was taken away. */
-const PASSIVE_DEL = new RegExp(
-  String.raw`\b(?:has|have|had)\s+(?:(?:now|all|just|successfully|already)\s+)*been\s+(?:(?:now|all|successfully|permanently|completely)\s+)*(${DEL_VERBS})\b|\b(?:was|were|is|are)\s+(?:(?:successfully|now|all|permanently|completely)\s+)*(${DEL_VERBS})\b`,
-  "i",
+/** "I have deleted", "I've saved", "Finn has recorded". Never "you saved". "I added up your spending" is arithmetic, not an entry. */
+const I_DID = new RegExp(
+  String.raw`\b(?:I|Finn)${FILL}\s+(${ALL_VERBS})\b(?!\s+(?:up|together|you\b|my mind|the (?:amounts?|figures?|numbers?)))`,
+  "gi",
 );
-/** "has now been saved", "is now updated": a change said to have just happened. */
+/** The things a passive claim is about: their records, or a pronoun standing for them. */
+const SUBJECT = String.raw`\b(?:your|the|this|that|those|these|all|every|each|both|it|they|everything)\b[^.!?]{0,60}?`;
+/** "have been removed", "has all been cleared", "was updated", "were deleted": a change to something of theirs. */
+const PASSIVE_CHANGE = new RegExp(
+  String.raw`${SUBJECT}\b(?:has|have|had)\s+(?:(?:now|all|just|successfully|already)\s+)*been\s+(?:(?:now|all|successfully|permanently|completely)\s+)*(${DEL_UPD})\b|${SUBJECT}\b(?:was|were)\s+(?:(?:successfully|now|all|permanently|completely)\s+)*(${DEL_UPD})\b`,
+  "gi",
+);
+/** "has been saved", "has now been recorded": a save said to have just happened. "Your chai was recorded on 24 Nov" is a ledger fact. */
+const PASSIVE_SAVE = new RegExp(
+  String.raw`${SUBJECT}\b(?:has|have|had)\s+(?:(?:now|all|just|successfully|already)\s+)*been\s+(?:(?:successfully|permanently)\s+)?(${VERBS.save}|${VERBS.create})\b`,
+  "gi",
+);
+/** "is now deleted", "are now updated". */
 const PASSIVE_NOW = new RegExp(
-  String.raw`\b(?:has|have|had|is|are)\s+(?:(?:now|just|all|successfully)\s+)+(?:been\s+)?(?:(?:successfully|permanently)\s+)?(${ALL_VERBS})\b`,
-  "i",
+  String.raw`${SUBJECT}\b(?:is|are)\s+(?:(?:now|just|successfully)\s+)+(?:been\s+)?(${ALL_VERBS})\b`,
+  "gi",
 );
-/** "your history is now empty". */
+/** A date or period: "since 14 Nov", "last month". A save described with one is a statement about the ledger, not a new action. */
+const TIME_ANCHOR =
+  /\b(?:since|between|during|over the|last (?:month|week|year)|this (?:month|week|year)|in (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*|on \d{1,2}\b|\d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*)\b/i;
+/** "your history is now empty", "the list is gone". */
 const EMPTY_STATE =
-  /\b(?:is|are)\s+(?:now\s+)?(?:completely\s+)?(?:empty|gone)\b|\bnow empty\b|\bnothing (?:is )?left\b|\bfresh start\b|\bclean slate\b/i;
+  /\b(?:history|records?|transactions?|entries|ledger|data|list)\b[^.!?]{0,20}?\b(?:is|are)\s+(?:now\s+)?(?:completely\s+)?(?:empty|gone)\b|\b(?:is|are) now empty\b/i;
 /** "Done." "All set." on their own. */
 const BARE_DONE =
   /^\s*(?:done|all done|all set|sorted|completed|finished)\s*[.!]*\s*$/i;
+/** A negation just before the verb makes it a statement of what did NOT happen: "I have not deleted", "nothing was removed". */
+const NEGATED =
+  /\b(?:not|never|no|nothing|none|cannot|can't|can not|could not|couldn't|unable to|won't|didn't|did not|haven't|hasn't|hadn't|isn't|aren't|wasn't|weren't)\b[^.!?]{0,40}$/i;
 
 function kindOf(verb: string): ChangeKind {
   const v = verb.toLowerCase();
@@ -148,21 +176,35 @@ export function findActionClaims(
   for (const sentence of text.split(/(?<=[.!?])\s+|\n+/)) {
     const s = sentence.trim();
     if (!s) continue;
-    // A question or a statement of what Finn cannot or will not do is not a claim.
+    // A question is not a claim.
     if (s.endsWith("?")) continue;
+    const anchored = TIME_ANCHOR.test(s);
+    const hit = (re: RegExp, skipAnchored = false) => {
+      if (skipAnchored && anchored) return false;
+      for (const m of s.matchAll(re)) {
+        const verb = m.slice(1).find(Boolean);
+        if (!verb) continue;
+        const verbAt = (m.index ?? 0) + m[0].toLowerCase().lastIndexOf(verb.toLowerCase());
+        // Only a negation shortly BEFORE the verb clears it: "you can't undo it" after a claim does not.
+        if (NEGATED.test(s.slice(0, verbAt))) continue;
+        if (!backed.has(kindOf(verb))) return true;
+      }
+      return false;
+    };
     if (
-      /\b(cannot|can't|can not|could not|couldn't|unable|not able|won't|will not|never|do not|don't|did not|didn't|nothing (?:was|has been|had been)|not been)\b/i.test(
-        s,
-      )
-    )
-      continue;
-    const m = I_DID.exec(s) ?? PASSIVE_DEL.exec(s) ?? PASSIVE_NOW.exec(s);
-    if (m) {
-      const verb = m.slice(1).find(Boolean);
-      if (verb && !backed.has(kindOf(verb))) out.push(s);
+      hit(I_DID) ||
+      hit(PASSIVE_CHANGE) ||
+      hit(PASSIVE_SAVE, true) ||
+      hit(PASSIVE_NOW)
+    ) {
+      out.push(s);
       continue;
     }
-    if ((EMPTY_STATE.test(s) || BARE_DONE.test(s)) && backed.size === 0)
+    if (
+      (EMPTY_STATE.test(s) || BARE_DONE.test(s)) &&
+      backed.size === 0 &&
+      !NEGATED.test(s)
+    )
       out.push(s);
   }
   return out;
