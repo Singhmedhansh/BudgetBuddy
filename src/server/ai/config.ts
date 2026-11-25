@@ -14,7 +14,8 @@
  *   AI_<FEATURE>_<PROVIDER>_MODEL   per-feature override, e.g. AI_ASSISTANT_GEMINI_MODEL
  *   AI_KEYS_INDEPENDENT_QUOTA=true  only if each key is in a separate project / organisation
  *   AI_REQUESTS_PER_HOUR, AI_TOKENS_PER_DAY, AI_MAX_OUTPUT_TOKENS, AI_MAX_QUESTION_CHARS   per-person limits
- *   AI_TIMEOUT_MS (one provider call, default 7000), AI_DEADLINE_MS (the whole question, default 15000)
+ *   AI_TIMEOUT_MS (one provider call: first token and the gap between chunks, default 7000), AI_DEADLINE_MS (the whole question, default 15000)
+ *   AI_HEAVY_TIMEOUT_MS (20000) and AI_HEAVY_DEADLINE_MS (35000): the same two limits for an attached statement or a long plan
  */
 export type ProviderId =
   "gemini" | "groq" | "cloudflare" | "mistral" | "openrouter";
@@ -174,6 +175,12 @@ export interface AiConfig {
     timeoutMs: number;
     /** The whole question, across every provider, retry and fallback. Nothing runs past it. */
     deadlineMs?: number;
+    /**
+     * Heavy requests (an attached statement, or a long plan) read a lot and write a lot, so they get a longer silence
+     * limit per provider and a longer overall deadline. Both stay under the 60 s function limit of /api/finn/ask.
+     */
+    heavyTimeoutMs?: number;
+    heavyDeadlineMs?: number;
   };
 }
 
@@ -233,6 +240,8 @@ export function readAiConfig(
       maxQuestionChars: int(env.AI_MAX_QUESTION_CHARS, 600, 20, 4000),
       timeoutMs: int(env.AI_TIMEOUT_MS, 7_000, 2_000, 30_000),
       deadlineMs: int(env.AI_DEADLINE_MS, 15_000, 3_000, 50_000),
+      heavyTimeoutMs: int(env.AI_HEAVY_TIMEOUT_MS, 20_000, 2_000, 40_000),
+      heavyDeadlineMs: int(env.AI_HEAVY_DEADLINE_MS, 35_000, 5_000, 55_000),
     },
   };
 }

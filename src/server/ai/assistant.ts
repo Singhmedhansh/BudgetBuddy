@@ -308,7 +308,17 @@ export async function ask(
 
   // One deadline for the whole question, across every provider, retry and fallback. It also fires when the person leaves.
   const deadline = new AbortController();
-  const deadlineMs = deps.deadlineMs ?? config.limits.deadlineMs ?? 15_000;
+  // Plain chat gets 7 s to a first token inside 15 s overall. A request with an attached statement, or one that asks for a
+  // long plan, is given more room: 20 s per provider inside 35 s overall (still under the route's 60 s limit).
+  const heavy = isHeavyRequest(q, Boolean(deps.document));
+  const deadlineMs =
+    deps.deadlineMs ??
+    (heavy
+      ? (config.limits.heavyDeadlineMs ?? 35_000)
+      : (config.limits.deadlineMs ?? 15_000));
+  const providerTimeoutMs = heavy
+    ? (config.limits.heavyTimeoutMs ?? 20_000)
+    : config.limits.timeoutMs;
   const timer = setTimeout(() => deadline.abort("deadline"), deadlineMs);
   const leave = () => deadline.abort("aborted");
   if (deps.signal?.aborted) leave();
@@ -422,6 +432,7 @@ export async function ask(
         ? Math.min(config.limits.maxOutputTokens, 280)
         : config.limits.maxOutputTokens,
       signal: deadline.signal,
+      timeoutMs: providerTimeoutMs,
     };
     let out: RouterResult;
     let firstText = false;
@@ -618,6 +629,15 @@ export async function ask(
       visuals,
     };
   }
+}
+
+/** Asks for a plan, a schedule or a detailed walk-through: a long answer, which needs longer than a quick reply. */
+const LONG_PLAN =
+  /\b(plan|roadmap|schedule|step[- ]by[- ]step|in detail|detailed|month[- ]by[- ]month|strategy|walk me through)\b/i;
+
+/** An attached statement or a long-plan question gets the longer time limits. */
+export function isHeavyRequest(question: string, hasDocument: boolean): boolean {
+  return hasDocument || LONG_PLAN.test(question);
 }
 
 /** Streams through the gateway, or, when a test supplies its own generate, calls it once and passes the whole text on. */

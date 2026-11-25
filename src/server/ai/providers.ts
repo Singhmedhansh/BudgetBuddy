@@ -94,8 +94,10 @@ async function sendStream(
   req: CompletionRequest,
   onEvent: (json: unknown) => void,
 ): Promise<void> {
-  // The provider must answer, and then keep sending, within one provider timeout each time. The whole question is bounded
-  // separately by req.signal (the deadline), so a long answer is not cut off just for being long.
+  // How the per-provider timeout (AI_TIMEOUT_MS, 7 s) applies to a stream: it is a limit on SILENCE, not on length. The
+  // first token must arrive within it, and after that no gap between chunks may be longer than it. A long answer that
+  // keeps flowing is not cut off for being long; the total time is bounded separately by req.signal (the overall deadline).
+  // Without a stream (complete), the same number is the limit on the whole call.
   const stall = req.timeoutMs ?? STREAM_TIMEOUT;
   const ctl = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -120,8 +122,15 @@ async function sendStream(
     );
   }
   if (!res.ok || !res.body) {
-    clearTimeout(timer);
-    const body = await res.text().catch(() => "");
+    // The timer stays armed while the error body is read: a provider that sends headers and then stalls must not hang this.
+    let body = "";
+    try {
+      body = await res.text();
+    } catch {
+      /* an unreadable body is an empty one */
+    } finally {
+      clearTimeout(timer);
+    }
     throw new ProviderError(
       kindFromStatus(res.status || 502, body),
       retryAfterMs(res.headers.get("retry-after")),

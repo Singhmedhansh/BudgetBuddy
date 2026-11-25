@@ -223,8 +223,9 @@ function Chat({
     const ctl = new AbortController();
     inflight.current = ctl;
     const slowTimer = window.setTimeout(() => setSlow(true), 8_000);
-    // Finn's own deadline is 15 seconds. This is only a backstop for a connection that has gone silent.
-    const giveUp = window.setTimeout(() => ctl.abort("slow"), 25_000);
+    // Finn's own deadline is 15 seconds, or 35 for an attached file or a long plan. This is only a backstop for a connection
+    // that has gone silent, so it sits above both.
+    const giveUp = window.setTimeout(() => ctl.abort("slow"), 45_000);
     const fail = (
       message: string,
       lim?: typeof limit,
