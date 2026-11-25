@@ -1,4 +1,5 @@
 import { detectCalculation } from "./calculators";
+import { finnFlag } from "./flags";
 import { targetAmount, type Facts } from "./grounding";
 
 /**
@@ -43,8 +44,8 @@ export function isGeneralQuestion(question: string, earlier = ""): boolean {
   if (
     FIRST.test(text) ||
     PERSONAL_TOPIC.test(text) ||
-    HINGLISH_FIRST.test(text) ||
-    HINGLISH_TOPIC.test(text)
+    (finnFlag("FINN_HINGLISH_ROUTING") &&
+      (HINGLISH_FIRST.test(text) || HINGLISH_TOPIC.test(text)))
   )
     return false;
   if (detectCalculation(question)) return true;

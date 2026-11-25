@@ -4,6 +4,7 @@ import { expensePosting, incomePosting } from "@/domain/ledger";
 import { parseAmount } from "@/domain/money";
 import { localDate, occurredAtForDate, startOfLocalDay } from "@/domain/period";
 import { atLeast, type requireSpace } from "@/server/context";
+import { finnFlag } from "./flags";
 import { friendlyDbError, persistPosting } from "@/server/ledger-write";
 import { dayWindow, hashKey, hourWindow, withinLimit } from "@/server/rate-limit";
 
@@ -143,7 +144,7 @@ export async function executeFinnAction(
       merchant: a.merchant,
       // The person's own words ("chai"), which is what the Transactions page shows. Whether Finn added it is recorded in the
       // key's prefix, not in the visible text.
-      description: cleanNote(a.note),
+      description: finnFlag("FINN_KEEP_WORDS") ? cleanNote(a.note) : "Added by Finn",
       clientKey: a.clientKey,
       keyPrefix: "finn",
     });

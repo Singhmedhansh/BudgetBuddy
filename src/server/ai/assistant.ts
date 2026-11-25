@@ -22,6 +22,8 @@ import {
   type RouterResult,
 } from "./router";
 import { SentenceVerifier } from "./stream";
+import { finnFlag } from "./flags";
+import { detectLanguage, noteUnrecognised } from "./language";
 import { trimTruncated } from "./text-shape";
 import { reconcileWithVisuals, visualsNote } from "./reconcile";
 import { cacheKey, type AnswerCache } from "./answer-cache";
@@ -244,6 +246,9 @@ export async function ask(
   const earlier = earlierText(history);
   const general =
     Boolean(deps.region) && !deps.document && isGeneralQuestion(q, earlier);
+  // A Hindi or Hinglish message that reaches here as a general question was not recognised as one about their records
+  // (anything to record has already been taken as a card). Counted by language only, never with its text.
+  if (general) noteUnrecognised(detectLanguage(q));
   const calc = general ? detectCalculation(q) : null;
   const cache =
     general && !calc && history.length === 0 && q.length <= 240
@@ -409,6 +414,7 @@ export async function ask(
     const shown = general ? facts : pruneFacts(facts, q, earlier);
     facts = shown;
     // The pictures are decided now, before the model writes, so it is told what will be shown and its words match it.
+    const chartAgreement = finnFlag("FINN_CHART_AGREEMENT");
     const planned = visualsFor(general ? "G" : "A", facts, allFacts);
 
     // Only the last few turns are sent, capped in length, so a long conversation cannot inflate cost.
@@ -419,11 +425,11 @@ export async function ask(
       system: general
         ? generalPrompt(facts, {
             brief: deps.brief,
-            visualsNote: visualsNote(planned),
+            visualsNote: chartAgreement ? visualsNote(planned) : undefined,
           })
         : systemPrompt(facts, {
             brief: deps.brief,
-            visualsNote: visualsNote(planned),
+            visualsNote: chartAgreement ? visualsNote(planned) : undefined,
           }),
       ...(general ? { general: true } : {}),
       ...(general && !facts.calculation ? { tier: "light" as const } : {}),
@@ -484,7 +490,8 @@ export async function ask(
     }
 
     // The model stopped because it ran out of room: never show an answer that ends mid-sentence or mid-list.
-    if (out.truncated) out = await completeCutOff(out, req);
+    if (out.truncated && finnFlag("FINN_TRUNCATION_HANDLING"))
+      out = await completeCutOff(out, req);
 
     let outcome: AssistantOutcome;
     try {
@@ -603,7 +610,9 @@ export async function ask(
     // Pictures come from the verified facts, never from the model. A general answer gets one only for a what-if with numbers.
     const visuals = visualsFor(tag, facts, allFacts);
     // Whatever the model still said that contradicts the pictures actually shown ("copy this into Excel" above a chart) goes.
-    const agreed = reconcileWithVisuals(checked.text, visuals);
+    const agreed = finnFlag("FINN_CHART_AGREEMENT")
+      ? reconcileWithVisuals(checked.text, visuals)
+      : { text: checked.text, removed: 0 };
     if (!agreed.text)
       return {
         ok: true,

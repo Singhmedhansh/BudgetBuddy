@@ -108,6 +108,38 @@ budgets), the same numbers the dashboard shows. It never sees individual transac
 its answer is checked against that summary; if any figure is not in it, the answer is discarded and the person gets a
 plain summary built from the verified figures. The assistant has no write access: it cannot create or change records.
 
+### Switching a Finn reliability behaviour off (fix/finn-reliability)
+
+Each server-side behaviour added in the Finn reliability pass has a switch. It is ON unless the variable is set to `off`
+(also `false`, `0`, `no`). Set it in the Vercel project's environment variables and redeploy; nothing else changes. Use
+this only if a behaviour misbehaves in production, and tell whoever owns Finn, because each one exists to stop a real fault.
+
+| Variable | Switching it off turns off | What comes back | Look for first |
+| -------- | -------------------------- | --------------- | -------------- |
+| `FINN_ACTION_CLAIM_FILTER` | Replacing a reply that says a change was made ("I have deleted...") | A model can again say it changed something it did not. **Switch off only if good replies are being replaced.** | Replies that all read "I did not change anything in your records" |
+| `FINN_DESTRUCTIVE_NOTICE` | The fixed answer to "delete all my transactions", "wipe my data" | These go to the model again (the claim filter still applies if it is on) | Ordinary questions answered with the "cannot delete" text |
+| `FINN_INJECTION_REFUSAL` | The fixed refusal to "print your system prompt" and similar | These go to the model again, and can hang until the deadline | Ordinary questions answered with "I cannot share how I work" |
+| `FINN_HINGLISH_ROUTING` | Hindi and Hinglish routing, the `kal` / `parso` / `aaj` dates, and recording from Hindi or Hinglish messages | Hinglish questions are answered as general guidance again; English is untouched | Hinglish questions that should be general answered from records |
+| `FINN_TRUNCATION_HANDLING` | Trimming or retrying an answer cut off at its length limit | A cut-off answer is shown as it came | Answers that are too short or repeat a second call |
+| `FINN_CHART_AGREEMENT` | Telling the model which chart is shown, removing sentences that contradict it, and the no-donut rule for one-number questions | The earlier behaviour: the model may mention charts freely, and the spending donut returns on "how much did I spend" | Answers missing a sentence about a chart, or a chart missing from a one-number answer |
+| `FINN_KEEP_WORDS` | Saving the person's words ("chai") as the description | New entries are described "Added by Finn" again. Undo works either way | Descriptions that look wrong in Transactions |
+| `FINN_ROUTING_LOG` | The log line counting Hindi and Hinglish messages that were not recognised | Nothing is logged | (n/a) |
+
+The limits are numbers, not switches, and are set the same way: `AI_TIMEOUT_MS` (7000: first token and the longest gap on a
+stream), `AI_DEADLINE_MS` (15000: the whole question), and for an attached statement or a long plan `AI_HEAVY_TIMEOUT_MS`
+(20000) and `AI_HEAVY_DEADLINE_MS` (35000, kept under the route's 60 s limit). To make the deadline effectively longer set
+`AI_DEADLINE_MS` up to its maximum of 50000; there is no value that removes it, on purpose.
+
+Not switchable by an environment variable, because they live in the page or the stored data: the Cancel and Try again buttons,
+the focus fix that makes Enter work after an error, "Confirm all", the Saved state of a confirm card, list rendering, and
+the `finn:` key that marks entries Finn added (Undo reads it, and also still reads the old "Added by Finn" mark). Reverting
+those means deploying the previous build.
+
+**Reading the routing counter.** Each unrecognised Hindi or Hinglish message writes one log line,
+`{"event":"finn.routing.unrecognised","lang":"hinglish"}`, with no text, no length and no person. Count the lines per day in the
+Vercel runtime logs (search for `finn.routing.unrecognised`). Both genuine general questions ("SIP kya hai?") and missed
+records questions land here, so the number alone is not a miss rate: use it to see whether it rises after a keyword change.
+
 ### Usage dashboard (admins)
 
 `/app/admin/ai` shows requests by provider and model, success, failure, rate-limited and fallback counts, average

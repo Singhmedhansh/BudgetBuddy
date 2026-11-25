@@ -3,6 +3,7 @@ import {
   growthByYear,
   type Calculation,
 } from "./calculators";
+import { finnFlag } from "./flags";
 import type { Facts } from "./grounding";
 
 /**
@@ -126,6 +127,7 @@ const SPREAD =
  * where money went or how it changed.
  */
 export function isOneFigureQuestion(question: string): boolean {
+  if (!finnFlag("FINN_CHART_AGREEMENT")) return false;
   const q = question.toLowerCase();
   return ONE_FIGURE.test(q) && !SPREAD.test(q) && !ASKED_FOR_CHART.test(q);
 }

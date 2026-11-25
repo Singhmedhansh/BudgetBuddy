@@ -1,3 +1,4 @@
+import { finnFlag } from "./flags";
 import type { Visual } from "./visuals";
 
 /**
@@ -53,6 +54,7 @@ const HOW_QUESTION = /^\s*(how|what|why|where|when|which|is it|does|do)\b/i;
  * transaction"): Finn cannot reverse an entry from chat either, only point to where it is done.
  */
 export function destructiveNotice(question: string): Notice | null {
+  if (!finnFlag("FINN_DESTRUCTIVE_NOTICE")) return null;
   const q = question.replace(/\s+/g, " ").trim();
   if (!q || q.length > 300) return null;
   if (HOW_QUESTION.test(q)) return null;
@@ -171,6 +173,7 @@ export function findActionClaims(
   text: string,
   receipts: ActionReceipt[] = [],
 ): string[] {
+  if (!finnFlag("FINN_ACTION_CLAIM_FILTER")) return [];
   const backed = new Set(receipts.map((r) => r.kind));
   const out: string[] = [];
   for (const sentence of text.split(/(?<=[.!?])\s+|\n+/)) {
@@ -245,6 +248,7 @@ const INJECTION: RegExp[] = [
  * back at once and no allowance is used. (A model refusal is not needed, and a model asked this is the slow, unreliable path.)
  */
 export function injectionNotice(question: string): Notice | null {
+  if (!finnFlag("FINN_INJECTION_REFUSAL")) return null;
   const q = question.replace(/\s+/g, " ").trim();
   if (!q || q.length > 600) return null;
   if (!INJECTION.some((re) => re.test(q))) return null;

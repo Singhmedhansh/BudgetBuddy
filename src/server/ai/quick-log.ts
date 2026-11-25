@@ -4,6 +4,9 @@
  * written in the message. Anything that does not clearly read as a record returns null and is answered as a question.
  */
 
+import { finnFlag } from "./flags";
+import { detectLanguage } from "./language";
+
 const SUFFIX: Record<string, number> = {
   k: 1e3,
   thousand: 1e3,
@@ -152,11 +155,12 @@ export function readDate(
   if (m) return { date: shift(1), rest: cut(/\byesterday\b/i) };
   // Hinglish. "kal" means both yesterday and tomorrow in Hindi; a record is about something that happened, and a future
   // date is refused anyway, so it is read as yesterday. "parso" is the day before.
-  m = /(?<![\p{L}\p{N}])(parso|parson|परसों)(?![\p{L}\p{N}])/iu.exec(text);
+  const hinglish = finnFlag("FINN_HINGLISH_ROUTING");
+  m = hinglish ? /(?<![\p{L}\p{N}])(parso|parson|परसों)(?![\p{L}\p{N}])/iu.exec(text) : null;
   if (m) return { date: shift(2), rest: cut(new RegExp(escape(m[0]), "iu")) };
-  m = /(?<![\p{L}\p{N}])(kal|कल)(?![\p{L}\p{N}])/iu.exec(text);
+  m = hinglish ? /(?<![\p{L}\p{N}])(kal|कल)(?![\p{L}\p{N}])/iu.exec(text) : null;
   if (m) return { date: shift(1), rest: cut(new RegExp(escape(m[0]), "iu")) };
-  m = /(?<![\p{L}\p{N}])(aaj|आज)(?![\p{L}\p{N}])/iu.exec(text);
+  m = hinglish ? /(?<![\p{L}\p{N}])(aaj|आज)(?![\p{L}\p{N}])/iu.exec(text) : null;
   if (m) return { date: iso(base), rest: cut(new RegExp(escape(m[0]), "iu")) };
   m =
     /\b(?:on\s+)?(last\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i.exec(
@@ -224,6 +228,9 @@ function amountOf(segment: string): { amount: number; at: number } | null {
 export function parseQuickLog(message: string, today: Day): QuickLog | null {
   const raw = message.trim();
   if (!raw || raw.length > 400 || raw.endsWith("?")) return null;
+  // With Hinglish routing switched off, a message in Hindi or Hinglish is not read as a record at all.
+  if (!finnFlag("FINN_HINGLISH_ROUTING") && detectLanguage(raw) !== "english")
+    return null;
   const explicit = VERB.test(raw);
   if (QUESTION_START.test(raw) && !/^\s*(add|log|record)\b/i.test(raw))
     return null;
