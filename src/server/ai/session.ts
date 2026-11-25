@@ -1,9 +1,6 @@
 import { AI_ALLOWANCE, type PlanId } from "@/config/plans";
 import type { requireSpace } from "@/server/context";
-import {
-  resolveEntitlement,
-  type EntitlementRow,
-} from "@/server/payments/entitlements";
+import { currentPlan } from "@/server/payments/plan";
 import { periodStarts } from "./chats";
 
 type Ctx = Awaited<ReturnType<typeof requireSpace>>;
@@ -14,14 +11,7 @@ type Ctx = Awaited<ReturnType<typeof requireSpace>>;
  * exactly the same limits.
  */
 export async function planLimitsFor(ctx: Pick<Ctx, "supabase" | "profile">) {
-  const { data: ent } = await ctx.supabase
-    .from("entitlements")
-    .select("plan,status,current_period_end")
-    .maybeSingle();
-  const plan: PlanId = resolveEntitlement(
-    ent as EntitlementRow | null,
-    new Date(),
-  ).plan;
+  const plan: PlanId = await currentPlan(ctx.supabase);
   const { dayStart, monthStart } = periodStarts(
     new Date(),
     ctx.profile.timezone,

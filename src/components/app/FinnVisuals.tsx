@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ActionCard } from "@/components/app/FinnAction";
 import type { Tone, Visual } from "@/server/ai/visuals";
 
@@ -496,6 +497,18 @@ function Timeline({ v }: { v: Extract<Visual, { type: "timeline" }> }) {
   );
 }
 
+function Upgrade({ v }: { v: Extract<Visual, { type: "upgrade" }> }) {
+  return (
+    <div role="note" className="finn-rise rounded-2xl border border-dashed border-line-strong bg-surface px-4 py-3">
+      <p className="text-sm font-semibold">{v.title}</p>
+      <p className="mt-1 text-sm text-muted">{v.body}</p>
+      <Link href={v.href} className="mt-2 inline-block text-sm font-medium text-primary underline-offset-2 hover:underline">
+        {v.cta}
+      </Link>
+    </div>
+  );
+}
+
 export function FinnVisuals({ visuals }: { visuals: Visual[] }) {
   if (!visuals.length) return null;
   return (
@@ -518,6 +531,8 @@ export function FinnVisuals({ visuals }: { visuals: Visual[] }) {
             return <ActionCard key={i} action={v.action} />;
           case "timeline":
             return <Timeline key={i} v={v} />;
+          case "upgrade":
+            return <Upgrade key={i} v={v} />;
         }
       })}
     </div>

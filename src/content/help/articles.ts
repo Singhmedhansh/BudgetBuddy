@@ -56,7 +56,7 @@ export const ARTICLES: Article[] = [
         t: "list",
         items: [
           "Record: type \"400 on food\" or \"rent 15k paid\" and Finn records it in the right category and account. Several at once work too: \"200 auto, 150 chai yesterday\".",
-          "Ask about your money: \"Where did my money go this month?\", \"Am I over my food budget?\", \"Which subscriptions renew this week?\", \"How long until my trip fund is full?\". Answers come with charts where they help.",
+          "Ask about your money: \"Where did my money go this month?\", \"Am I over my food budget?\", \"Which subscriptions renew this week?\", \"How long until my trip fund is full?\". Answers are built from your own records. Charts in the answers are part of FinTrack One.",
           "Plan: EMIs, SIP growth, how much to save each month for a goal, or what happens if you spend 10% less. The arithmetic is done by code, and Finn explains the result.",
           "Learn: what a SIP is, how a credit score works, old or new tax regime. General, plain-language answers for your country.",
           "Read a document: attach a statement, salary slip or loan sheet (PDF, CSV or text, up to 3 MB) and ask about it. It is read for that question only and not stored.",
@@ -517,6 +517,7 @@ export const ARTICLES: Article[] = [
     related: ["how-totals-work", "bills-and-subscriptions", "expected-income"],
     body: [
       { t: "p", text: "The [forecast](/app/forecast) starts from the cash you hold today and moves forward one day at a time. It is an estimate, labelled as one, and it changes whenever your records change." },
+      { t: "note", text: "Forecasting and what-if scenarios are part of FinTrack One. On FinTrack Free the page explains this and offers the free trial; nothing else in the app changes." },
       {
         t: "list",
         items: [
@@ -542,7 +543,7 @@ export const ARTICLES: Article[] = [
     destination: { label: "Plan and billing", href: "/app/billing" },
     related: ["finn-allowance", "account-security"],
     body: [
-      { t: "p", text: `FinTrack Free has no time limit. FinTrack One adds forecasting and what-if scenarios, ${ONE.questionsPerWindow} Finn messages every ${ONE.windowHours} hours, advanced analytics and reports, smart categorisation, larger imports and automation rules.` },
+      { t: "p", text: `FinTrack Free has no time limit. FinTrack One adds forecasting and what-if scenarios, ${ONE.questionsPerWindow} Finn messages every ${ONE.windowHours} hours (up to ${ONE.questionsPerDay} a day) and charts in Finn's answers. Everything else, including analytics, exports and imports, is in Free.` },
       { t: "steps", items: ["Open [Plan and billing](/app/billing) and choose Choose a plan.", "Pick where you pay from: India (Razorpay: UPI, cards, net banking) or international (PayPal).", "Pick monthly or yearly. Yearly shows what it works out to per month.", `If you have never subscribed, choose to start with a ${TRIAL_DAYS}-day free trial (nothing charged today) or start now and pay today.`, "Complete payment on the provider's own checkout. Your plan switches on as soon as our servers confirm it."] },
       { t: "list", items: ["Cancel any time in Plan and billing. During a trial you are never charged; after a charge you keep access until the period ends.", "Every payment has an invoice you can print or save as a PDF.", "Full terms: [Pricing and billing](/legal/billing) and the [Refund policy](/legal/refunds)."] },
     ],

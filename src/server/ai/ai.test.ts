@@ -615,6 +615,19 @@ describe("assistant", () => {
     };
   }
 
+  it("charts in answers are a FinTrack One feature: the server removes them for Free and keeps them for One", async () => {
+    const q = "am I over budget this month"; // a budget question gets a progress chart from the verified figures
+    const free = await ask(q, deps().d);
+    const withCharts = await ask(q, deps({ charts: true }).d);
+    expect(withCharts.ok && withCharts.visuals?.some((v) => v.type === "progress")).toBe(true);
+    expect(free.ok && free.visuals?.some((v) => v.type === "progress")).toBe(false);
+    expect(free.ok && free.visuals?.some((v) => v.type === "upgrade")).toBe(true);
+    // the words are the same on both plans
+    expect(free.ok && withCharts.ok && free.answer === withCharts.answer).toBe(true);
+    // and the absence of the flag is Free, never a silent One
+    const none = await ask(q, deps({ charts: undefined }).d);
+    expect(none.ok && none.visuals?.some((v) => v.type === "progress")).toBe(false);
+  });
   it("when disabled, nothing is reserved, loaded or sent anywhere", async () => {
     const x = deps({ config: readAiConfig({}) });
     const r = await ask("how much did I spend", x.d);

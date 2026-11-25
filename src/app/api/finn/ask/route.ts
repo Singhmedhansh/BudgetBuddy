@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import type { Turn } from "@/app/app/assistant-actions";
+import { planIncludes } from "@/config/plans";
 import { ask, MESSAGES, type UsageStore } from "@/server/ai/assistant";
 import { readAttachment } from "@/server/ai/attachment";
 import { saveExchange } from "@/server/ai/chats";
@@ -145,6 +146,7 @@ export async function POST(request: NextRequest) {
           {
             usage,
             plan: limits,
+            charts: planIncludes(plan, "finnCharts"),
             loadFacts: () => factsNow ?? loadFacts(ctx),
             region: {
               country: ctx.profile.country ?? null,

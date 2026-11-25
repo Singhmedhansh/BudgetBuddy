@@ -1,6 +1,7 @@
 import { Inbox, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { BackButton } from "@/components/nav/BackButton";
+import { ONE_FEATURES, planById, priceFor, formatPrice, TRIAL_DAYS, type OneFeature } from "@/config/plans";
 import { formatMoney } from "@/domain/money";
 import { formatInstant, getFormatPrefs } from "@/lib/format-prefs";
 
@@ -42,6 +43,32 @@ export function EmptyState({ title, body, action, Icon = Inbox }: { title: strin
           {action.label}
         </Link>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * What a Free person sees where a FinTrack One feature would be. It is an invitation, not an error: it says what the feature is,
+ * what One costs and that the trial is free, and leaves the way back open. The gate itself is on the server (planIncludes).
+ */
+export function UpgradePrompt({ feature, Icon }: { feature: OneFeature; Icon?: LucideIcon }) {
+  const f = ONE_FEATURES[feature];
+  const one = planById("pro");
+  const monthly = priceFor(one, "month", "INR");
+  return (
+    <div role="region" aria-label={f.upgradeTitle} className="rounded-xl border border-line-strong bg-surface px-6 py-12 text-center">
+      <span aria-hidden className="mx-auto mb-4 grid h-11 w-11 place-items-center rounded-full bg-sage text-primary">
+        {Icon ? <Icon size={19} /> : <Inbox size={19} />}
+      </span>
+      <h2 className="font-display text-xl">{f.upgradeTitle}</h2>
+      <p className="mx-auto mt-2 max-w-[52ch] text-sm leading-relaxed text-muted">{f.upgradeBody}</p>
+      <p className="mx-auto mt-3 max-w-[52ch] text-sm text-muted">
+        {one.name}{monthly ? ` is ${formatPrice(monthly)} a month` : ""}, and the first {TRIAL_DAYS} days are free. Everything you have now stays exactly as it is.
+      </p>
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <Link href="/app/billing" className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-fg transition-colors hover:bg-primary-hover">See {one.name}</Link>
+        <Link href="/app" className="rounded-full border border-line-strong px-5 py-2.5 text-sm font-medium text-muted transition-colors hover:text-fg">Back to your dashboard</Link>
+      </div>
     </div>
   );
 }

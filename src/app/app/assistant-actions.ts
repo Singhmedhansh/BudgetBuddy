@@ -5,7 +5,7 @@ import { z } from "zod";
 import { executeFinnAction } from "@/server/ai/finn-execute";
 import { planLimitsFor } from "@/server/ai/session";
 import { proposeAction } from "@/server/ai/finn-actions";
-import { type PlanId } from "@/config/plans";
+import { planIncludes, type PlanId } from "@/config/plans";
 import { requireSpace } from "@/server/context";
 import { ask, MESSAGES, type UsageStore } from "@/server/ai/assistant";
 import { saveExchange, titleFrom } from "@/server/ai/chats";
@@ -111,7 +111,7 @@ export async function askAssistantAction(
     () =>
       ask(
         question,
-        { usage, plan: planLimits, loadFacts: () => loadFacts(ctx) },
+        { usage, plan: planLimits, charts: planIncludes(plan, "finnCharts"), loadFacts: () => loadFacts(ctx) },
         history2,
       ),
   );

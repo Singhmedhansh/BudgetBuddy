@@ -12,6 +12,15 @@ export const TRIAL_DAYS = 5;
  * only `name` below is shown to people. "pro" is the stored id of FinTrack One.
  */
 export type PlanId = "free" | "pro";
+
+/**
+ * The authorisation Razorpay takes when someone starts a free trial in India (rupees). Razorpay Subscriptions, for a subscription
+ * whose first charge is in the future: "₹5 (auto refunded)", for cards and UPI alike (razorpay.com/docs/payments/subscriptions/workflow,
+ * checked 25 Nov 2026). It is not a purchase. Every sentence that mentions it uses this number, and the server
+ * (AUTH_CHARGE_MAX_MINOR in src/server/payments/razorpay.ts) is derived from it, so copy and code cannot disagree.
+ * PayPal takes no authorisation charge.
+ */
+export const AUTH_CHARGE_INR = 5;
 export type Interval = "month" | "year";
 
 /**
@@ -32,6 +41,30 @@ export const AI_ALLOWANCE: Record<PlanId, AiAllowance> = {
   free: { questionsPerWindow: 20, windowHours: 5, questionsPerDay: 40, perMinute: 5, scansPerDay: 3, tokensPerMonth: 600_000 },
   pro: { questionsPerWindow: 50, windowHours: 5, questionsPerDay: 150, perMinute: 10, scansPerDay: 30, tokensPerMonth: 5_000_000 },
 };
+
+/**
+ * What FinTrack One unlocks, besides the bigger Finn allowance in AI_ALLOWANCE. The SERVER checks these (the forecast page, the
+ * Finn answer pipeline) and every piece of marketing copy below and in the pages is derived from this list, so a feature is
+ * never promised that the code does not gate, and never gated that the copy does not promise. To add a One feature: add it here,
+ * gate it with `planIncludes`, and add its line to the One plan's `features`.
+ */
+export type OneFeature = "forecast" | "finnCharts";
+export const ONE_FEATURES: Record<OneFeature, { label: string; upgradeTitle: string; upgradeBody: string }> = {
+  forecast: {
+    label: "Forecasting and what-if scenarios",
+    upgradeTitle: "Forecasting is part of FinTrack One",
+    upgradeBody: "See an estimate of your cash balance for the next 30 to 90 days, built from your bills, income and everyday spending, and try what-if changes before you make them.",
+  },
+  finnCharts: {
+    label: "Charts in Finn's answers",
+    upgradeTitle: "Charts in Finn's answers are part of FinTrack One",
+    upgradeBody: "Finn still answers in words, with the figures from your records. FinTrack One adds charts to those answers.",
+  },
+};
+/** True when the plan includes the feature. Free never does; anything unknown is treated as Free. */
+export function planIncludes(plan: PlanId | null | undefined, feature: OneFeature): boolean {
+  return plan === "pro" && feature in ONE_FEATURES;
+}
 
 export interface Price {
   currency: "INR" | "USD";
@@ -57,8 +90,8 @@ export const PLANS: Plan[] = [
       "Monthly budgets with alerts",
       "Savings goals",
       "CSV import with preview and duplicate checks",
-      "Core dashboard and basic analytics",
-      "Finn, your money assistant: 20 messages every 5 hours",
+      "Dashboard and analytics: spending by category, merchant and month",
+      `Finn, your money assistant: ${AI_ALLOWANCE.free.questionsPerWindow} messages every ${AI_ALLOWANCE.free.windowHours} hours`,
       "Tell Finn what you spent and it is recorded, as often as you like",
       "Export and delete your data any time",
     ],
@@ -70,11 +103,9 @@ export const PLANS: Plan[] = [
     summary: "More depth for people who want to look ahead.",
     features: [
       "Everything in Free",
-      "Forecasting and what-if scenarios",
-      "Finn, your money assistant: 50 messages every 5 hours, with charts",
-      "Advanced analytics and downloadable reports",
-      "Smart categorisation and larger imports",
-      "Automation rules",
+      ONE_FEATURES.forecast.label,
+      `Finn, your money assistant: ${AI_ALLOWANCE.pro.questionsPerWindow} messages every ${AI_ALLOWANCE.pro.windowHours} hours (up to ${AI_ALLOWANCE.pro.questionsPerDay} a day)`,
+      ONE_FEATURES.finnCharts.label,
     ],
     prices: [
       { currency: "INR", interval: "month", amountMinor: 14900 },

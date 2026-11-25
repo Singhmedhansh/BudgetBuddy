@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AUTH_CHARGE_INR } from "@/config/plans";
 
 type Provider = "razorpay" | "paypal";
 type Interval = "month" | "year";
@@ -370,7 +371,7 @@ export function CheckoutPanel({ razorpay, paypal, paypalTrial, defaultProvider, 
         {trialHere ? (
           <p className="text-sm leading-relaxed text-muted">
             You will be charged automatically unless you cancel in Plan and billing before the trial ends.
-            {provider === "razorpay" ? " In India a small authorisation of up to ₹5 may appear while your payment method is set up; it is refunded." : ""}
+            {provider === "razorpay" ? ` In India, Razorpay takes a ₹${AUTH_CHARGE_INR} authorisation to set up your card or UPI autopay and refunds it automatically.` : ""}
           </p>
         ) : subscription ? (
           <p className="text-sm leading-relaxed text-muted">

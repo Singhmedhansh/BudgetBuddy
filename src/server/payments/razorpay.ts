@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { planById, priceFor, TRIAL_DAYS } from "@/config/plans";
+import { AUTH_CHARGE_INR, planById, priceFor, TRIAL_DAYS } from "@/config/plans";
 import type { RazorpayConfig } from "./config";
 import { BillingError, type BillingEvent, type Interval, type PaymentStatus, type SubscriptionStatus } from "./types";
 
@@ -11,9 +11,11 @@ export const TOTAL_COUNT: Record<Interval, number> = { month: 120, year: 10 };
 /**
  * Authentication charges. When a subscription starts later (a free trial), Razorpay takes a small charge to set up the
  * mandate and refunds it. It is not a purchase: it never becomes a ledger row, an invoice or access, and a refund of it
- * must never end anyone's access. Anything at or below this amount is treated that way.
+ * must never end anyone's access. Razorpay documents the charge as ₹5 (AUTH_CHARGE_INR in src/config/plans.ts, the figure the site and
+ * legal pages quote). The ceiling used to recognise it is twice that, so that if Razorpay changes the token amount a little a trial still
+ * works, while any real plan price (₹149 and up) is far above it. Anything at or below this amount is treated as the authorisation.
  */
-export const AUTH_CHARGE_MAX_MINOR = 1000;
+export const AUTH_CHARGE_MAX_MINOR = AUTH_CHARGE_INR * 100 * 2;
 
 /** True when the subscription's first charge is the trial end this checkout asked for (created + the trial length, within 15 minutes). */
 export function isTrialStart(startAtSec: number | null | undefined, createdAtIso: string | null | undefined, days: number = TRIAL_DAYS): boolean {

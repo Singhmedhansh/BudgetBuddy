@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { DateField } from "@/components/ui/DateField";
 import { Select } from "@/components/ui/Select";
 import Link from "next/link";
-import { EmptyState, formatDay, Money, PageHeader } from "@/components/app/ui";
+import { EmptyState, formatDay, Money, PageHeader, UpgradePrompt } from "@/components/app/ui";
+import { LineChart } from "lucide-react";
+import { planIncludes } from "@/config/plans";
+import { currentPlan } from "@/server/payments/plan";
 import { BalanceChart } from "@/components/app/BalanceChart";
 import { daysOfCover, forecast } from "@/domain/forecast";
 import { MoneyError, parseAmount } from "@/domain/money";
@@ -18,6 +21,16 @@ const CONF = { low: "Low: there is little history to learn from", medium: "Mediu
 export default async function ForecastPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const ctx = await requireSpace();
+  // FinTrack One. Checked here on the server, before any of the person's figures are read for the forecast; a Free person gets an
+  // invitation to upgrade, not an error.
+  if (!planIncludes(await currentPlan(ctx.supabase), "forecast")) {
+    return (
+      <>
+        <PageHeader title="Forecast" description="An estimate of your cash balance for the next 30 to 90 days." />
+        <UpgradePrompt feature="forecast" Icon={LineChart} />
+      </>
+    );
+  }
   const c = ctx.space.currency;
   const days = HORIZONS.find((d) => String(d) === sp.days) ?? 30;
   const basis = await forecastBasis(ctx, days);

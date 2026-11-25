@@ -12,7 +12,7 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { BRAND } from "@/config/brand";
 import { staticPageMetadata } from "@/config/seo";
 import { homeStructuredData } from "@/config/structured-data";
-import { AI_ALLOWANCE, formatPrice, PLANS, priceFor, TRIAL_DAYS, type Plan } from "@/config/plans";
+import { AI_ALLOWANCE, AUTH_CHARGE_INR, formatPrice, PLANS, priceFor, TRIAL_DAYS, type Plan } from "@/config/plans";
 import { formatMoney } from "@/domain/money";
 
 const FINN = BRAND.assistantName;
@@ -22,7 +22,7 @@ const ONE_AI = AI_ALLOWANCE.pro;
 /** What Finn does, in the order people meet it. Only "Photo of a bill" is not built yet, and it says so. */
 const FINN_DOES: { Icon: typeof MessageCircleQuestion; title: string; body: string; note?: string; soon?: boolean }[] = [
   { Icon: MessageSquareText, title: `Just tell ${FINN}`, body: `Type "400 on food" or "200 auto, 150 chai yesterday" and it is recorded in the right category and account. Say it into the mic if that is quicker.`, note: "Never counts against your allowance" },
-  { Icon: MessageCircleQuestion, title: "Ask anything about your money", body: "Where did my money go this month? Can I afford a ₹7,000 monitor? How long until my trip fund is full? Answers come from your own records, with charts." },
+  { Icon: MessageCircleQuestion, title: "Ask anything about your money", body: "Where did my money go this month? Can I afford a ₹7,000 monitor? How long until my trip fund is full? Answers come from your own records, and every figure is checked." },
   { Icon: Calculator, title: "Plan with real numbers", body: `EMIs, SIPs, savings plans and what-ifs on your spending are worked out exactly, then ${FINN} explains them in plain words.` },
   { Icon: BookOpen, title: "Learn money as you go", body: "What is a SIP? How does a credit score work? Old or new tax regime? Clear answers for your country, without jargon." },
   { Icon: FileText, title: "Bring a statement", body: `Attach a bank statement, salary slip or loan sheet as a PDF or CSV and ask about it. ${FINN} reads it for that question only and never stores it.` },
@@ -100,13 +100,13 @@ const AUDIENCES = [
 const TRIAL_CTA = `Start your ${TRIAL_DAYS}-day free trial`;
 
 const FAQ = [
-  { q: `What can ${BRAND.assistantName} do?`, a: `${BRAND.assistantName} records money from plain words ("400 on food"), answers questions about your own spending, bills, budgets and goals with charts, works out EMIs, SIPs and savings plans, explains money topics for your country, and reads a statement you attach. It asks before changing anything.` },
+  { q: `What can ${BRAND.assistantName} do?`, a: `${BRAND.assistantName} records money from plain words ("400 on food"), answers questions about your own spending, bills, budgets and goals, works out EMIs, SIPs and savings plans, explains money topics for your country, and reads a statement you attach. It asks before changing anything.` },
   { q: `How much can I use ${BRAND.assistantName} for free?`, a: `On FinTrack Free, ${FREE_AI.questionsPerWindow} messages in any ${FREE_AI.windowHours} hours (up to ${FREE_AI.questionsPerDay} a day). Recording what you spent, like "400 on food", never counts. FinTrack One gives ${ONE_AI.questionsPerWindow} messages every ${ONE_AI.windowHours} hours.` },
   { q: `Is ${BRAND.assistantName} financial advice?`, a: `${BRAND.assistantName} gives general guidance and education: budgeting, saving, debt, goals and how products work. It is not a SEBI-registered investment adviser, does not recommend specific stocks, funds or policies, and does not predict markets. For tax filing or big decisions, it suggests a qualified professional.` },
   { q: "Does FinTrack connect to my bank?", a: "Not today. You add transactions yourself or import a statement file. Any bank connection in future will use a regulated provider and ask for your consent first." },
   { q: "Can FinTrack move money or pay bills?", a: "No. It records and explains your finances. It never makes payments or transfers for you." },
   { q: "Is the free plan enough to start?", a: "Yes. Transactions, accounts, budgets, goals, CSV import and the core dashboard are free. You can always export or delete your data." },
-  { q: `How does the ${TRIAL_DAYS}-day free trial work?`, a: `FinTrack One is free for ${TRIAL_DAYS} days. You add a payment method (card, UPI or PayPal) so it can continue, and nothing is charged today. When the ${TRIAL_DAYS} days end you are charged automatically for the plan you chose, monthly (${MONTHLY_INR} in India, ${MONTHLY_USD} elsewhere) or yearly (${YEARLY_INR} in India, ${YEARLY_USD} elsewhere). A promo code can give a longer trial. Cancel any time before then in Settings, Plan and billing, and you are not charged. In India a small authorisation of up to ₹5 may appear while the payment method is set up; it is refunded.` },
+  { q: `How does the ${TRIAL_DAYS}-day free trial work?`, a: `FinTrack One is free for ${TRIAL_DAYS} days. You add a payment method (card, UPI or PayPal) so it can continue, and nothing is charged today. When the ${TRIAL_DAYS} days end you are charged automatically for the plan you chose, monthly (${MONTHLY_INR} in India, ${MONTHLY_USD} elsewhere) or yearly (${YEARLY_INR} in India, ${YEARLY_USD} elsewhere). A promo code can give a longer trial. Cancel any time before then in Settings, Plan and billing, and you are not charged. In India, Razorpay takes a ₹${AUTH_CHARGE_INR} authorisation when you start the trial, to set up your card or UPI autopay, and refunds it automatically. PayPal takes none.` },
   { q: "Who can see my data?", a: "You, and the people you add to a shared space with the role you choose. Personal accounts stay private even inside a shared space." },
   { q: `Does ${BRAND.assistantName} make up numbers?`, a: "Amounts it quotes about your money come from calculations on your recorded data, and each one is checked before you see it. It asks before it changes anything." },
 ];
@@ -263,7 +263,7 @@ export default function Home() {
           <div className="relative mx-auto max-w-6xl px-5">
             <Reveal>
               <h2 className={`${h2} max-w-[18ch] text-white`}>And everything {FINN} runs on</h2>
-              <p className="mt-4 max-w-[52ch] text-white/65">Behind {FINN} is a complete money app: accounts, budgets, bills, goals and reports, all yours to open any time. These previews run on example data right here on the page. Try the buttons: nothing is saved.</p>
+              <p className="mt-4 max-w-[52ch] text-white/65">Behind {FINN} is a complete money app: accounts, budgets, bills, goals and analytics, all yours to open any time. These previews run on example data right here on the page. Try the buttons: nothing is saved.</p>
             </Reveal>
             <Reveal className="mt-12" delay={80}>
               <ProductShowcase />

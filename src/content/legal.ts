@@ -1,4 +1,4 @@
-import { AI_ALLOWANCE, PLANS, TRIAL_DAYS, formatPrice, planName, priceFor } from "@/config/plans";
+import { AI_ALLOWANCE, AUTH_CHARGE_INR, PLANS, TRIAL_DAYS, formatPrice, planName, priceFor } from "@/config/plans";
 import { BRAND } from "@/config/brand";
 import type { Block } from "./help/articles";
 
@@ -303,7 +303,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
         heading: "The free plan and the free trial",
         blocks: [
           p(`${planName("free")} costs nothing, so there is nothing to refund. The ${planName("pro")} trial costs nothing either: cancel in Settings, Plan and billing before it ends and no charge is made.`),
-          p("In India, setting up card or UPI autopay can show a small authorisation of up to ₹5. It is not a purchase, it is not kept, and your bank releases or refunds it automatically."),
+          p(`In India, when you start a free trial, Razorpay takes a ₹${AUTH_CHARGE_INR} authorisation to set up card or UPI autopay and refunds it automatically. It is not a purchase and it is not kept. PayPal takes none.`),
         ],
       },
       {
@@ -369,7 +369,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
         blocks: [
           list(
             `${planName("free")}: ₹0, with no time limit and no card needed. Accounts, transactions, budgets, goals, bills, CSV and PDF import, exports and ${FINN} (${FREE_AI.questionsPerWindow} messages every ${FREE_AI.windowHours} hours).`,
-            `${planName("pro")}: ${oneMonthlyInr} a month or ${oneYearlyInr} a year in India; ${oneMonthlyUsd} a month or ${oneYearlyUsd} a year elsewhere. Adds forecasting and what-if scenarios, ${FINN} with ${ONE_AI.questionsPerWindow} messages every ${ONE_AI.windowHours} hours, advanced analytics and reports, smart categorisation, larger imports and automation rules.`,
+            `${planName("pro")}: ${oneMonthlyInr} a month or ${oneYearlyInr} a year in India; ${oneMonthlyUsd} a month or ${oneYearlyUsd} a year elsewhere. Adds forecasting and what-if scenarios, ${FINN} with ${ONE_AI.questionsPerWindow} messages every ${ONE_AI.windowHours} hours (up to ${ONE_AI.questionsPerDay} a day), and charts in ${FINN}'s answers.`,
           ),
           p("The exact amount and currency are always shown before you confirm a payment."),
         ],
@@ -402,7 +402,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
           list(
             "Customers in India pay in INR through Razorpay (UPI, cards and net banking). Customers elsewhere pay in USD through PayPal.",
             "You pay on the provider's own secure checkout. Card, UPI and bank details never reach FinTrack.",
-            "In India, setting up autopay can show a small authorisation of up to ₹5, which is refunded. It is not a purchase.",
+            `In India, starting a free trial shows a ₹${AUTH_CHARGE_INR} authorisation from Razorpay to set up autopay, which is refunded automatically. It is not a purchase.`,
             `Your plan changes only after our servers confirm the payment with the provider. Every payment gets an invoice in Settings, Plan and billing that you can print or save as a PDF.`,
           ),
         ],

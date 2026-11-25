@@ -1,7 +1,7 @@
 import { toCsv } from "@/domain/csv";
 import { requireSpace } from "@/server/context";
 
-/** Downloadable report of the rows that could not be read. Editors only (RLS). */
+/** A file of the rows that could not be read, for the person to fix. Editors only (RLS). */
 export async function GET(_: Request, { params }: { params: Promise<{ job: string }> }) {
   const { job: id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return new Response("Not found", { status: 404 });

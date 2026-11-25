@@ -86,6 +86,8 @@ export type Visual =
       }[];
     }
   | { type: "action"; action: FinnAction }
+  /** Shown in place of charts on a plan that does not include them. A prompt, not an error; the words and figures are still there. */
+  | { type: "upgrade"; title: string; body: string; cta: string; href: string }
   | {
       type: "timeline";
       title: string;
@@ -97,6 +99,18 @@ export type Visual =
         tone?: Tone;
       }[];
     };
+
+/** The picture types that are charts. Numbers in a table (`stats`), a dated list (`timeline`) and a confirm card (`action`) are not. */
+const CHART_TYPES = new Set<Visual["type"]>(["donut", "bars", "columns", "line", "progress"]);
+
+/**
+ * Applies the plan to Finn's pictures on the SERVER. Without the charts feature every chart is removed and one upgrade prompt takes
+ * their place (the answer's words and figures are untouched, and a confirm card is never removed). With it, nothing changes.
+ */
+export function gateVisuals(visuals: Visual[], charts: boolean, upgrade: { title: string; body: string; cta: string; href: string }): Visual[] {
+  if (charts || !visuals.some((v) => CHART_TYPES.has(v.type))) return visuals;
+  return [...visuals.filter((v) => !CHART_TYPES.has(v.type)), { type: "upgrade", ...upgrade }];
+}
 
 const n = (v: string | number | undefined | null) =>
   v === undefined || v === null ? 0 : Number(v);

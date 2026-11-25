@@ -5,7 +5,7 @@ import {
   growthByYear,
 } from "./calculators";
 import type { Facts } from "./grounding";
-import { buildVisuals, niceTicks } from "./visuals";
+import { buildVisuals, gateVisuals, niceTicks, type Visual } from "./visuals";
 
 const base = {
   asOf: "2026-11-22",
@@ -208,5 +208,31 @@ describe("axis ticks", () => {
       expect(t.length).toBeLessThanOrEqual(7);
     }
     expect(niceTicks(0)).toEqual([0, 1]);
+  });
+});
+
+describe("gateVisuals (the plan decides on the server whether Finn's answers carry charts)", () => {
+  const up = { title: "T", body: "B", cta: "C", href: "/app/billing" };
+  const chart: Visual = { type: "bars", title: "x", items: [{ label: "a", value: 1, display: "1" }] };
+  const donut: Visual = { type: "donut", title: "x", items: [{ label: "a", value: 1, display: "1" }] };
+  const stats: Visual = { type: "stats", items: [{ label: "a", value: "1" }] };
+  const timeline: Visual = { type: "timeline", title: "x", items: [] };
+  const action: Visual = { type: "action", action: { kind: "set_budget_limit", budgetId: "b", budgetName: "n", categoryId: "c", categoryName: "c", amount: 1, amountDisplay: "1", previousDisplay: null } };
+
+  it("with the feature, nothing changes", () => {
+    const v = [chart, donut, stats];
+    expect(gateVisuals(v, true, up)).toBe(v);
+  });
+  it("without it, every chart type is removed and one upgrade prompt takes their place", () => {
+    for (const type of ["bars", "donut", "columns", "line", "progress"] as const) {
+      const c = { type } as unknown as Visual;
+      const out = gateVisuals([stats, c], false, up);
+      expect(out.map((x) => x.type)).toEqual(["stats", "upgrade"]);
+    }
+    expect(gateVisuals([chart, donut, chart], false, up).filter((x) => x.type === "upgrade")).toHaveLength(1);
+  });
+  it("keeps numbers, dated lists and confirm cards (they are not charts), and adds no prompt when nothing was removed", () => {
+    expect(gateVisuals([stats, timeline, action], false, up)).toEqual([stats, timeline, action]);
+    expect(gateVisuals([], false, up)).toEqual([]);
   });
 });

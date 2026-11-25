@@ -2,7 +2,8 @@ import { aiStatus, readAiConfig, type AiConfig } from "./config";
 import { referenceFor } from "@/config/reference-data";
 import { detectCalculation } from "./calculators";
 import { detectScenario } from "./scenario";
-import { buildVisuals, type Visual } from "./visuals";
+import { ONE_FEATURES } from "@/config/plans";
+import { buildVisuals, gateVisuals, type Visual } from "./visuals";
 import {
   clean,
   enforceFigures,
@@ -133,6 +134,8 @@ export interface UsageStore {
 }
 
 export interface AssistantDeps {
+  /** Whether the person's plan includes charts in answers (FinTrack One). Absent means no: charts are removed. */
+  charts?: boolean;
   config?: AiConfig;
   usage: UsageStore;
   /** The person's plan allowance and the start of their day and month, counted in the database. */
@@ -400,6 +403,7 @@ export async function ask(
   } catch {
     visuals = [];
   }
+  visuals = gateVisuals(visuals, deps.charts === true, { title: ONE_FEATURES.finnCharts.upgradeTitle, body: ONE_FEATURES.finnCharts.upgradeBody, cta: "See FinTrack One", href: "/app/billing" });
   // A clean general answer contains nothing about anyone, so it can serve the next person who asks the same thing.
   if (cache && tag === "G" && checked.clean && checked.text.length >= 20)
     await cache.set(key, checked.text);
