@@ -239,7 +239,7 @@ Subscriptions), not a one-off payment presented as one.
 
 ### Provider setup completed, 22 Nov 2026 (no secrets here)
 - **Razorpay:** dedicated FinTrack account (separate from Manila and ai-compass), `getfintrack.online` approved, live key `rzp_live_U3HU8Ye6B7P2IG` generated, live webhook
-  `https://getfintrack.online/api/webhooks/razorpay` enabled (payment.captured, payment.failed, refund.created, refund.processed). The Subscriptions API responds on this account.
+  `https://getfintrack.online/api/webhooks/razorpay` enabled (payment.captured, payment.failed, refund.created, refund.processed). **Not enough:** the ten `subscription.*` events are also required (see `docs/launch-environments.md`, section 4); enable them before charging anyone. The Subscriptions API responds on this account.
 - **PayPal:** dedicated live REST app "FinTrack", live plans $2.99 monthly / $23.99 yearly, live webhook `https://getfintrack.online/api/webhooks/paypal`.
 - Secrets live only in the Vercel Production environment (set by the owner). Not yet done: deploy this code, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, one real small payment per provider.
 
