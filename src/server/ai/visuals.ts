@@ -152,8 +152,18 @@ function formatter(currency: string) {
     notation: "compact",
     maximumFractionDigits: 1,
   });
+  // Whole rupees are shown whole; an amount with paise keeps them, so the card says exactly what the sentence above it says.
+  const exact = new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
   return {
-    money: (v: string | number) => full.format(n(v)),
+    money: (v: string | number) => {
+      const x = n(v);
+      return Math.abs(x * 100 - Math.round(x) * 100) < 0.5 ? full.format(x) : exact.format(x);
+    },
     compact: (v: number) => compact.format(v),
   };
 }
