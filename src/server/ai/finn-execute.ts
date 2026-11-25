@@ -5,6 +5,11 @@ import { parseAmount } from "@/domain/money";
 import { localDate, occurredAtForDate, startOfLocalDay } from "@/domain/period";
 import { atLeast, type requireSpace } from "@/server/context";
 import { friendlyDbError, persistPosting } from "@/server/ledger-write";
+import { dayWindow, hashKey, hourWindow, withinLimit } from "@/server/rate-limit";
+
+/** How many records Finn may write for one person: a runaway loop, a stuck retry or a script cannot fill a ledger. Counted durably (migration 22). */
+export const FINN_WRITES_PER_HOUR = 60;
+export const FINN_WRITES_PER_DAY = 300;
 
 type Ctx = Awaited<ReturnType<typeof requireSpace>>;
 
@@ -111,6 +116,11 @@ export async function executeFinnAction(
             accountId: a.accountId,
             sourceId: a.categoryId,
           });
+    // Write rate limit (it covers confirmed cards, auto-saved quick records and WhatsApp alike). Counted before anything is written, and
+    // a refusal is a plain sentence: nothing is saved and nothing is lost. If it cannot be counted it is refused too (fail closed).
+    const who = hashKey("user", ctx.user.id);
+    const ok = (await withinLimit("finn_write_hour", who, hourWindow(), FINN_WRITES_PER_HOUR)) && (await withinLimit("finn_write_day", who, dayWindow(), FINN_WRITES_PER_DAY));
+    if (!ok) return { ok: false, message: "Finn has saved a lot of records for you in a short time, so it is pausing. Nothing was lost. Try again in a little while, or add it from Transactions." };
     const res = await persistPosting(supabase, {
       spaceId: space.id,
       posting,

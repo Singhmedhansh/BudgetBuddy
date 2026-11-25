@@ -117,6 +117,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
             "A file you attach to a question is read for that question only and is not stored.",
             "Answers to general questions, never ones about you, are kept for seven days under a code made from the question, so the same question from someone else can be answered without asking a provider again.",
             `On the home page, visitors without an account can send ${FINN} two messages. These are treated as general questions, are not saved, and if the visitor then creates an account they count towards that account's allowance.`,
+            "To stop abuse of the free home-page demo, and to stop a runaway loop from filling a ledger, we keep short-lived counters. Each is a one-way scrambled code (not your address, cookie or user id) with a count, and is deleted after at most 35 days.",
           ),
           note(`Google's free Gemini API service, which can receive the figures a question about your own money needs when the other providers are busy, may use what it is sent to improve Google's products. Mistral AI's free plan may do the same, which is why it only ever receives questions with nothing about you in them. If you prefer that none of your figures reach these services, do not ask ${FINN} about your own records: every other part of FinTrack works without it.`),
         ],

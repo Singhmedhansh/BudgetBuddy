@@ -1,6 +1,6 @@
 /**
  * Rollback and recovery for migrations 11 to 21. Applies everything, puts data in, runs the down scripts in the
- * documented order (21, 20, 19, 18, 17, 16, 15, 14, 13, 12, then 11), checks the previous behaviour is back, then re-applies them forward.
+ * documented order (22, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, then 11), checks the previous behaviour is back, then re-applies them forward.
  */
 import { randomUUID } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
@@ -22,6 +22,7 @@ const M18 = MIGRATIONS.find((f) => f.startsWith("20261124000018"))!;
 const M19 = MIGRATIONS.find((f) => f.startsWith("20261125000019"))!;
 const M20 = MIGRATIONS.find((f) => f.startsWith("20261125000020"))!;
 const M21 = MIGRATIONS.find((f) => f.startsWith("20261125000021"))!;
+const M22 = MIGRATIONS.find((f) => f.startsWith("20261125000022"))!;
 const USER = randomUUID();
 let db: PGlite;
 
@@ -53,13 +54,15 @@ beforeAll(async () => {
   await db.exec(`grant usage on schema budgetbuddy to service_role;`);
 });
 
-describe("rollback and recovery of migrations 11 to 21", () => {
-  it("applies cleanly on top of migrations 1 to 10, and 11 to 21 are the last eleven", () => {
-    expect(MIGRATIONS.slice(-11)).toEqual([M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M21]);
+describe("rollback and recovery of migrations 11 to 22", () => {
+  it("applies cleanly on top of migrations 1 to 10, and 11 to 22 are the last twelve", () => {
+    expect(MIGRATIONS.slice(-12)).toEqual([M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M21, M22]);
   });
 
   it("rolls back 12, then 11, leaving the earlier schema as it was", async () => {
     await db.exec(`insert into budgetbuddy.billing_subscriptions (user_id, provider, provider_subscription_id, interval, amount_minor, currency) values ('${USER}','razorpay','sub_rb','month',14900,'INR')`);
+    await db.exec(read("supabase/rollback/20261125000022_durable_rate_limits_down.sql"));
+    expect(await exists(`select 1 from pg_class where relname = 'rate_limits'`)).toBe(false);
     await db.exec(read("supabase/rollback/20261125000021_ai_allowance_server_only_down.sql"));
     expect(await exists(`select 1 from pg_proc where proname in ('ai_reserve_window_for','ai_settle_for')`)).toBe(false);
     await db.exec(read("supabase/rollback/20261125000020_import_statement_balance_down.sql"));
@@ -114,6 +117,7 @@ describe("rollback and recovery of migrations 11 to 21", () => {
     await db.exec(read(`supabase/migrations/${M19}`));
     await db.exec(read(`supabase/migrations/${M20}`));
     await db.exec(read(`supabase/migrations/${M21}`));
+    await db.exec(read(`supabase/migrations/${M22}`));
     await db.exec(`grant usage on schema budgetbuddy to service_role;`);
     await db.exec(`insert into budgetbuddy.billing_subscriptions (user_id, provider, provider_subscription_id, interval, amount_minor, currency) values ('${USER}','razorpay','sub_again','month',14900,'INR')`);
     await db.exec(`set role service_role`);

@@ -1,6 +1,7 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { BRAND } from "@/config/brand";
 import { createAdminClient } from "@/server/admin";
+import { dayWindow, hashKey, withinLimit } from "@/server/rate-limit";
 import { starterCategories } from "@/config/categories";
 import { formatMoney } from "@/domain/money";
 import { aiStatus, readAiConfig } from "./config";
@@ -27,46 +28,52 @@ export interface TryState {
   used: number;
   /** How many of them have already been added to an account's allowance. */
   claimed: number;
+  /** A random id for this browser's cookie, so the database can count tries per cookie. Empty on a cookie from before it existed. */
+  id: string;
 }
 
 export function readTryCookie(value: string | undefined): TryState {
   const key = secret();
-  if (!value || !key) return { used: 0, claimed: 0 };
-  const [used, claimed, sig] = value.split(".");
-  const body = `${used}.${claimed}`;
+  const none: TryState = { used: 0, claimed: 0, id: "" };
+  if (!value || !key) return none;
+  const parts = value.split(".");
+  // Current format: used.claimed.id.signature. The earlier format (used.claimed.signature) is still accepted.
+  const [used, claimed, id, sig] = parts.length === 4 ? parts : [parts[0], parts[1], "", parts[2]];
+  const body = parts.length === 4 ? `${used}.${claimed}.${id}` : `${used}.${claimed}`;
   const want = Buffer.from(sign(body, key));
   const got = Buffer.from(sig ?? "");
-  if (want.length !== got.length || !timingSafeEqual(want, got)) return { used: FINN_TRIES, claimed: FINN_TRIES }; // tampered: no free tries
+  if (want.length !== got.length || !timingSafeEqual(want, got)) return { used: FINN_TRIES, claimed: FINN_TRIES, id: "" }; // tampered: no free tries
   const u = Math.min(FINN_TRIES, Math.max(0, Number(used) || 0));
-  return { used: u, claimed: Math.min(u, Math.max(0, Number(claimed) || 0)) };
+  return { used: u, claimed: Math.min(u, Math.max(0, Number(claimed) || 0)), id: /^[A-Za-z0-9_-]{8,32}$/.test(id ?? "") ? id : "" };
 }
 
-export function writeTryCookie(s: TryState): { name: string; value: string; options: { maxAge: number; httpOnly: true; sameSite: "lax"; secure: boolean; path: string } } | null {
+/** A fresh random id for a browser that has none yet. */
+export const newTryId = () => randomBytes(12).toString("base64url");
+
+export function writeTryCookie(s: Pick<TryState, "used" | "claimed"> & { id?: string }): { name: string; value: string; options: { maxAge: number; httpOnly: true; sameSite: "lax"; secure: boolean; path: string } } | null {
   const key = secret();
   if (!key) return null;
-  const body = `${s.used}.${s.claimed}`;
+  const id = s.id || newTryId();
+  const body = `${s.used}.${s.claimed}.${id}`;
   return { name: TRY_COOKIE, value: `${body}.${sign(body, key)}`, options: { maxAge: MAX_AGE_S, httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/" } };
 }
 
-// A second, coarse guard against someone clearing cookies: a few tries per address per day on each server instance, and a
-// ceiling for the whole instance so the free AI quota that serves real accounts is never spent on the home page.
-const PER_ADDRESS_PER_DAY = 6;
-const PER_INSTANCE_PER_DAY = 400;
-const seen = new Map<string, number>();
-let day = "";
-let total = 0;
-export function allowAddress(ip: string, now = new Date()): boolean {
-  const today = now.toISOString().slice(0, 10);
-  if (today !== day) {
-    day = today;
-    total = 0;
-    seen.clear();
-  }
-  const n = seen.get(ip) ?? 0;
-  if (n >= PER_ADDRESS_PER_DAY || total >= PER_INSTANCE_PER_DAY) return false;
-  seen.set(ip, n + 1);
-  total++;
-  return true;
+// Limits against someone clearing cookies or using many browsers. They are kept in the database (migration 22), so they hold across
+// restarts and across every server instance, and they protect the free AI quota that serves real accounts. Each is a counter on a
+// one-way hash. Any failure to count is a refusal (fail closed).
+export const TRY_PER_ADDRESS_PER_DAY = 6;
+export const TRY_PER_COOKIE = FINN_TRIES + 3; // a few retries when the assistant was briefly unavailable
+export const TRY_SITE_PER_DAY = 400;
+
+/** Whether this visitor may make one more try: within the per-address, per-cookie and whole-site limits, all counted durably. */
+export async function allowTry(ip: string, cookieId: string, rpc?: Parameters<typeof withinLimit>[4], now = new Date()): Promise<boolean> {
+  const day = dayWindow(now);
+  const checks = [
+    withinLimit("try_cookie", hashKey("cookie", cookieId), "all", TRY_PER_COOKIE, rpc),
+    withinLimit("try_ip", hashKey("ip", ip), day, TRY_PER_ADDRESS_PER_DAY, rpc),
+    withinLimit("try_site", hashKey("site", "all"), day, TRY_SITE_PER_DAY, rpc),
+  ];
+  return (await Promise.all(checks)).every(Boolean);
 }
 
 export type TryReply =
@@ -142,5 +149,5 @@ export async function claimTries(userId: string, cookieValue: string | undefined
     if (id === undefined) break;
     await rpc.rpc("ai_settle_for", { p_user: userId, p_id: id, p_status: "ok", p_provider: "home-page", p_model: "try-finn", p_prompt: 0, p_completion: 0, p_latency: 0, p_error_kind: null, p_attempts: 0, p_fallbacks: 0, p_rate_limited: 0 });
   }
-  return { used: s.used, claimed: s.used };
+  return { used: s.used, claimed: s.used, id: s.id };
 }

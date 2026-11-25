@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { allowAddress, demoReply, FINN_TRIES, readTryCookie, TRY_COOKIE, writeTryCookie } from "@/server/ai/finn-try";
+import { allowTry, demoReply, FINN_TRIES, newTryId, readTryCookie, TRY_COOKIE, writeTryCookie } from "@/server/ai/finn-try";
 import { sameOrigin } from "@/server/payments/http";
 import { createClient } from "@/lib/supabase/server";
 
@@ -20,14 +20,16 @@ export async function POST(request: NextRequest) {
   const state = readTryCookie(request.cookies.get(TRY_COOKIE)?.value);
   if (state.used >= FINN_TRIES) return NextResponse.json({ limit: true, left: 0 });
   const ip = request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-  if (!allowAddress(ip)) return NextResponse.json({ limit: true, left: 0 });
+  const cookieId = state.id || newTryId();
+  // Counted in the database (per address, per cookie, whole site), so a restart or a second server cannot reset it. Fails closed.
+  if (!(await allowTry(ip, cookieId))) return NextResponse.json({ limit: true, left: 0 });
 
   const now = new Date();
   const ist = new Date(now.getTime() + 330 * 60_000); // the home page speaks to India first; the date only labels "Today"
   const reply = await demoReply(body.data.message, { year: ist.getUTCFullYear(), month: ist.getUTCMonth() + 1, day: ist.getUTCDate() });
   if (reply.kind === "unavailable") return NextResponse.json({ unavailable: true, left: FINN_TRIES - state.used });
 
-  const next = { used: state.used + 1, claimed: state.claimed };
+  const next = { used: state.used + 1, claimed: state.claimed, id: cookieId };
   const res = NextResponse.json({ reply, left: FINN_TRIES - next.used });
   const cookie = writeTryCookie(next);
   if (cookie) res.cookies.set(cookie.name, cookie.value, cookie.options);
