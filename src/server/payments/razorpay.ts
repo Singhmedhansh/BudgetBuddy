@@ -284,6 +284,27 @@ function trialEvent(subscriptionId: string, customerId: string | null, eventId: 
   };
 }
 
+/**
+ * The Razorpay webhook events this server acts on. The dashboard webhook for /api/webhooks/razorpay must have EXACTLY these enabled
+ * (Razorpay's current event list: razorpay.com/docs/webhooks/payloads/subscriptions, .../payments and .../refunds). Anything else
+ * that arrives is acknowledged and ignored. A test (razorpay-webhook.test.ts) fails if this list and the handler drift apart.
+ */
+export const RAZORPAY_SUBSCRIPTION_EVENTS = [
+  "subscription.authenticated",
+  "subscription.activated",
+  "subscription.charged",
+  "subscription.pending",
+  "subscription.halted",
+  "subscription.paused",
+  "subscription.resumed",
+  "subscription.cancelled",
+  "subscription.completed",
+  "subscription.updated",
+] as const;
+export const RAZORPAY_PAYMENT_EVENTS = ["payment.captured", "payment.failed"] as const;
+export const RAZORPAY_REFUND_EVENTS = ["refund.created", "refund.processed"] as const;
+export const RAZORPAY_REQUIRED_EVENTS = [...RAZORPAY_SUBSCRIPTION_EVENTS, ...RAZORPAY_PAYMENT_EVENTS, ...RAZORPAY_REFUND_EVENTS] as const;
+
 interface WebhookBody {
   event?: string;
   created_at?: number;
@@ -301,14 +322,17 @@ export function razorpayEventToBilling(body: unknown, eventId: string): BillingE
   const sub = e?.payload?.subscription?.entity;
   const pay = e?.payload?.payment?.entity;
   const at = new Date((e?.created_at ?? Date.now() / 1000) * 1000);
-  if ((type.startsWith("payment.") || type.startsWith("refund.")) && pay?.id) {
+  // Only the payment and refund events in RAZORPAY_REQUIRED_EVENTS act. In particular `refund.failed` and `refund.speed_changed` also carry
+  // a payment whose refund_status may read "full", and must never mark a payment refunded (that would end the person's access).
+  const isPaymentEvent = (RAZORPAY_PAYMENT_EVENTS as readonly string[]).includes(type) || (RAZORPAY_REFUND_EVENTS as readonly string[]).includes(type);
+  if (isPaymentEvent && pay?.id) {
     if (pay.amount <= AUTH_CHARGE_MAX_MINOR) return null; // a mandate authentication charge and its refund are not purchases
     const status: PaymentStatus | null =
       type.startsWith("refund.") ? (pay.refund_status === "partial" ? "partially_refunded" : pay.refund_status === "full" ? "refunded" : null) : type === "payment.failed" ? "failed" : type === "payment.captured" ? "captured" : null;
     if (!status) return null;
     return { provider: "razorpay", eventId, eventType: type, eventAt: at, userId: null, subscription: null, payment: { provider_payment_id: pay.id, provider_order_id: pay.order_id ?? null, provider_subscription_id: pay.subscription_id ?? null, amount_minor: pay.amount, currency: pay.currency, status, failure_reason: status === "failed" ? pay.error_description ?? "Payment failed" : null, paid_at: status === "captured" ? iso(pay.created_at) : null } };
   }
-  if (!type.startsWith("subscription.") || !sub?.id) return null;
+  if (!(RAZORPAY_SUBSCRIPTION_EVENTS as readonly string[]).includes(type) || !sub?.id) return null;
   // The mandate was authorised and the first charge is still in the future: that is a free trial running until then.
   if (type === "subscription.authenticated" && sub.status === "authenticated" && typeof sub.start_at === "number" && sub.start_at * 1000 > at.getTime()) {
     return trialEvent(sub.id, sub.customer_id ?? null, eventId, type, userOf(sub.notes), iso(sub.start_at)!, at);
