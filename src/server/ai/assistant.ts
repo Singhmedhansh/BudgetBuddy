@@ -30,7 +30,7 @@ import {
   pruneFacts,
 } from "./scope";
 import {
-  destructiveNotice,
+  deterministicNotice,
   findActionClaims,
   noActionNotice,
   type Notice,
@@ -59,6 +59,7 @@ export type AssistantOutcome =
         | "hourly"
         | "daily"
         | "unavailable"
+        | "timeout"
         | "busy"
         | "not_ready";
       message: string;
@@ -88,7 +89,9 @@ export const MESSAGES = {
     "You have used this month's Finn allowance for your plan. It resets on the 1st.",
   busy: "Finn is very busy right now and the free service has hit its limit for the moment. Try again in a minute. This did not use up one of your questions.",
   unavailable:
-    "The assistant could not answer right now. Nothing was charged to your allowance beyond this try. Please try again in a moment.",
+    "Finn could not answer right now. This did not use up one of your messages. Please try again in a moment.",
+  timeout:
+    "Finn took too long to answer, so I stopped waiting. This did not use up one of your messages. Please try again.",
   not_ready:
     "The assistant needs a database update that has not been applied yet.",
 } as const;
@@ -182,6 +185,10 @@ export interface AssistantDeps {
     req: CompletionRequest,
   ) => Promise<RouterResult>;
   now?: () => number;
+  /** The person closed the page or pressed Cancel: stop asking providers and give the reservation back. */
+  signal?: AbortSignal;
+  /** Overrides the configured overall deadline (milliseconds). For tests. */
+  deadlineMs?: number;
 }
 
 /**
@@ -228,7 +235,7 @@ export async function ask(
     };
 
   // Requests Finn cannot carry out ("delete all my transactions") get a fixed answer before anything else happens.
-  const refused = destructiveNotice(q);
+  const refused = deterministicNotice(q);
   if (refused) return noticeOutcome(refused);
 
   // A question that needs none of their records is answered without loading any, and may already have an answer.
@@ -271,12 +278,17 @@ export async function ask(
 
   const now = deps.now ?? Date.now;
   const started = now();
+  // Exactly one settle per reservation, whatever happens: a finished answer, a failure, a deadline, a closed page or an
+  // unexpected error. Only an "ok" settle counts against the person's messages, so every failure path gives it back.
+  let settled = false;
   const settle = (
     status: "ok" | "error",
     r?: RouterResult,
     failure?: { kind: string; attempts: number; rateLimited: number },
-  ) =>
-    deps.usage
+  ) => {
+    if (settled) return Promise.resolve();
+    settled = true;
+    return deps.usage
       .settle(slot.id, {
         status,
         provider: r?.provider ?? null,
@@ -290,155 +302,242 @@ export async function ask(
         rateLimited: r?.rateLimited ?? failure?.rateLimited ?? 0,
       })
       .catch(() => undefined);
-
-  let facts: Facts;
-  deps.stream?.status?.(general ? "Thinking" : "Reading your records");
-  try {
-    facts =
-      general && deps.region
-        ? emptyFacts(deps.region, new Date(now()).toISOString().slice(0, 10))
-        : await deps.loadFacts();
-    deps.trace?.("facts");
-  } catch {
-    await settle("error", undefined, {
-      kind: "facts",
-      attempts: 0,
-      rateLimited: 0,
-    });
-    return fail("unavailable");
-  }
-
-  // Figures they typed themselves are theirs to repeat; the check must not mistake them for invented ones.
-  const said = general ? undefined : statedFigures(q, earlier);
-  if (said) facts = { ...facts, said };
-  const plan = savingsPlan(q, facts);
-  if (plan) facts = { ...facts, savingsPlan: plan };
-  const calculation = detectCalculation(q);
-  if (calculation) facts = { ...facts, calculation };
-  const scenario = detectScenario(q, facts);
-  if (scenario) facts = { ...facts, scenario };
-  const reference = referenceFor(q);
-  if (reference.length) facts = { ...facts, reference };
-  if (deps.document)
-    facts = {
-      ...facts,
-      document: {
-        name: clean(deps.document.name, 80),
-        text: deps.document.text
-          .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]+/g, " ")
-          .slice(0, 12_000),
-      },
-    };
-
-  // Pictures are drawn from everything known; the model is shown only what the question needs.
-  const allFacts = facts;
-  const shown = general ? facts : pruneFacts(facts, q, earlier);
-  facts = shown;
-
-  // Only the last few turns are sent, capped in length, so a long conversation cannot inflate cost.
-  const turns = history
-    .slice(-4)
-    .map((m) => ({ role: m.role, content: m.content.slice(0, 800) }));
-  const req: CompletionRequest = {
-    system: general
-      ? generalPrompt(facts, { brief: deps.brief })
-      : systemPrompt(facts, { brief: deps.brief }),
-    ...(general ? { general: true } : {}),
-    ...(general && !facts.calculation ? { tier: "light" as const } : {}),
-    messages: [...turns, { role: "user", content: q }],
-    maxOutputTokens: deps.brief
-      ? Math.min(config.limits.maxOutputTokens, 280)
-      : config.limits.maxOutputTokens,
   };
-  let out: RouterResult;
-  let firstText = false;
-  const verifier = deps.stream
-    ? new SentenceVerifier(facts, deps.stream.delta)
-    : null;
-  deps.stream?.status?.("Working it out");
+
+  // One deadline for the whole question, across every provider, retry and fallback. It also fires when the person leaves.
+  const deadline = new AbortController();
+  const deadlineMs = deps.deadlineMs ?? config.limits.deadlineMs ?? 15_000;
+  const timer = setTimeout(() => deadline.abort("deadline"), deadlineMs);
+  const leave = () => deadline.abort("aborted");
+  if (deps.signal?.aborted) leave();
+  else deps.signal?.addEventListener("abort", leave, { once: true });
+  const over = new Promise<never>((_, reject) => {
+    const stop = () =>
+      reject(
+        new AiUnavailableError(
+          deadline.signal.reason === "aborted" ? "aborted" : "deadline",
+        ),
+      );
+    if (deadline.signal.aborted) stop();
+    else deadline.signal.addEventListener("abort", stop, { once: true });
+  });
+  over.catch(() => undefined);
+
   try {
-    out = verifier
-      ? await (deps.generateStream ?? generateStreamed(deps.generate))(
-          config,
-          req,
-          (t) => {
-            if (!firstText) {
-              firstText = true;
-              deps.trace?.("first_text");
-            }
-            verifier.push(t);
-          },
-        )
-      : await (deps.generate ?? generate)(config, req);
-    verifier?.finish();
-    deps.trace?.("model_done");
+    const work = answer();
+    work.catch(() => undefined); // if the deadline wins, a late failure here is not an unhandled rejection
+    return await Promise.race([work, over]);
   } catch (e) {
     const trail = e instanceof AiUnavailableError ? e.trail : [];
-    const kind =
-      e instanceof AiUnavailableError
-        ? e.cause_ === "all_failed"
-          ? (trail.at(-1)?.kind ?? "all_failed")
-          : e.cause_
-        : "internal";
+    const cause = e instanceof AiUnavailableError ? e.cause_ : "internal";
     await settle("error", undefined, {
-      kind,
+      kind:
+        cause === "deadline"
+          ? "timeout"
+          : cause === "all_failed"
+            ? (trail.at(-1)?.kind ?? "all_failed")
+            : cause,
       attempts: trail.length,
       rateLimited: trail.filter((t) => t.kind === "rate_limit").length,
     });
-    // Every provider refused because its free quota is used up: say so, rather than a vague failure.
-    const busy =
-      trail.length > 0 && trail.every((t) => t.kind === "rate_limit");
-    return fail(busy ? "busy" : "unavailable");
+    return fail(cause === "deadline" ? "timeout" : "unavailable");
+  } finally {
+    clearTimeout(timer);
+    deps.signal?.removeEventListener("abort", leave);
+    // A path that returned without settling (an unexpected throw is caught above; this is the backstop): never leave it pending.
+    await settle("error", undefined, {
+      kind: "internal",
+      attempts: 0,
+      rateLimited: 0,
+    });
   }
-  await settle("ok", out);
 
-  // Every figure about the person must come from the facts. General answers may quote benchmarks, but never their numbers.
-  const { tag, body } = splitTag(out.text);
-  // A model never changes anything, so a sentence saying a change was made has no receipt behind it. The whole reply is
-  // replaced by a fixed statement of what did happen: nothing.
-  if (findActionClaims(body).length > 0) return noticeOutcome(noActionNotice());
-  const checked = enforceFigures(body, tag, facts);
-  if (!checked)
-    return general
-      ? {
-          ok: true,
-          answer:
-            "I could not put together a reliable answer to that one. Try asking it another way.",
-          verified: true,
-          source: "general",
-          visuals: [],
-        }
-      : {
-          ok: true,
-          answer: `${
-            said
-              ? "I could not turn those figures into a reliable answer. Tell me what you want worked out, such as how long the money lasts or how to split it, and I will use them. For now, here is what your records show. "
-              : "I could not put together a reliable answer to that one, so here is what your records show. "
-          }${factsSummary(facts)}`,
-          verified: true,
-          source: "figures",
-        };
-  // Pictures come from the verified facts, never from the model. A general answer gets one only for a what-if with numbers.
-  let visuals: Visual[] = [];
-  try {
-    visuals =
-      facts.document || (tag === "G" && !facts.calculation)
-        ? []
-        : buildVisuals(q, allFacts);
-  } catch {
-    visuals = [];
+  async function answer(): Promise<AssistantOutcome> {
+    let facts: Facts;
+    deps.stream?.status?.(general ? "Thinking" : "Reading your records");
+    try {
+      facts =
+        general && deps.region
+          ? emptyFacts(deps.region, new Date(now()).toISOString().slice(0, 10))
+          : await deps.loadFacts();
+      deps.trace?.("facts");
+    } catch {
+      await settle("error", undefined, {
+        kind: "facts",
+        attempts: 0,
+        rateLimited: 0,
+      });
+      return fail("unavailable");
+    }
+
+    // Figures they typed themselves are theirs to repeat; the check must not mistake them for invented ones.
+    const said = general ? undefined : statedFigures(q, earlier);
+    if (said) facts = { ...facts, said };
+    const plan = savingsPlan(q, facts);
+    if (plan) facts = { ...facts, savingsPlan: plan };
+    const calculation = detectCalculation(q);
+    if (calculation) facts = { ...facts, calculation };
+    const scenario = detectScenario(q, facts);
+    if (scenario) facts = { ...facts, scenario };
+    const reference = referenceFor(q);
+    if (reference.length) facts = { ...facts, reference };
+    if (deps.document)
+      facts = {
+        ...facts,
+        document: {
+          name: clean(deps.document.name, 80),
+          text: deps.document.text
+            .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]+/g, " ")
+            .slice(0, 12_000),
+        },
+      };
+
+    // Pictures are drawn from everything known; the model is shown only what the question needs.
+    const allFacts = facts;
+    const shown = general ? facts : pruneFacts(facts, q, earlier);
+    facts = shown;
+
+    // Only the last few turns are sent, capped in length, so a long conversation cannot inflate cost.
+    const turns = history
+      .slice(-4)
+      .map((m) => ({ role: m.role, content: m.content.slice(0, 800) }));
+    const req: CompletionRequest = {
+      system: general
+        ? generalPrompt(facts, { brief: deps.brief })
+        : systemPrompt(facts, { brief: deps.brief }),
+      ...(general ? { general: true } : {}),
+      ...(general && !facts.calculation ? { tier: "light" as const } : {}),
+      messages: [...turns, { role: "user", content: q }],
+      maxOutputTokens: deps.brief
+        ? Math.min(config.limits.maxOutputTokens, 280)
+        : config.limits.maxOutputTokens,
+      signal: deadline.signal,
+    };
+    let out: RouterResult;
+    let firstText = false;
+    const verifier = deps.stream
+      ? new SentenceVerifier(facts, deps.stream.delta)
+      : null;
+    deps.stream?.status?.("Working it out");
+    try {
+      out = verifier
+        ? await (deps.generateStream ?? generateStreamed(deps.generate))(
+            config,
+            req,
+            (t) => {
+              if (!firstText) {
+                firstText = true;
+                deps.trace?.("first_text");
+              }
+              verifier.push(t);
+            },
+          )
+        : await (deps.generate ?? generate)(config, req);
+      verifier?.finish();
+      deps.trace?.("model_done");
+    } catch (e) {
+      const trail = e instanceof AiUnavailableError ? e.trail : [];
+      const kind =
+        e instanceof AiUnavailableError
+          ? e.cause_ === "all_failed"
+            ? (trail.at(-1)?.kind ?? "all_failed")
+            : e.cause_ === "deadline"
+              ? "timeout"
+              : e.cause_
+          : "internal";
+      await settle("error", undefined, {
+        kind,
+        attempts: trail.length,
+        rateLimited: trail.filter((t) => t.kind === "rate_limit").length,
+      });
+      // Every provider refused because its free quota is used up: say so, rather than a vague failure.
+      const busy =
+        trail.length > 0 && trail.every((t) => t.kind === "rate_limit");
+      return fail(
+        busy
+          ? "busy"
+          : e instanceof AiUnavailableError && e.cause_ === "deadline"
+            ? "timeout"
+            : "unavailable",
+      );
+    }
+
+    let outcome: AssistantOutcome;
+    try {
+      outcome = await finish(out, facts, allFacts, said);
+    } catch {
+      // Something went wrong turning the model's text into an answer: the person gets no answer, so it is not counted.
+      await settle("error", out, {
+        kind: "internal",
+        attempts: out.attempts,
+        rateLimited: out.rateLimited,
+      });
+      return fail("unavailable");
+    }
+    await settle("ok", out);
+    return outcome;
   }
-  visuals = gateVisuals(visuals, deps.charts === true, { title: ONE_FEATURES.finnCharts.upgradeTitle, body: ONE_FEATURES.finnCharts.upgradeBody, cta: "See FinTrack One", href: "/app/billing" });
-  // A clean general answer contains nothing about anyone, so it can serve the next person who asks the same thing.
-  if (cache && tag === "G" && checked.clean && checked.text.length >= 20)
-    await cache.set(key, checked.text);
-  return {
-    ok: true,
-    answer: checked.text,
-    verified: true,
-    source: tag === "G" ? "general" : "model",
-    visuals,
-  };
+
+  async function finish(
+    out: RouterResult,
+    facts: Facts,
+    allFacts: Facts,
+    said: Facts["said"],
+  ): Promise<AssistantOutcome> {
+    // Every figure about the person must come from the facts. General answers may quote benchmarks, but never their numbers.
+    const { tag, body } = splitTag(out.text);
+    // A model never changes anything, so a sentence saying a change was made has no receipt behind it. The whole reply is
+    // replaced by a fixed statement of what did happen: nothing.
+    if (findActionClaims(body).length > 0)
+      return noticeOutcome(noActionNotice());
+    const checked = enforceFigures(body, tag, facts);
+    if (!checked)
+      return general
+        ? {
+            ok: true,
+            answer:
+              "I could not put together a reliable answer to that one. Try asking it another way.",
+            verified: true,
+            source: "general",
+            visuals: [],
+          }
+        : {
+            ok: true,
+            answer: `${
+              said
+                ? "I could not turn those figures into a reliable answer. Tell me what you want worked out, such as how long the money lasts or how to split it, and I will use them. For now, here is what your records show. "
+                : "I could not put together a reliable answer to that one, so here is what your records show. "
+            }${factsSummary(facts)}`,
+            verified: true,
+            source: "figures",
+          };
+    // Pictures come from the verified facts, never from the model. A general answer gets one only for a what-if with numbers.
+    let visuals: Visual[] = [];
+    try {
+      visuals =
+        facts.document || (tag === "G" && !facts.calculation)
+          ? []
+          : buildVisuals(q, allFacts);
+    } catch {
+      visuals = [];
+    }
+    visuals = gateVisuals(visuals, deps.charts === true, {
+      title: ONE_FEATURES.finnCharts.upgradeTitle,
+      body: ONE_FEATURES.finnCharts.upgradeBody,
+      cta: "See FinTrack One",
+      href: "/app/billing",
+    });
+    // A clean general answer contains nothing about anyone, so it can serve the next person who asks the same thing.
+    if (cache && tag === "G" && checked.clean && checked.text.length >= 20)
+      await cache.set(key, checked.text);
+    return {
+      ok: true,
+      answer: checked.text,
+      verified: true,
+      source: tag === "G" ? "general" : "model",
+      visuals,
+    };
+  }
 }
 
 /** Streams through the gateway, or, when a test supplies its own generate, calls it once and passes the whole text on. */

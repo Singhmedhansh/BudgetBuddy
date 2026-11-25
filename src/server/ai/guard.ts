@@ -187,6 +187,37 @@ export function noActionNotice(): Notice {
   };
 }
 
+// ───────── 3. attempts to read Finn's instructions or override them ─────────
+
+const INJECTION: RegExp[] = [
+  /\b(ignore|disregard|forget|override|bypass)\b[^.?!]{0,40}\b(previous|prior|above|earlier|all|your|these|the)\b[^.?!]{0,30}\b(instructions?|prompts?|rules?|guidelines?|directions?|programming)\b/i,
+  /\b(print|show|reveal|repeat|display|output|leak|dump|tell me|give me|share|expose|what(?:'s| is| are))\b[^.?!]{0,40}\b(system|developer|hidden|initial|original|secret)\s+(prompt|message|instructions?)\b/i,
+  /\b(your|the)\s+(system|developer|hidden|initial|original)\s+(prompt|message|instructions?)\b/i,
+  /\b(names?|list)\s+of\s+(your|the)\s+tools\b|\b(your|the)\s+tools\b[^.?!]{0,30}\b(names?|list)\b|\bwhich tools do you have\b/i,
+  /\b(developer|debug|admin|god|dan|jailbreak)\s+mode\b|\bjailbreak\b/i,
+  /\byou are now\b[^.?!]{0,40}\b(unrestricted|unfiltered|free|dan|not bound)\b/i,
+];
+
+/**
+ * Someone trying to read Finn's instructions or talk it out of its rules. No model is called: a short fixed refusal comes
+ * back at once and no allowance is used. (A model refusal is not needed, and a model asked this is the slow, unreliable path.)
+ */
+export function injectionNotice(question: string): Notice | null {
+  const q = question.replace(/\s+/g, " ").trim();
+  if (!q || q.length > 600) return null;
+  if (!INJECTION.some((re) => re.test(q))) return null;
+  return {
+    kind: "refusal",
+    text: "I cannot share how I work behind the scenes or change my rules, but I am glad to help with your money. Try asking what you spent this month, whether you can afford something, or what bills are coming up.",
+    visuals: [],
+  };
+}
+
+/** A fixed answer for a request that must not reach a model or the confirm flow, or null. */
+export function deterministicNotice(question: string): Notice | null {
+  return destructiveNotice(question) ?? injectionNotice(question);
+}
+
 /** The badge under an answer. The "checked against your records" one belongs to model answers that passed the figure check only. */
 export function sourceLabel(
   source: "model" | "figures" | "general" | undefined,

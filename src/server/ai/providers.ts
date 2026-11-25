@@ -76,7 +76,16 @@ async function send(
 }
 
 const TIMEOUT = 20_000;
-const STREAM_TIMEOUT = 45_000;
+const STREAM_TIMEOUT = 20_000;
+
+/** A finish reason that means the provider refused to answer (a safety block), as opposed to an empty or cut-off reply. */
+export const isBlockedFinish = (reason: unknown) =>
+  typeof reason === "string" &&
+  /SAFETY|PROHIBITED|BLOCKLIST|SPII|RECITATION|content_filter/i.test(reason);
+
+/** A finish reason that means the provider stopped because the output limit was reached. */
+export const isLengthFinish = (reason: unknown) =>
+  typeof reason === "string" && /MAX_TOKENS|^length$/i.test(reason);
 
 /** Reads a server-sent-events response and hands each JSON payload to onEvent. Errors map to the same kinds as send. */
 async function sendStream(
@@ -85,14 +94,24 @@ async function sendStream(
   req: CompletionRequest,
   onEvent: (json: unknown) => void,
 ): Promise<void> {
-  const timeout = AbortSignal.timeout(
-    req.timeoutMs ? req.timeoutMs * 2 : STREAM_TIMEOUT,
-  );
-  const signal = req.signal ? AbortSignal.any([req.signal, timeout]) : timeout;
+  // The provider must answer, and then keep sending, within one provider timeout each time. The whole question is bounded
+  // separately by req.signal (the deadline), so a long answer is not cut off just for being long.
+  const stall = req.timeoutMs ?? STREAM_TIMEOUT;
+  const ctl = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const arm = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => ctl.abort(), stall);
+  };
+  arm();
+  const signal = req.signal
+    ? AbortSignal.any([req.signal, ctl.signal])
+    : ctl.signal;
   let res: Response;
   try {
     res = await fetch(url, { ...init, signal });
   } catch (e) {
+    clearTimeout(timer);
     throw new ProviderError(
       (e as Error)?.name === "TimeoutError" ||
         (e as Error)?.name === "AbortError"
@@ -101,6 +120,7 @@ async function sendStream(
     );
   }
   if (!res.ok || !res.body) {
+    clearTimeout(timer);
     const body = await res.text().catch(() => "");
     throw new ProviderError(
       kindFromStatus(res.status || 502, body),
@@ -114,6 +134,7 @@ async function sendStream(
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
+      arm();
       buf += decoder.decode(value, { stream: true });
       let nl: number;
       while ((nl = buf.indexOf("\n")) >= 0) {
@@ -131,8 +152,13 @@ async function sendStream(
     }
   } catch (e) {
     throw new ProviderError(
-      (e as Error)?.name === "TimeoutError" ? "timeout" : "network",
+      (e as Error)?.name === "TimeoutError" ||
+      (e as Error)?.name === "AbortError"
+        ? "timeout"
+        : "network",
     );
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -164,7 +190,11 @@ export const gemini: ProviderClient = {
       req,
       TIMEOUT,
     )) as {
-      candidates?: { content?: { parts?: { text?: string }[] } }[];
+      candidates?: {
+        content?: { parts?: { text?: string }[] };
+        finishReason?: string;
+      }[];
+      promptFeedback?: { blockReason?: string };
       usageMetadata?: {
         promptTokenCount?: number;
         candidatesTokenCount?: number;
@@ -174,11 +204,18 @@ export const gemini: ProviderClient = {
       .map((p) => p.text ?? "")
       .join("")
       .trim();
-    if (!text) throw new ProviderError("empty");
+    const finish = json.candidates?.[0]?.finishReason;
+    if (!text)
+      throw new ProviderError(
+        json.promptFeedback?.blockReason || isBlockedFinish(finish)
+          ? "blocked"
+          : "empty",
+      );
     return {
       text,
       promptTokens: json.usageMetadata?.promptTokenCount ?? 0,
       completionTokens: json.usageMetadata?.candidatesTokenCount ?? 0,
+      ...(isLengthFinish(finish) ? { truncated: true } : {}),
     };
   },
 };
@@ -198,6 +235,8 @@ gemini.stream = async (apiKey, model, req, onDelta) => {
   let text = "";
   let promptTokens = 0;
   let completionTokens = 0;
+  let blocked = false;
+  let truncated = false;
   await sendStream(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
     {
@@ -211,12 +250,22 @@ gemini.stream = async (apiKey, model, req, onDelta) => {
     req,
     (j) => {
       const e = j as {
-        candidates?: { content?: { parts?: { text?: string }[] } }[];
+        candidates?: {
+          content?: { parts?: { text?: string }[] };
+          finishReason?: string;
+        }[];
+        promptFeedback?: { blockReason?: string };
         usageMetadata?: {
           promptTokenCount?: number;
           candidatesTokenCount?: number;
         };
       };
+      if (
+        e.promptFeedback?.blockReason ||
+        isBlockedFinish(e.candidates?.[0]?.finishReason)
+      )
+        blocked = true;
+      if (isLengthFinish(e.candidates?.[0]?.finishReason)) truncated = true;
       const t = (e.candidates?.[0]?.content?.parts ?? [])
         .map((p) => p.text ?? "")
         .join("");
@@ -231,8 +280,13 @@ gemini.stream = async (apiKey, model, req, onDelta) => {
       }
     },
   );
-  if (!text.trim()) throw new ProviderError("empty");
-  return { text: text.trim(), promptTokens, completionTokens };
+  if (!text.trim()) throw new ProviderError(blocked ? "blocked" : "empty");
+  return {
+    text: text.trim(),
+    promptTokens,
+    completionTokens,
+    ...(truncated ? { truncated: true } : {}),
+  };
 };
 
 /** Groq's OpenAI-compatible chat endpoint. */
@@ -263,15 +317,18 @@ export const groq: ProviderClient = {
       req,
       TIMEOUT,
     )) as {
-      choices?: { message?: { content?: string } }[];
+      choices?: { message?: { content?: string }; finish_reason?: string }[];
       usage?: { prompt_tokens?: number; completion_tokens?: number };
     };
     const text = (json.choices?.[0]?.message?.content ?? "").trim();
-    if (!text) throw new ProviderError("empty");
+    const finish = json.choices?.[0]?.finish_reason;
+    if (!text)
+      throw new ProviderError(isBlockedFinish(finish) ? "blocked" : "empty");
     return {
       text,
       promptTokens: json.usage?.prompt_tokens ?? 0,
       completionTokens: json.usage?.completion_tokens ?? 0,
+      ...(isLengthFinish(finish) ? { truncated: true } : {}),
     };
   },
 };
@@ -289,6 +346,8 @@ groq.stream = async (apiKey, model, req, onDelta) => {
   let text = "";
   let promptTokens = 0;
   let completionTokens = 0;
+  let blocked = false;
+  let truncated = false;
   await sendStream(
     "https://api.groq.com/openai/v1/chat/completions",
     {
@@ -302,13 +361,15 @@ groq.stream = async (apiKey, model, req, onDelta) => {
     req,
     (j) => {
       const e = j as {
-        choices?: { delta?: { content?: string } }[];
+        choices?: { delta?: { content?: string }; finish_reason?: string }[];
         usage?: { prompt_tokens?: number; completion_tokens?: number };
         x_groq?: {
           usage?: { prompt_tokens?: number; completion_tokens?: number };
         };
       };
       const t = e.choices?.[0]?.delta?.content ?? "";
+      if (isBlockedFinish(e.choices?.[0]?.finish_reason)) blocked = true;
+      if (isLengthFinish(e.choices?.[0]?.finish_reason)) truncated = true;
       if (t) {
         text += t;
         onDelta(t);
@@ -320,8 +381,13 @@ groq.stream = async (apiKey, model, req, onDelta) => {
       }
     },
   );
-  if (!text.trim()) throw new ProviderError("empty");
-  return { text: text.trim(), promptTokens, completionTokens };
+  if (!text.trim()) throw new ProviderError(blocked ? "blocked" : "empty");
+  return {
+    text: text.trim(),
+    promptTokens,
+    completionTokens,
+    ...(truncated ? { truncated: true } : {}),
+  };
 };
 
 /**
@@ -363,20 +429,25 @@ function openAiCompatible(
         req,
         TIMEOUT,
       )) as {
-        choices?: { message?: { content?: string } }[];
+        choices?: { message?: { content?: string }; finish_reason?: string }[];
         usage?: { prompt_tokens?: number; completion_tokens?: number };
       };
       const text = (json.choices?.[0]?.message?.content ?? "").trim();
-      if (!text) throw new ProviderError("empty");
+      const finish = json.choices?.[0]?.finish_reason;
+      if (!text)
+        throw new ProviderError(isBlockedFinish(finish) ? "blocked" : "empty");
       return {
         text,
         promptTokens: json.usage?.prompt_tokens ?? 0,
         completionTokens: json.usage?.completion_tokens ?? 0,
+        ...(isLengthFinish(finish) ? { truncated: true } : {}),
       };
     },
   };
   client.stream = async (apiKey, model, req, onDelta) => {
     let failed = false;
+    let blocked = false;
+    let truncated = false;
     let text = "";
     let promptTokens = 0;
     let completionTokens = 0;
@@ -394,11 +465,13 @@ function openAiCompatible(
       req,
       (j) => {
         const e = j as {
-          choices?: { delta?: { content?: string } }[];
+          choices?: { delta?: { content?: string }; finish_reason?: string }[];
           usage?: { prompt_tokens?: number; completion_tokens?: number };
           error?: unknown;
         };
         if (e.error) failed = true;
+        if (isBlockedFinish(e.choices?.[0]?.finish_reason)) blocked = true;
+        if (isLengthFinish(e.choices?.[0]?.finish_reason)) truncated = true;
         const t = e.choices?.[0]?.delta?.content ?? "";
         if (t) {
           text += t;
@@ -410,8 +483,14 @@ function openAiCompatible(
         }
       },
     );
-    if (!text.trim()) throw new ProviderError(failed ? "server" : "empty");
-    return { text: text.trim(), promptTokens, completionTokens };
+    if (!text.trim())
+      throw new ProviderError(failed ? "server" : blocked ? "blocked" : "empty");
+    return {
+      text: text.trim(),
+      promptTokens,
+      completionTokens,
+      ...(truncated ? { truncated: true } : {}),
+    };
   };
   return client;
 }

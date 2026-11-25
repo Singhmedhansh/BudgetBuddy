@@ -284,7 +284,7 @@ describe("providers", () => {
     expect(e.kind).toBe("auth");
     expect(String(e.message)).not.toMatch(/SECRET/);
   });
-  it("a safety-blocked or malformed provider answer is an empty response, not text", async () => {
+  it("a safety-blocked answer is 'blocked' and a malformed one is 'empty': neither is ever shown as text", async () => {
     vi.stubGlobal(
       "fetch",
       respond({
@@ -293,7 +293,7 @@ describe("providers", () => {
       }),
     );
     expect(await gemini.complete("k", "m", req).catch((e) => e.kind)).toBe(
-      "empty",
+      "blocked",
     );
     vi.stubGlobal("fetch", respond({ unexpected: true }));
     expect(await groq.complete("k", "m", req).catch((e) => e.kind)).toBe(

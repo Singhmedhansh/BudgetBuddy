@@ -9,7 +9,7 @@ import { databaseAnswerCache } from "@/server/ai/answer-cache";
 import { loadFacts } from "@/server/ai/facts";
 import { earlierText, isGeneralQuestion } from "@/server/ai/scope";
 import { proposeAction } from "@/server/ai/finn-actions";
-import { destructiveNotice } from "@/server/ai/guard";
+import { deterministicNotice } from "@/server/ai/guard";
 import { autoSaveLogsOn } from "@/server/ai/finn-settings";
 import { planLimitsFor } from "@/server/ai/session";
 import { usageStoreFor } from "@/server/ai/usage-store";
@@ -20,7 +20,7 @@ import { requireSpace } from "@/server/context";
  *   {t:"status", v}   what Finn is doing ("Reading your records")
  *   {t:"delta", v}    a sentence that has already passed the figure check
  *   {t:"done", ...}   the final, fully checked answer (replaces what was streamed), with charts and the saved ids
- *   {t:"error", message, limit?}
+ *   {t:"error", message, code, retryable, limit?}   never an HTTP 500: a failure is a structured event and the message is not counted
  * The same rules as the form action apply: sign-in, plan allowance, figure checks and saving.
  */
 export const maxDuration = 60;
@@ -93,7 +93,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Delete, wipe and reset requests get a fixed answer first: they must never be read as "add an entry" below.
-        const refused = doc ? null : destructiveNotice(question);
+        const refused = doc ? null : deterministicNotice(question);
         if (refused) {
           const reply: Turn = {
             role: "assistant",
@@ -184,6 +184,8 @@ export async function POST(request: NextRequest) {
             answerCache: databaseAnswerCache(),
             brief,
             trace: mark,
+            // The person pressed Cancel or left: stop asking providers and give the reservation back.
+            signal: request.signal,
             document: doc,
             stream: {
               status: (v) => send({ t: "status", v }),
@@ -196,6 +198,9 @@ export async function POST(request: NextRequest) {
           send({
             t: "error",
             message: out.message ?? MESSAGES.unavailable,
+            // A structured error, never a 500: the page shows the sentence and offers Retry when trying again can help.
+            code: out.reason,
+            retryable: out.reason === "unavailable" || out.reason === "timeout" || out.reason === "busy",
             limit:
               out.reason === "plan_window"
                 ? { kind: "window", plan, retryAt: out.retryAt ?? null }
@@ -231,7 +236,12 @@ export async function POST(request: NextRequest) {
           timing: { ...marks, total: Math.round(performance.now() - t0) },
         });
       } catch {
-        send({ t: "error", message: MESSAGES.unavailable });
+        send({
+          t: "error",
+          message: MESSAGES.unavailable,
+          code: "unavailable",
+          retryable: true,
+        });
       } finally {
         try {
           controller.close();

@@ -14,6 +14,7 @@
  *   AI_<FEATURE>_<PROVIDER>_MODEL   per-feature override, e.g. AI_ASSISTANT_GEMINI_MODEL
  *   AI_KEYS_INDEPENDENT_QUOTA=true  only if each key is in a separate project / organisation
  *   AI_REQUESTS_PER_HOUR, AI_TOKENS_PER_DAY, AI_MAX_OUTPUT_TOKENS, AI_MAX_QUESTION_CHARS   per-person limits
+ *   AI_TIMEOUT_MS (one provider call, default 7000), AI_DEADLINE_MS (the whole question, default 15000)
  */
 export type ProviderId =
   "gemini" | "groq" | "cloudflare" | "mistral" | "openrouter";
@@ -169,7 +170,10 @@ export interface AiConfig {
     tokensPerDay: number;
     maxOutputTokens: number;
     maxQuestionChars: number;
+    /** One provider call, in milliseconds. A slower provider is given up on and the next one is tried. */
     timeoutMs: number;
+    /** The whole question, across every provider, retry and fallback. Nothing runs past it. */
+    deadlineMs?: number;
   };
 }
 
@@ -227,7 +231,8 @@ export function readAiConfig(
       tokensPerDay: int(env.AI_TOKENS_PER_DAY, 150_000, 1_000, 5_000_000),
       maxOutputTokens: int(env.AI_MAX_OUTPUT_TOKENS, 500, 50, 4000),
       maxQuestionChars: int(env.AI_MAX_QUESTION_CHARS, 600, 20, 4000),
-      timeoutMs: int(env.AI_TIMEOUT_MS, 20_000, 2_000, 60_000),
+      timeoutMs: int(env.AI_TIMEOUT_MS, 7_000, 2_000, 30_000),
+      deadlineMs: int(env.AI_DEADLINE_MS, 15_000, 3_000, 50_000),
     },
   };
 }

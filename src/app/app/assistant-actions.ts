@@ -5,7 +5,7 @@ import { z } from "zod";
 import { executeFinnAction } from "@/server/ai/finn-execute";
 import { planLimitsFor } from "@/server/ai/session";
 import { proposeAction } from "@/server/ai/finn-actions";
-import { destructiveNotice } from "@/server/ai/guard";
+import { deterministicNotice } from "@/server/ai/guard";
 import { planIncludes, type PlanId } from "@/config/plans";
 import { requireSpace } from "@/server/context";
 import { ask, MESSAGES, type UsageStore } from "@/server/ai/assistant";
@@ -68,7 +68,7 @@ export async function askAssistantAction(
 
   // A request to change something ("add a 450 grocery expense") becomes a proposal to confirm. No model, no allowance used.
   // Delete and wipe requests are answered first with a fixed reply, so they are never read as a request to add an entry.
-  const refused = destructiveNotice(question);
+  const refused = deterministicNotice(question);
   try {
     const proposal = refused
       ? { text: refused.text, visuals: refused.visuals }

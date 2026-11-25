@@ -93,6 +93,11 @@ function Chat({
   const [turns, setTurns] = useState<Turn[]>(initialTurns);
   const [chatId, setChatId] = useState<string | null>(initialChatId);
   const [error, setError] = useState<string | undefined>();
+  // The question to send again when the last try failed in a way that trying again can fix.
+  const [retryQ, setRetryQ] = useState<string | null>(null);
+  // The request in flight, so Cancel can stop it (the server then gives the message back), and a slow-answer hint.
+  const inflight = useRef<AbortController | null>(null);
+  const [slow, setSlow] = useState(false);
   const [limit, setLimit] = useState<
     | {
         kind: "window" | "day" | "month";
@@ -189,6 +194,10 @@ function Chat({
       });
   }, [shown.length, error, live]);
 
+  function cancel() {
+    inflight.current?.abort("cancel");
+  }
+
   async function send(raw: string) {
     const q = raw.trim();
     if (!q || pending || !available) return;
@@ -197,6 +206,8 @@ function Chat({
     setFile(null);
     setFileError("");
     setError(undefined);
+    setRetryQ(null);
+    setSlow(false);
     setLimit(undefined);
     setLive("");
     setStatus("");
@@ -209,18 +220,35 @@ function Chat({
     if (chatId) fd.set("chat", chatId);
     if (attached) fd.set("file", attached);
     if (compact) fd.set("brief", "1");
-    const fail = (message: string, lim?: typeof limit) => {
+    const ctl = new AbortController();
+    inflight.current = ctl;
+    const slowTimer = window.setTimeout(() => setSlow(true), 8_000);
+    // Finn's own deadline is 15 seconds. This is only a backstop for a connection that has gone silent.
+    const giveUp = window.setTimeout(() => ctl.abort("slow"), 25_000);
+    const fail = (
+      message: string,
+      lim?: typeof limit,
+      retryable = true,
+    ) => {
       setError(message);
       setLimit(lim);
+      setRetryQ(retryable && !lim ? q : null);
       setText(q);
       setPendingQ(null);
       setLive("");
+      // The Send button was focused and then disabled while Finn thought, so focus fell to the page and Enter did nothing.
+      // Put it back in the box so Enter sends again.
+      window.setTimeout(() => box.current?.focus(), 0);
     };
     let streamed = false;
     const sentAt = performance.now();
     let firstDeltaMs = 0;
     try {
-      const res = await fetch("/api/finn/ask", { method: "POST", body: fd });
+      const res = await fetch("/api/finn/ask", {
+        method: "POST",
+        body: fd,
+        signal: ctl.signal,
+      });
       if (res.status === 401) {
         router.push("/login");
         return;
@@ -251,6 +279,7 @@ function Chat({
               plan: PlanId;
               retryAt?: string | null;
             };
+            retryable?: boolean;
             answer?: string;
             source?: Turn["source"];
             visuals?: Turn["visuals"];
@@ -272,7 +301,11 @@ function Chat({
             setLive((l) => l + (ev.v ?? ""));
           } else if (ev.t === "error") {
             finished = true;
-            fail(ev.message ?? "Finn could not answer right now.", ev.limit);
+            fail(
+              ev.message ?? "Finn could not answer right now.",
+              ev.limit,
+              ev.retryable !== false,
+            );
           } else if (ev.t === "done") {
             finished = true;
             const next: Turn[] = [
@@ -298,13 +331,26 @@ function Chat({
             if (ev.chatId) setChatId(ev.chatId);
             setPendingQ(null);
             setLive("");
+            window.setTimeout(() => box.current?.focus(), 0);
           }
         }
       }
       if (!finished)
         fail("Finn could not answer right now. Please try again in a moment.");
     } catch {
-      fail("Finn could not answer right now. Please try again in a moment.");
+      if (ctl.signal.aborted && ctl.signal.reason === "cancel")
+        fail("Stopped. Nothing was saved and this did not use up one of your messages.");
+      else if (ctl.signal.aborted)
+        fail(
+          "Finn took too long to answer, so I stopped waiting. This did not use up one of your messages.",
+        );
+      else
+        fail("Finn could not answer right now. Please try again in a moment.");
+    } finally {
+      window.clearTimeout(slowTimer);
+      window.clearTimeout(giveUp);
+      setSlow(false);
+      if (inflight.current === ctl) inflight.current = null;
     }
   }
 
@@ -530,6 +576,13 @@ function Chat({
                       aria-hidden
                       className="ml-0.5 inline-block h-4 w-[3px] translate-y-0.5 rounded-sm bg-primary motion-safe:animate-pulse"
                     />
+                    <button
+                      type="button"
+                      onClick={cancel}
+                      className="mt-2 rounded-full border border-line-strong px-3 py-1 text-xs font-medium text-muted transition-colors hover:border-primary hover:text-fg"
+                    >
+                      Cancel
+                    </button>
                   </div>
                 ) : (
                   <>
@@ -546,31 +599,57 @@ function Chat({
                       ))}
                     </span>
                     <span className="pt-1.5 text-sm text-muted">
-                      {status ? status + "\u2026" : "Thinking"}
+                      {status ? status + "\u2026" : "Thinking\u2026"}
+                      {slow ? " This is taking longer than usual." : ""}
                     </span>
+                    <button
+                      type="button"
+                      onClick={cancel}
+                      className="ml-auto h-fit rounded-full border border-line-strong px-3 py-1 text-xs font-medium text-muted transition-colors hover:border-primary hover:text-fg"
+                    >
+                      Cancel
+                    </button>
                   </>
                 )}
               </div>
             ) : null}
             {error && !pending ? (
-              <p
+              <div
                 role="alert"
-                className="mt-6 rounded-xl border border-neg/30 bg-neg/10 px-4 py-3 text-sm text-neg-text"
+                className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-neg/30 bg-neg/10 px-4 py-3 text-sm text-neg-text"
               >
-                {error}
-              </p>
+                <span>{error}</span>
+                {retryQ ? (
+                  <button
+                    type="button"
+                    onClick={() => send(retryQ)}
+                    className="rounded-full border border-neg/40 bg-surface px-3.5 py-1 text-xs font-semibold text-fg transition-colors hover:border-primary"
+                  >
+                    Try again
+                  </button>
+                ) : null}
+              </div>
             ) : null}
             <div ref={end} className="h-2" />
           </div>
         )}
 
         {empty && error && !pending ? (
-          <p
+          <div
             role="alert"
-            className="mb-3 rounded-xl border border-neg/30 bg-neg/10 px-4 py-3 text-sm text-neg-text"
+            className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-neg/30 bg-neg/10 px-4 py-3 text-sm text-neg-text"
           >
-            {error}
-          </p>
+            <span>{error}</span>
+            {retryQ ? (
+              <button
+                type="button"
+                onClick={() => send(retryQ)}
+                className="rounded-full border border-neg/40 bg-surface px-3.5 py-1 text-xs font-semibold text-fg transition-colors hover:border-primary"
+              >
+                Try again
+              </button>
+            ) : null}
+          </div>
         ) : null}
 
         {quota ? (

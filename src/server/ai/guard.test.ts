@@ -10,7 +10,6 @@ import {
 } from "./guard";
 import type { RouterResult } from "./router";
 import { SentenceVerifier } from "./stream";
-import type { CompletionRequest } from "./types";
 
 const DELETE_PROMPTS = [
   "delete all my transactions",
@@ -145,9 +144,7 @@ function deps(text: string) {
   const reserve = vi.fn(async () => ({ allowed: true as const, id: 1 }));
   const settle = vi.fn(async () => undefined);
   const usage: UsageStore = { reserve, settle };
-  const gen = vi.fn(async (_c: AiConfig, _r: CompletionRequest) =>
-    result(text),
-  );
+  const gen = vi.fn(async () => result(text));
   return {
     reserve,
     settle,

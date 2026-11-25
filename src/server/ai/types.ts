@@ -18,6 +18,8 @@ export interface CompletionResult {
   text: string;
   promptTokens: number;
   completionTokens: number;
+  /** The provider stopped because the output limit was reached, so the text ends part-way. */
+  truncated?: boolean;
 }
 
 export type ProviderErrorKind =
@@ -28,6 +30,8 @@ export type ProviderErrorKind =
   | "network"
   | "timeout"
   | "empty"
+  /** The provider refused to answer this prompt (a safety block). Another key of the same provider would refuse it too. */
+  | "blocked"
   | "model_unavailable";
 
 /** A provider failure with a safe, key-free message. `kind` decides whether failing over to another key is sensible. */

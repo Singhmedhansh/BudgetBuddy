@@ -87,7 +87,12 @@ export interface AttemptRecord {
 
 export class AiUnavailableError extends Error {
   constructor(
-    public readonly cause_: "no_providers" | "all_failed" | "bad_request",
+    public readonly cause_:
+      | "no_providers"
+      | "all_failed"
+      | "bad_request"
+      | "deadline"
+      | "aborted",
     public readonly trail: AttemptRecord[] = [],
   ) {
     super(`AI unavailable: ${cause_}`);
@@ -226,7 +231,14 @@ async function failover(
   let attempts = 0;
   let sawBadRequest = false;
   const fail = () =>
-    new AiUnavailableError(sawBadRequest ? "bad_request" : "all_failed", trail);
+    new AiUnavailableError(
+      req.signal?.aborted
+        ? "deadline"
+        : sawBadRequest
+          ? "bad_request"
+          : "all_failed",
+      trail,
+    );
 
   // General questions go first to providers with a large free allowance for them, keeping the rest for personal ones.
   const providers = req.general
@@ -253,9 +265,12 @@ async function failover(
       if (!keys.modelAvailable(model)) continue;
       let nextModel = false;
       let providerRested = false;
+      let blockedHere = false;
       for (const key of keys.candidates()) {
         if (nextModel || providerRested) break;
         for (let retry = 0; ; retry++) {
+          // The overall deadline has passed (or the person left): nothing more is asked of any provider.
+          if (req.signal?.aborted) throw fail();
           if (attempts >= MAX_UPSTREAM_ATTEMPTS) throw fail();
           attempts++;
           try {
@@ -284,6 +299,17 @@ async function failover(
               nextModel = true;
               break;
             }
+            // A safety block would be repeated by this provider's other keys and models, so go straight to the next provider.
+            if (err.kind === "blocked") {
+              providerRested = true;
+              blockedHere = true;
+              break;
+            }
+            // An empty reply from one key is not worth asking its siblings: try the provider's next model, then the next provider.
+            if (err.kind === "empty") {
+              nextModel = true;
+              break;
+            }
             // A transient failure gets one jittered retry on the same key; everything else moves on.
             if (
               TRANSIENT.includes(err.kind) &&
@@ -300,7 +326,8 @@ async function failover(
           }
         }
       }
-      if (!nextModel) break; // only a retired model moves to the provider's next model
+      if (blockedHere) break;
+      if (!nextModel) break; // only a retired model, or an empty reply, moves to the provider's next model
     }
   }
   throw fail();
