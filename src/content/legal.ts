@@ -97,6 +97,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
           list(
             "Supabase: database, sign-in and private file storage. Your records are stored in its Mumbai, India (ap-south-1) region.",
             "Vercel: hosts the website and the servers that run FinTrack.",
+            "Sentry: receives a report when FinTrack itself breaks (the kind of error, the page it happened on and the build). Reports are stripped of amounts, descriptions, statement text, names, emails, cookies and IP addresses before they leave our servers, and are only sent when error monitoring is switched on.",
             "Razorpay (customers in India) and PayPal (customers elsewhere): take payments for FinTrack One. Card, UPI and bank details go straight to them and never reach FinTrack.",
             `AI providers used by ${FINN} and the statement reader, listed in the next section.`,
             "Meta (WhatsApp), only if you choose to link WhatsApp to talk to Finn: messages you send there pass through WhatsApp as they would for any chat.",
