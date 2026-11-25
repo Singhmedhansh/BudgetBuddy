@@ -13,6 +13,7 @@
 // PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET. PayPal calls go to the SANDBOX unless you pass --live, which creates real
 // (billable) plans on your live PayPal account: only do that for a code you mean to publish.
 import { readFileSync } from "node:fs";
+import { assertSafeWriteTarget } from "../lib/write-guard.mjs";
 
 for (const file of [".env.local", ".env"]) {
   try {
@@ -39,6 +40,14 @@ const fail = (m) => {
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key) fail("Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (in .env.local or the environment).");
+// Creating or disabling a code writes to the database: only a local or allow-listed non-production project is accepted (scripts/lib/write-guard.mjs).
+if (command !== "list") {
+  try {
+    assertSafeWriteTarget(url, { what: `"coupon ${command}"` });
+  } catch (e) {
+    fail(e.message);
+  }
+}
 const rest_ = (path, init = {}) =>
   fetch(`${url}/rest/v1/${path}`, { ...init, headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json", "accept-profile": "budgetbuddy", "content-profile": "budgetbuddy", ...(init.headers ?? {}) } });
 

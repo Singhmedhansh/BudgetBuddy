@@ -19,6 +19,8 @@ const remote = process.env.E2E_BASE_URL;
 const base = { channel: "chrome" as const };
 export default defineConfig({
   testDir: "./e2e",
+  // Refuses to run unless the target database is local or an allow-listed non-production project (scripts/lib/write-guard.mjs).
+  globalSetup: "./e2e/global-guard.ts",
   timeout: 60_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,
