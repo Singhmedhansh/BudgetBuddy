@@ -10,10 +10,10 @@ import { SelectField } from "./controls";
 type Act = (prev: PlanState | undefined, form: FormData) => Promise<PlanState>;
 const useAct = (a: Act) => useActionState<PlanState | undefined, FormData>(a, undefined);
 
-export function GoalForm({ currency, minDate, initial }: { currency: string; minDate: string; initial?: { id: string; name: string; target: string; deadline: string; priority: string } }) {
+export function GoalForm({ currency, minDate, initial, preset }: { currency: string; minDate: string; initial?: { id: string; name: string; target: string; deadline: string; priority: string }; preset?: { name: string; target: string; deadline?: string; priority?: string } }) {
   const [s, action] = useAct(initial ? updateGoalAction : createGoalAction);
   const fe = s?.fieldErrors ?? {};
-  const v = s?.values ?? initial ?? {};
+  const v = s?.values ?? initial ?? preset ?? {};
   return (
     <form action={action} className="space-y-5" noValidate>
       {initial ? <input type="hidden" name="id" value={initial.id} /> : null}

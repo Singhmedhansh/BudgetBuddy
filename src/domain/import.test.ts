@@ -75,6 +75,24 @@ describe("statement amounts", () => {
 });
 
 describe("column detection and row parsing", () => {
+  it("reads HDFC-style withdrawal and deposit columns using the transaction date", () => {
+    const table = parseCsv([
+      "Synthetic statement",
+      "Value Date,Narration,Date,Withdrawal Amount,Deposit Amount,Closing Balance",
+      '06/11/26,UPI Grocery,05/11/26,"1,200.50",,5000.00',
+      "07/11/26,Salary,06/11/26,,25000.00,30000.00",
+    ].join("\n"));
+    const detected = detectMapping(table);
+    expect(detected?.headerRow).toBe(1);
+    const result = parseStatementRows(table, detected!.headerRow, detected!.mapping, { currency: "INR", dateOrder: "dmy" });
+    expect(result.problems).toEqual([]);
+    expect(result.rows.map(({ date, amount }) => [date, amount])).toEqual([
+      ["2026-11-05", -120050],
+      ["2026-11-06", 2500000],
+    ]);
+    expect(fingerprints("account", result.rows.slice(1))).toEqual(fingerprints("account", result.rows).slice(1));
+  });
+
   const single = [
     ["Account statement"],
     ["Date", "Narration", "Amount"],

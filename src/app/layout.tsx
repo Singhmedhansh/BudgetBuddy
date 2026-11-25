@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { Analytics } from "@vercel/analytics/next";
 import { Suspense } from "react";
 import { Fraunces, Hanken_Grotesk } from "next/font/google";
 import { NavTracker } from "@/components/nav/NavTracker";
+import { PublicAnalytics } from "@/components/nav/PublicAnalytics";
 import { BRAND } from "@/config/brand";
 import { LOCALE } from "@/config/seo";
 import { siteOrigin } from "@/config/site-origin";
@@ -48,7 +48,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           <NavTracker />
         </Suspense>
-        <Analytics />
+        <PublicAnalytics />
       </body>
     </html>
   );

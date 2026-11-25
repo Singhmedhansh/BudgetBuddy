@@ -13,6 +13,7 @@ export async function sendEmail(msg: {
   subject: string;
   html: string;
   text: string;
+  idempotencyKey?: string;
 }): Promise<EmailResult> {
   const key = process.env.RESEND_API_KEY;
   const from = process.env.FINN_FROM_EMAIL;
@@ -23,6 +24,7 @@ export async function sendEmail(msg: {
       headers: {
         authorization: `Bearer ${key}`,
         "content-type": "application/json",
+        ...(msg.idempotencyKey ? { "Idempotency-Key": msg.idempotencyKey } : {}),
       },
       body: JSON.stringify({
         from,

@@ -21,7 +21,7 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
   const sp = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const ctx = await requireSpace();
-  const { data: job } = await ctx.supabase.from("import_jobs").select("*").eq("id", id).maybeSingle();
+  const { data: job } = await ctx.supabase.from("import_jobs").select("*").eq("id", id).eq("space_id", ctx.space.id).maybeSingle();
   if (!job) notFound();
   const rows = job.rows as JobRow[];
   const problems = (job.problems ?? []) as { line: number; reason: string }[];
@@ -60,8 +60,9 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
             {problems.length} row{problems.length === 1 ? "" : "s"} in the file could not be read. <a href={`/app/import/${id}/errors`} className="font-medium text-primary hover:underline">Download the error report (CSV)</a>.
           </p>
         ) : null}
-        <div className="flex gap-4 text-sm">
+        <div className="flex flex-wrap gap-4 text-sm">
           <Link href="/app/transactions" className="font-medium text-primary hover:underline">View transactions</Link>
+          <Link href="/app" className="font-medium text-primary hover:underline">View dashboard</Link>
           <Link href="/app/import" className="text-muted hover:text-fg">Import another file</Link>
         </div>
       </>
@@ -71,6 +72,9 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
   const [expense, income] = await Promise.all([listCategories(ctx, "expense"), listCategories(ctx, "income")]);
   const counts = { new: 0, already_imported: 0, possible_duplicate: 0 };
   rows.forEach((r) => counts[r.flag]++);
+  const moneyIn = rows.reduce((sum, row) => sum + Math.max(0, row.amount), 0);
+  const moneyOut = rows.reduce((sum, row) => sum + Math.max(0, -row.amount), 0);
+  const projected = asOf === null ? null : asOf + rows.filter((r) => r.include && r.date <= closingDate!).reduce((sum, r) => sum + r.amount, 0);
 
   return (
     <>
@@ -83,16 +87,22 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
         ) : null}
       </p>
 
-      {matchable && asOf !== null ? (
+      <dl className="mb-6 grid grid-cols-2 gap-4 rounded-xl border border-line bg-surface p-4 text-sm">
+        <div><dt className="text-muted">Money in across readable rows</dt><dd><Money minor={moneyIn} currency={c} /></dd></div>
+        <div><dt className="text-muted">Money out across readable rows</dt><dd><Money minor={moneyOut} currency={c} /></dd></div>
+      </dl>
+      {matchable && projected !== null ? (
         <p className="mb-6 rounded-xl border border-line bg-surface p-4 text-sm leading-relaxed">
           Your statement ends on {closingDate} with a balance of <Money minor={closing!} currency={c} className="font-semibold" />. With the ticked new rows, FinTrack would show about{" "}
-          <Money minor={asOf + rows.filter((r) => r.include && r.date <= closingDate!).reduce((t, r) => t + r.amount, 0)} currency={c} className="font-semibold" /> for {acct!.name} on that date. If they differ after the import, you can match them in one step.
+          <Money minor={projected} currency={c} className="font-semibold" /> for {acct!.name} on that date.
+          {projected !== closing ? <> The difference is <Money minor={Math.abs(closing! - projected)} currency={c} /> before any changes to the selection. Check the opening balance and excluded rows.</> : null}
         </p>
       ) : null}
 
       <form action={commitImportAction}>
         <input type="hidden" name="job" value={id} />
-        <div className="overflow-x-auto">
+        <p className="mb-2 text-sm text-muted sm:hidden">Scroll the table sideways to view amounts and change categories.</p>
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Statement transactions">
           <table className="w-full min-w-[40rem] text-sm">
             <caption className="sr-only">Rows to import</caption>
             <thead>

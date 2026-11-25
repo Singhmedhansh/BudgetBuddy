@@ -51,8 +51,8 @@ select 'client role can write ' || t.relname, r || ':' || priv
     and has_table_privilege(r, t.oid, priv)
 union all
 select 'client role can read rate_limits', r
-  from (values ('anon'),('authenticated')) as roles(r)
-  where exists (select 1 from tbl where relname = 'rate_limits') and has_table_privilege(r, 'budgetbuddy.rate_limits'::regclass, 'SELECT')
+  from tbl t cross join (values ('anon'),('authenticated')) as roles(r)
+  where t.relname = 'rate_limits' and has_table_privilege(r, t.oid, 'SELECT')
 union all
 -- 5. what the latest migrations add is really there
 select 'missing column from migration 20 (statement balance)', 'import_jobs.statement_closing_minor'
@@ -61,4 +61,6 @@ union all
 select 'missing function from migration 21', f from (values ('ai_reserve_window_for'),('ai_settle_for')) as x(f)
   where not exists (select 1 from fns where proname = x.f)
 union all
-select 'missing function from migration 22', 'rate_limit_hit' where not exists (select 1 from fns where proname = 'rate_limit_hit');
+select 'missing function from migration 22', 'rate_limit_hit' where not exists (select 1 from fns where proname = 'rate_limit_hit')
+union all
+select 'missing table from migration 22', 'rate_limits' where not exists (select 1 from tbl where relname = 'rate_limits');

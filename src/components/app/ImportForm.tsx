@@ -42,11 +42,11 @@ export function ImportForm({ accounts }: { accounts: { id: string; name: string 
       </div>
       <div>
         <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" name="useAi" defaultChecked aria-describedby="ai-help" className="mt-1" />
+          <input type="checkbox" name="useAi" aria-describedby="ai-help" className="mt-1" />
           <span>Use AI to read PDFs and suggest categories</span>
         </label>
         <p id="ai-help" className={`mt-1.5 text-sm ${fe.useAi ? "text-neg-text" : "text-xs text-muted"}`}>
-          {fe.useAi ?? "Needed for PDF statements. The text of a PDF, or only the descriptions of a CSV (never the amounts), is sent to an AI provider. Untick it to keep a CSV fully on our servers. Every row is checked against your file and you review everything before it is saved."}
+          {fe.useAi ?? "FinTrack first tries to read your PDF directly. If you opt in, extracted PDF text or transaction descriptions may be sent to an AI provider to read unsupported layouts or suggest categories. Review the rows before adding them to your ledger."}
         </p>
       </div>
       <SelectField label="Dates in the file are written as" name="dateOrder" defaultValue="dmy" options={[{ value: "dmy", label: "Day first (31/12/2026)" }, { value: "mdy", label: "Month first (12/31/2026)" }]} />

@@ -36,8 +36,8 @@ const HEADER_HINTS = {
   date: ["date", "txn date", "transaction date", "value date", "posting date", "posted"],
   description: ["description", "narration", "details", "particulars", "memo", "payee", "merchant", "remarks", "transaction details"],
   amount: ["amount", "transaction amount", "amt"],
-  debit: ["debit", "withdrawal", "withdrawals", "dr", "paid out", "money out", "withdrawal amt"],
-  credit: ["credit", "deposit", "deposits", "cr", "paid in", "money in", "deposit amt"],
+  debit: ["debit", "withdrawal", "withdrawals", "dr", "paid out", "money out", "withdrawal amt", "withdrawal amount"],
+  credit: ["credit", "deposit", "deposits", "cr", "paid in", "money in", "deposit amt", "deposit amount"],
 };
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
@@ -47,7 +47,8 @@ export function detectMapping(rows: string[][]): { headerRow: number; mapping: M
   for (let h = 0; h < Math.min(rows.length, 15); h++) {
     const names = rows[h].map(norm);
     const find = (hints: string[]) => names.findIndex((n) => hints.includes(n));
-    const date = find(HEADER_HINTS.date);
+    const transactionDate = find(["date", "txn date", "transaction date"]);
+    const date = transactionDate >= 0 ? transactionDate : find(HEADER_HINTS.date);
     const description = find(HEADER_HINTS.description);
     const amount = find(HEADER_HINTS.amount);
     const debit = find(HEADER_HINTS.debit);

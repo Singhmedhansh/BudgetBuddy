@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import type { Turn } from "@/app/app/assistant-actions";
 import { planIncludes } from "@/config/plans";
+import { tripBudgetFromQuestion } from "@/domain/trip-budget";
 import { ask, MESSAGES, type UsageStore } from "@/server/ai/assistant";
 import { readAttachment } from "@/server/ai/attachment";
 import { saveExchange } from "@/server/ai/chats";
@@ -181,11 +182,31 @@ export async function POST(request: NextRequest) {
         // Start reading their records now: the plan lookup below and the records load run side by side.
         // A general question needs none of their records, so nothing is loaded for it.
         const general = !doc && isGeneralQuestion(question, earlierText(past));
-        const factsNow = general ? null : loadFacts(ctx);
+        const tripBudget = !doc && ctx.space.currency === "INR" ? tripBudgetFromQuestion(question) : undefined;
+        const factsNow = general || tripBudget ? null : loadFacts(ctx);
         factsNow?.catch(() => undefined);
         const { plan, limits } = await planLimitsFor(ctx);
         mark("plan");
-        const out = await ask(
+        const monthlyBreakdown = !doc && /^where did my money go this month[?!.]*$/i.test(question.trim());
+        const monthlyFacts = monthlyBreakdown ? await (factsNow ?? loadFacts(ctx)) : null;
+        const out = tripBudget ? {
+          ok: true as const,
+          source: "general" as const,
+          answer: "I can help you split that trip budget. Add your route, trip length and group size, then adjust the suggested amounts.",
+          visuals: [{ type: "link" as const, title: "Trip budget", body: "Allocate travel, stay, food, activities and a buffer.", cta: "Open trip planner", href: `/app/assistant/trip?budget=${tripBudget}` }],
+        } : monthlyFacts ? (() => {
+          const { asOf, thisMonth, topCategories, space } = monthlyFacts;
+          const from = asOf.slice(0, 7) + "-01";
+          const end = new Date(Date.UTC(Number(asOf.slice(0, 4)), Number(asOf.slice(5, 7)), 0)).toISOString().slice(0, 10);
+          const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: space.currency });
+          const top = topCategories.map(({ name, amount }) => `- ${name}: ${money.format(Number(amount))}`);
+          return {
+            ok: true as const,
+            source: "figures" as const,
+            answer: [`Your recorded spending for ${thisMonth.label} was **${money.format(Number(thisMonth.spending))}**.`, ...top].join("\n\n"),
+            visuals: [{ type: "link" as const, title: "Transactions for this month", body: `${from} to ${end}`, cta: "View transactions", href: `/app/transactions?from=${from}&to=${end}` }],
+          };
+        })() : await ask(
           question,
           {
             usage,

@@ -88,10 +88,11 @@ export async function skipAccountStep() {
   redirect("/app/onboarding");
 }
 
-export async function completeOnboarding() {
-  const { supabase, user } = await getContext();
-  await supabase.from("profiles").update({ onboarding_completed_at: new Date().toISOString() }).eq("user_id", user.id);
-  redirect("/app");
+export async function completeOnboarding(form?: FormData) {
+  const { supabase, user, space } = await getContext();
+  const { error } = await supabase.from("profiles").update({ onboarding_completed_at: new Date().toISOString() }).eq("user_id", user.id);
+  if (error) redirect("/app/onboarding?error=save");
+  redirect(space && form?.get("next") === "import" ? "/app/import" : "/app");
 }
 
 /* ───────────────────────── accounts ───────────────────────── */

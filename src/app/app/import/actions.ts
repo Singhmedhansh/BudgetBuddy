@@ -2,11 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import { parseCsv, CsvError } from "@/domain/csv";
 import { startOfLocalDay } from "@/domain/period";
 import { detectMapping, fingerprints, parseStatementRows, type DateOrder, type ParsedRow, type RowProblem } from "@/domain/statement";
 import { closingBalanceFromText } from "@/domain/statement-balance";
+import { positionHdfcRows, readHdfcStatement } from "@/domain/hdfc-statement";
 import { PDF_MESSAGES, pdfText } from "@/server/pdf-text";
 import { AI_STATEMENT_MESSAGES, categoriseWithAi, readStatementWithAi, type CategoryChoice } from "@/server/ai/statement";
 import { usageStoreFor } from "@/server/ai/usage-store";
@@ -16,6 +18,8 @@ import { friendlyDbError, persistPosting } from "@/server/ledger-write";
 import { adjustmentPosting } from "@/domain/ledger";
 import { balanceAsOf, BANK_LIKE } from "@/server/statement-match";
 import { sniffType } from "@/lib/upload";
+import { emailConfigured } from "@/server/email";
+import { sendImportConfirmation } from "@/server/import-email";
 
 export interface ImportState {
   error?: string;
@@ -55,6 +59,11 @@ export async function uploadStatementAction(_: ImportState | undefined, form: Fo
     .safeParse(Object.fromEntries(form));
   if (!parsed.success) return { fieldErrors: { accountId: parsed.error.issues[0].message } };
 
+  const { data: account, error: accountError } = await ctx.supabase.from("accounts")
+    .select("id").eq("space_id", ctx.space.id).eq("id", parsed.data.accountId).maybeSingle();
+  if (accountError) return { error: "Could not verify the destination account. Please try again." };
+  if (!account) return { fieldErrors: { accountId: "Choose an account in this space." } };
+
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0) return { fieldErrors: { file: "Choose a CSV or PDF statement." } };
   if (file.size > MAX_BYTES) return { fieldErrors: { file: "The file is larger than 4 MB. Split it by date and import in parts." } };
@@ -71,22 +80,31 @@ export async function uploadStatementAction(_: ImportState | undefined, form: Fo
   let closing: number | null = null;
   if (isPdf) {
     if (kind !== "application/pdf") return { fieldErrors: { file: "That does not look like a PDF file." } };
-    if (!aiStatus().available) return { fieldErrors: { file: AI_STATEMENT_MESSAGES.disabled } };
-    if (!useAi) return { fieldErrors: { useAi: "Tick the box to let the AI reader process this PDF." } };
     // The statement password opens the file in memory for this read only. It is never stored, echoed back or logged.
     const rawPassword = form.get("pdfPassword");
     const password = typeof rawPassword === "string" && rawPassword.length > 0 && rawPassword.length <= 128 ? rawPassword : undefined;
-    const pdf = await pdfText(bytes, password);
+    const pdf = await pdfText(bytes, password, true);
     if (!pdf.ok) {
       if (pdf.reason === "encrypted" || pdf.reason === "wrong_password") return { fieldErrors: { pdfPassword: PDF_MESSAGES[pdf.reason] } };
       const msg = pdf.reason === "no_text" ? AI_STATEMENT_MESSAGES.unreadable : "That PDF could not be read, or it has more than 30 pages. Split it by month.";
       return { fieldErrors: { file: msg } };
     }
-    const read = await readStatementWithAi(pdf.text, aiDeps, { currency: ctx.space.currency, dateOrder: parsed.data.dateOrder as DateOrder });
-    if (!read.ok) return { fieldErrors: { file: AI_STATEMENT_MESSAGES[read.reason] } };
-    rows = read.rows;
-    problems = read.problems;
-    closing = closingBalanceFromText(pdf.text, ctx.space.currency);
+    const positioned = positionHdfcRows(pdf.positioned ?? []);
+    const local = (/\bHDFC\s+Bank\b/i.test(pdf.text) && readHdfcStatement(`HDFC Bank\n${positioned}`, ctx.space.currency))
+      || readHdfcStatement(pdf.text, ctx.space.currency);
+    if (local) {
+      rows = local.rows;
+      problems = [];
+      closing = local.closing;
+    } else {
+      if (!aiStatus().available) return { fieldErrors: { file: "This PDF layout could not be read directly, and the AI reader is unavailable." } };
+      if (!useAi) return { fieldErrors: { useAi: "This PDF layout could not be read directly. Opt in to try the AI reader." } };
+      const read = await readStatementWithAi(pdf.text, aiDeps, { currency: ctx.space.currency, dateOrder: parsed.data.dateOrder as DateOrder });
+      if (!read.ok) return { fieldErrors: { file: AI_STATEMENT_MESSAGES[read.reason] } };
+      rows = read.rows;
+      problems = read.problems;
+      closing = closingBalanceFromText(pdf.text, ctx.space.currency);
+    }
   } else {
     if (kind !== "text/plain") return { fieldErrors: { file: "That does not look like a text CSV file." } };
     let text: string;
@@ -109,13 +127,24 @@ export async function uploadStatementAction(_: ImportState | undefined, form: Fo
   if (rows.length === 0) return { fieldErrors: { file: problems.length ? "No row could be read. See the date and amount formats in Help." : "The file has no transactions." } };
 
   const fps = fingerprints(parsed.data.accountId, rows);
-  const [already, history, expenseCat, incomeCat] = await Promise.all([
-    ctx.supabase.from("transactions").select("external_id").eq("space_id", ctx.space.id).eq("source", "import").in("external_id", fps),
+  const alreadySet = new Set<string>();
+  // PostgREST encodes the filter in the URL. Bound each request even for long narrations.
+  const batchSize = 10;
+  for (let start = 0; start < fps.length; start += batchSize * 5) {
+    const batches = Array.from({ length: Math.min(5, Math.ceil((fps.length - start) / batchSize)) }, (_, i) =>
+      fps.slice(start + i * batchSize, start + (i + 1) * batchSize));
+    const results = await Promise.all(batches.map((batch) =>
+      ctx.supabase.from("transactions").select("external_id").eq("space_id", ctx.space.id).eq("source", "import").in("external_id", batch)));
+    if (results.some(({ error }) => error)) return { error: "Could not check for previously imported transactions. Please try again." };
+    for (const { data } of results) {
+      for (const row of data ?? []) if (typeof row.external_id === "string") alreadySet.add(row.external_id);
+    }
+  }
+  const [history, expenseCat, incomeCat] = await Promise.all([
     ctx.supabase.from("transactions").select("merchant, occurred_at, amount, ledger_entries(account_id, category_id, amount)").eq("space_id", ctx.space.id).order("occurred_at", { ascending: false }).limit(2000),
     ensureCategory(ctx, "Uncategorised", "expense"),
     ensureCategory(ctx, "Other income", "income"),
   ]);
-  const alreadySet = new Set((already.data ?? []).map((r) => r.external_id as string));
 
   // Suggest a category from how the same merchant was categorised before.
   const byMerchant = new Map<string, Map<string, number>>();
@@ -224,7 +253,13 @@ export async function commitImportAction(form: FormData) {
   });
   const { error: upErr } = await ctx.supabase.from("import_jobs").update({ rows }).eq("id", id.data);
   if (upErr) redirect(`/app/import/${id.data}?error=${encodeURIComponent(friendlyDbError(upErr.message))}`);
-  const { error } = await ctx.supabase.rpc("commit_import", { p_job: id.data });
+  const { data, error } = await ctx.supabase.rpc("commit_import", { p_job: id.data });
+  const { email, email_confirmed_at: confirmedEmailAt } = ctx.user;
+  if (!error && data?.imported > 0 && email && confirmedEmailAt && emailConfigured()) {
+    after(async () => {
+      await sendImportConfirmation(email, id.data);
+    });
+  }
   revalidatePath("/app", "layout");
   redirect(`/app/import/${id.data}${error ? `?error=${encodeURIComponent(friendlyDbError(error.message))}` : ""}`);
 }
