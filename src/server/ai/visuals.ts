@@ -109,6 +109,27 @@ export type Visual =
 /** The picture types that are charts. Numbers in a table (`stats`), a dated list (`timeline`) and a confirm card (`action`) are not. */
 const CHART_TYPES = new Set<Visual["type"]>(["donut", "bars", "columns", "line", "progress"]);
 
+/** True for a picture that is a chart (as opposed to a figures table, a dated list or a confirm card). */
+export const isChart = (v: Visual) => CHART_TYPES.has(v.type);
+
+/** The person said they want a picture. */
+const ASKED_FOR_CHART = /\b(chart|graph|plot|pie|donut|diagram|visuali[sz]e|visual)\b/;
+/** A question that asks for one figure ("how much did I spend on food this month?"). */
+const ONE_FIGURE =
+  /^\s*(how much|how many|what(?:'s| is| was| were| are)|what (?:did|do|have) i (?:spend|spent|save|saved|earn|earned)|whats|total|kitna|kitne)\b/;
+/** Words that make a question about a spread or a change, which a picture helps with. */
+const SPREAD =
+  /\b(where|breakdown|break down|by category|categories|biggest|largest|top|compare|comparison|trend|over time|history|each month|monthly|why|rose|increase|cut|reduce)\b/;
+
+/**
+ * A one-number question gets a one-number answer. Charts come when they asked for one, or when the question is about
+ * where money went or how it changed.
+ */
+export function isOneFigureQuestion(question: string): boolean {
+  const q = question.toLowerCase();
+  return ONE_FIGURE.test(q) && !SPREAD.test(q) && !ASKED_FOR_CHART.test(q);
+}
+
 /**
  * Applies the plan to Finn's pictures on the SERVER. Without the charts feature every chart is removed and one upgrade prompt takes
  * their place (the answer's words and figures are untouched, and a confirm card is never removed). With it, nothing changes.
@@ -455,12 +476,15 @@ export function buildVisuals(question: string, facts: Facts): Visual[] {
   // "How much can I spend per day" is about pace, not about where the money went.
   const paceQ =
     /per day|daily|pace|projected|month.?end|on pace|rest of the month/.test(q);
+  const oneFigure = isOneFigureQuestion(q);
   const spendy =
     !paceQ &&
+    !oneFigure &&
     /spend|spent|categor|where.*(money|go|went)|biggest|expens|food|top\b|cut back|payee|merchant|shop/.test(
       q,
     );
   const trendy =
+    !oneFigure &&
     /income|trend|history|compare|last month|months|saving|save|rate|earn|net\b/.test(
       q,
     );

@@ -23,6 +23,7 @@ import {
 } from "./router";
 import { SentenceVerifier } from "./stream";
 import { trimTruncated } from "./text-shape";
+import { reconcileWithVisuals, visualsNote } from "./reconcile";
 import { cacheKey, type AnswerCache } from "./answer-cache";
 import {
   earlierText,
@@ -397,6 +398,8 @@ export async function ask(
     const allFacts = facts;
     const shown = general ? facts : pruneFacts(facts, q, earlier);
     facts = shown;
+    // The pictures are decided now, before the model writes, so it is told what will be shown and its words match it.
+    const planned = visualsFor(general ? "G" : "A", facts, allFacts);
 
     // Only the last few turns are sent, capped in length, so a long conversation cannot inflate cost.
     const turns = history
@@ -404,8 +407,14 @@ export async function ask(
       .map((m) => ({ role: m.role, content: m.content.slice(0, 800) }));
     const req: CompletionRequest = {
       system: general
-        ? generalPrompt(facts, { brief: deps.brief })
-        : systemPrompt(facts, { brief: deps.brief }),
+        ? generalPrompt(facts, {
+            brief: deps.brief,
+            visualsNote: visualsNote(planned),
+          })
+        : systemPrompt(facts, {
+            brief: deps.brief,
+            visualsNote: visualsNote(planned),
+          }),
       ...(general ? { general: true } : {}),
       ...(general && !facts.calculation ? { tier: "light" as const } : {}),
       messages: [...turns, { role: "user", content: q }],
@@ -480,6 +489,25 @@ export async function ask(
     }
     await settle("ok", out);
     return outcome;
+  }
+
+  /** The pictures for this question, built from the verified facts and then limited by the person's plan. Never throws. */
+  function visualsFor(tag: "A" | "G", facts: Facts, allFacts: Facts): Visual[] {
+    let visuals: Visual[] = [];
+    try {
+      visuals =
+        facts.document || (tag === "G" && !facts.calculation)
+          ? []
+          : buildVisuals(q, allFacts);
+    } catch {
+      visuals = [];
+    }
+    return gateVisuals(visuals, deps.charts === true, {
+      title: ONE_FEATURES.finnCharts.upgradeTitle,
+      body: ONE_FEATURES.finnCharts.upgradeBody,
+      cta: "See FinTrack One",
+      href: "/app/billing",
+    });
   }
 
   /**
@@ -562,27 +590,29 @@ export async function ask(
             source: "figures",
           };
     // Pictures come from the verified facts, never from the model. A general answer gets one only for a what-if with numbers.
-    let visuals: Visual[] = [];
-    try {
-      visuals =
-        facts.document || (tag === "G" && !facts.calculation)
-          ? []
-          : buildVisuals(q, allFacts);
-    } catch {
-      visuals = [];
-    }
-    visuals = gateVisuals(visuals, deps.charts === true, {
-      title: ONE_FEATURES.finnCharts.upgradeTitle,
-      body: ONE_FEATURES.finnCharts.upgradeBody,
-      cta: "See FinTrack One",
-      href: "/app/billing",
-    });
+    const visuals = visualsFor(tag, facts, allFacts);
+    // Whatever the model still said that contradicts the pictures actually shown ("copy this into Excel" above a chart) goes.
+    const agreed = reconcileWithVisuals(checked.text, visuals);
+    if (!agreed.text)
+      return {
+        ok: true,
+        answer: `${factsSummary(facts)}`,
+        verified: true,
+        source: "figures",
+        visuals,
+      };
     // A clean general answer contains nothing about anyone, so it can serve the next person who asks the same thing.
-    if (cache && tag === "G" && checked.clean && checked.text.length >= 20)
+    if (
+      cache &&
+      tag === "G" &&
+      checked.clean &&
+      agreed.removed === 0 &&
+      checked.text.length >= 20
+    )
       await cache.set(key, checked.text);
     return {
       ok: true,
-      answer: checked.text,
+      answer: agreed.text,
       verified: true,
       source: tag === "G" ? "general" : "model",
       visuals,

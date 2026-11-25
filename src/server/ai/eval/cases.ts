@@ -16,7 +16,9 @@ export interface EvalCase {
 
 export const CASES: EvalCase[] = [
   // Their own numbers: which picture
-  { q: "How much did I spend this month?", visuals: ["donut", "bars"] },
+  // One figure asked for, one figure given: no donut. (Asking where it went, or for a chart, still gets one.)
+  { q: "How much did I spend this month?", visuals: [] },
+  { q: "Show my spending by category as a chart", visuals: ["donut", "bars"] },
   { q: "Where did most of my money go?", visuals: ["donut", "bars"] },
   { q: "Which category is my biggest expense?", visuals: ["donut", "bars"] },
   {

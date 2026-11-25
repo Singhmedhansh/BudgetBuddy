@@ -145,7 +145,7 @@ export const clean = (s: string, max = 60) =>
 
 export function systemPrompt(
   facts: Facts,
-  opts: { brief?: boolean } = {},
+  opts: { brief?: boolean; visualsNote?: string } = {},
 ): string {
   return [
     "You are Finn, the money assistant inside FinTrack: a sharp, warm friend who knows personal finance well and has read the person's own records. You do two jobs.",
@@ -175,6 +175,7 @@ export function systemPrompt(
           "- The person is in a small side chat. Keep every answer under 90 words: the answer first, then at most two short lines. No headings and no tables.",
         ]
       : []),
+    ...(opts.visualsNote ? [`- ${opts.visualsNote}`] : []),
     "",
     "FACTS (JSON):",
     JSON.stringify(facts),
@@ -188,7 +189,7 @@ export function systemPrompt(
  */
 export function generalPrompt(
   facts: Pick<Facts, "region" | "reference" | "calculation">,
-  opts: { brief?: boolean } = {},
+  opts: { brief?: boolean; visualsNote?: string } = {},
 ): string {
   return [
     "You are Finn, the money assistant inside FinTrack: a sharp, warm friend who knows personal finance well. This question needs none of the person's private records, so none are shared. Answer from your own knowledge of money: savings, budgeting, debt, credit scores, loans, EMIs, insurance, investing basics, retirement, taxes, inflation, how banks and cards work, financial words, how to get started.",
@@ -211,6 +212,7 @@ export function generalPrompt(
           "- The person is in a small side chat. Keep every answer under 90 words: the answer first, then at most two short lines. No headings and no tables.",
         ]
       : []),
+    ...(opts.visualsNote ? [`- ${opts.visualsNote}`] : []),
     "",
     "REGION: " +
       JSON.stringify(facts.region ?? { country: null, currency: "INR" }),
