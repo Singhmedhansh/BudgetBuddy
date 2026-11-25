@@ -18,6 +18,17 @@ async function asUser<T>(uid: string, fn: () => Promise<T>): Promise<T> {
 }
 const denied = (p: Promise<unknown>) => p.then(() => false, () => true);
 const q = <T>(uid: string, sql: string) => asUser(uid, async () => (await db.query<T>(sql)).rows);
+/** Reserving and settling a Finn call is the server's job (migration 21): it runs as the service role and names the person. */
+const svc = async <T>(sql: string) => {
+  await db.exec(`set role service_role`);
+  try {
+    return (await db.query<T>(sql)).rows;
+  } finally {
+    await db.exec(`reset role`);
+  }
+};
+const settleFor = (uid: string, id: number | undefined, status: string, prompt = 0, completion = 0) =>
+  svc(`select budgetbuddy.ai_settle_for('${uid}', ${id}, '${status}', 'groq', 'm', ${prompt}, ${completion}, 10)`);
 
 beforeAll(async () => {
   db = new PGlite();
@@ -81,20 +92,20 @@ describe("thumbs", () => {
 describe("plan allowances", () => {
   const dayStart = "now() - interval '2 hours'";
   const monthStart = "now() - interval '10 days'";
-  const reserve = (uid: string, perHour: number, perDay: number, perMonth: number) =>
-    q<{ r: { allowed: boolean; reason?: string; id?: number } }>(uid, `select budgetbuddy.ai_reserve_plan(${perHour}, ${perDay}, ${dayStart}, ${perMonth}, ${monthStart}) as r`).then((x) => x[0].r);
+  const reserve = (uid: string, _perHour: number, perDay: number, perMonth: number) =>
+    svc<{ r: { allowed: boolean; reason?: string; id?: number } }>(`select budgetbuddy.ai_reserve_window_for('${uid}', 99, 5, 1000, ${perDay}, ${dayStart}, ${perMonth}, ${monthStart}, 'chat', null) as r`).then((x) => x[0].r);
 
   it("stops at the questions-per-day allowance, and failed tries do not count", async () => {
     const a = await reserve(ALICE, 99, 2, 1_000_000);
     expect(a.allowed).toBe(true);
-    await q(ALICE, `select budgetbuddy.ai_settle(${a.id}, 'error', null, null, 0, 0, 10)`);
+    await settleFor(ALICE, a.id, "error");
     const b = await reserve(ALICE, 99, 2, 1_000_000);
     const c = await reserve(ALICE, 99, 2, 1_000_000);
     expect(b.allowed && c.allowed).toBe(true);
     expect(await reserve(ALICE, 99, 2, 1_000_000)).toMatchObject({ allowed: false, reason: "plan_day" });
   });
   it("stops at the monthly token allowance", async () => {
-    await q(BOB, `select budgetbuddy.ai_settle(${(await reserve(BOB, 99, 50, 1000)).id}, 'ok', 'groq', 'm', 900, 200, 10)`);
+    await settleFor(BOB, (await reserve(BOB, 99, 50, 1000)).id, "ok", 900, 200);
     expect(await reserve(BOB, 99, 50, 1000)).toMatchObject({ allowed: false, reason: "plan_month" });
   });
   it("reports usage for the meter", async () => {
@@ -197,9 +208,8 @@ describe("rolling-window allowances (migration 19)", () => {
   const monthStart = "now() - interval '10 days'";
   type R = { allowed: boolean; reason?: string; id?: number; retry_at?: string };
   const reserve = (uid: string, o: { perMinute?: number; windowMax?: number; dayMax?: number; perMonth?: number; kind?: string; kindMax?: number | null } = {}) =>
-    q<{ r: R }>(
-      uid,
-      `select budgetbuddy.ai_reserve_window(${o.perMinute ?? 99}, 5, ${o.windowMax ?? 20}, ${o.dayMax ?? 40}, ${dayStart}, ${o.perMonth ?? 1_000_000}, ${monthStart}, '${o.kind ?? "chat"}', ${o.kindMax ?? "null"}) as r`,
+    svc<{ r: R }>(
+      `select budgetbuddy.ai_reserve_window_for('${uid}', ${o.perMinute ?? 99}, 5, ${o.windowMax ?? 20}, ${o.dayMax ?? 40}, ${dayStart}, ${o.perMonth ?? 1_000_000}, ${monthStart}, '${o.kind ?? "chat"}', ${o.kindMax ?? "null"}) as r`,
     ).then((x) => x[0].r);
   const age = (uid: string, id: number, hours: number) =>
     db.exec(`update budgetbuddy.ai_usage set created_at = now() - interval '${hours} hours' where id = ${id}`);
@@ -220,7 +230,7 @@ describe("rolling-window allowances (migration 19)", () => {
     await age(CARA, id, 6);
     const ok = await reserve(CARA, { windowMax: 3 });
     expect(ok.allowed).toBe(true);
-    await q(CARA, `select budgetbuddy.ai_settle(${ok.id}, 'error', null, null, 0, 0, 10)`);
+    await settleFor(CARA, ok.id, "error");
     expect((await reserve(CARA, { windowMax: 3 })).allowed).toBe(true);
   });
   it("still stops at the daily ceiling", async () => {
@@ -236,7 +246,7 @@ describe("rolling-window allowances (migration 19)", () => {
     expect((await reserve(DEV, { kind: "scan", kindMax: 1 })).allowed).toBe(true);
     expect(await reserve(DEV, { kind: "scan", kindMax: 1 })).toMatchObject({ allowed: false, reason: "kind_day" });
     expect((await reserve(DEV, { kind: "chat" })).allowed).toBe(true);
-    expect(await denied(q(DEV, `select budgetbuddy.ai_reserve_window(9, 5, 20, 40, now(), 1000000, now(), 'other', null)`))).toBe(true);
+    expect(await denied(svc(`select budgetbuddy.ai_reserve_window_for('${DEV}', 9, 5, 20, 40, now(), 1000000, now(), 'other', null)`))).toBe(true);
   });
   it("reports the window for the meter", async () => {
     const [{ r }] = await q<{ r: { window_used: number; window_frees_at: string | null; questions_today: number; scans_today: number } }>(
@@ -247,9 +257,10 @@ describe("rolling-window allowances (migration 19)", () => {
     expect(r.scans_today).toBe(1);
     expect(r.window_frees_at).not.toBeNull();
   });
-  it("is only for signed-in people", async () => {
-    expect(await denied(db.query(`set role anon; select budgetbuddy.ai_reserve_window(9, 5, 20, 40, now(), 1000000, now(), 'chat', null)`))).toBe(true);
+  it("is for the server only: neither anonymous visitors nor signed-in people can reserve", async () => {
+    expect(await denied(db.query(`set role anon; select budgetbuddy.ai_reserve_window_for('${DEV}', 9, 5, 20, 40, now(), 1000000, now(), 'chat', null)`))).toBe(true);
     await db.exec("reset role");
+    expect(await denied(q(DEV, `select budgetbuddy.ai_reserve_window_for('${DEV}', 9, 5, 20, 40, now(), 1000000, now(), 'chat', null)`))).toBe(true);
   });
 });
 

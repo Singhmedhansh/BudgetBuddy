@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { BRAND } from "@/config/brand";
+import { createAdminClient } from "@/server/admin";
 import { starterCategories } from "@/config/categories";
 import { formatMoney } from "@/domain/money";
 import { aiStatus, readAiConfig } from "./config";
@@ -126,19 +127,20 @@ type Rpc = { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ d
  * Adds a visitor's unclaimed home-page tries to the signed-in person's Finn allowance, as ordinary chat messages in the
  * current window. Returns the cookie state to write back (all tries claimed), or null when there was nothing to add.
  */
-export async function claimTries(supabase: Rpc, cookieValue: string | undefined): Promise<TryState | null> {
+export async function claimTries(userId: string, cookieValue: string | undefined, rpc: Rpc | null = createAdminClient() as unknown as Rpc | null): Promise<TryState | null> {
   const s = readTryCookie(cookieValue);
   const owed = s.used - s.claimed;
   if (owed <= 0) return null;
+  if (!rpc || !userId) return null; // the allowance is only ever written by the server (migration 21); without it nothing is claimed
   const now = new Date();
   const dayStart = new Date(now.getTime() - 24 * 3600_000).toISOString();
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
   for (let i = 0; i < owed; i++) {
     // Generous limits: this records messages already used, it must not be refused.
-    const { data, error } = await supabase.rpc("ai_reserve_window", { p_per_minute: 1000, p_window_hours: 5, p_window_max: 100000, p_day_max: 100000, p_day_start: dayStart, p_tokens_per_month: 1_000_000_000, p_month_start: monthStart, p_kind: "chat", p_kind_day_max: null });
+    const { data, error } = await rpc.rpc("ai_reserve_window_for", { p_user: userId, p_per_minute: 1000, p_window_hours: 5, p_window_max: 100000, p_day_max: 100000, p_day_start: dayStart, p_tokens_per_month: 1_000_000_000, p_month_start: monthStart, p_kind: "chat", p_kind_day_max: null });
     const id = !error ? (data as { id?: number }).id : undefined;
     if (id === undefined) break;
-    await supabase.rpc("ai_settle", { p_id: id, p_status: "ok", p_provider: "home-page", p_model: "try-finn", p_prompt: 0, p_completion: 0, p_latency: 0, p_error_kind: null, p_attempts: 0, p_fallbacks: 0, p_rate_limited: 0 });
+    await rpc.rpc("ai_settle_for", { p_user: userId, p_id: id, p_status: "ok", p_provider: "home-page", p_model: "try-finn", p_prompt: 0, p_completion: 0, p_latency: 0, p_error_kind: null, p_attempts: 0, p_fallbacks: 0, p_rate_limited: 0 });
   }
   return { used: s.used, claimed: s.used };
 }

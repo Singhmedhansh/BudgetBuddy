@@ -63,7 +63,7 @@ export async function uploadStatementAction(_: ImportState | undefined, form: Fo
   const bytes = new Uint8Array(await file.arrayBuffer());
   const kind = sniffType(bytes);
   const useAi = form.get("useAi") === "on";
-  const aiDeps = { usage: usageStoreFor(ctx.supabase) };
+  const aiDeps = { usage: usageStoreFor(ctx.user.id) };
 
   let rows: ParsedRow[];
   let problems: RowProblem[];

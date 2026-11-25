@@ -30,16 +30,22 @@ describe("Try Finn on the home page", () => {
 
   it("adds unclaimed tries to the account once, then marks them claimed", async () => {
     const calls: string[] = [];
-    const rpc = async (fn: string) => {
+    const args: Record<string, unknown>[] = [];
+    const rpc = async (fn: string, a: Record<string, unknown>) => {
       calls.push(fn);
-      return { data: fn === "ai_reserve_window" ? { allowed: true, id: calls.length } : null, error: null };
+      args.push(a);
+      return { data: fn === "ai_reserve_window_for" ? { allowed: true, id: calls.length } : null, error: null };
     };
     const cookie = writeTryCookie({ used: 2, claimed: 0 })!.value;
-    const next = await claimTries({ rpc }, cookie);
+    const next = await claimTries("user-1", cookie, { rpc });
+    // The server names whose allowance is used; nothing about it comes from the browser.
+    expect(args.every((a) => a.p_user === "user-1")).toBe(true);
     expect(next).toEqual({ used: 2, claimed: 2 });
-    expect(calls.filter((c) => c === "ai_reserve_window")).toHaveLength(2);
-    expect(calls.filter((c) => c === "ai_settle")).toHaveLength(2);
+    expect(calls.filter((c) => c === "ai_reserve_window_for")).toHaveLength(2);
+    expect(calls.filter((c) => c === "ai_settle_for")).toHaveLength(2);
     // Signing in again on the same browser adds nothing more.
-    expect(await claimTries({ rpc }, writeTryCookie(next!)!.value)).toBeNull();
+    expect(await claimTries("user-1", writeTryCookie(next!)!.value, { rpc })).toBeNull();
+    // With no server-side client at all (no service key) nothing is claimed, and nothing throws.
+    expect(await claimTries("user-1", cookie, null)).toBeNull();
   });
 });

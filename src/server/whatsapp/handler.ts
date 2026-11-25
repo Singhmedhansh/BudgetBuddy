@@ -123,7 +123,7 @@ export async function handleIncoming(msg: Incoming): Promise<void> {
 
   const { limits } = await planLimitsFor(ctx);
   const out = await ask(msg.text, {
-    usage: usageStoreFor(ctx.supabase),
+    usage: usageStoreFor(ctx.user.id),
     plan: limits,
     loadFacts: () => loadFacts(ctx),
     region: { country: ctx.profile.country ?? null, currency: ctx.space.currency },

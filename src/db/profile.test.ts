@@ -22,6 +22,17 @@ async function as<T>(uid: string, fn: () => Promise<T>): Promise<T> {
 const denied = (p: Promise<unknown>) => p.then(() => false, () => true);
 const q = async <T>(uid: string, sql: string) => as(uid, async () => (await db.query<T>(sql)).rows);
 const root = async <T>(sql: string) => (await db.query<T>(sql)).rows;
+/** Reserving and settling a Finn call is the server's job (migration 21): it runs as the service role and names the person. */
+const svc = async <T>(sql: string) => {
+  await db.exec(`set role service_role`);
+  try {
+    return (await db.query<T>(sql)).rows;
+  } finally {
+    await db.exec(`reset role`);
+  }
+};
+const LIM = (perMinute: number, tokens = 100000) => `${perMinute}, 5, 1000, 1000, now() - interval '2 hours', ${tokens}, now() - interval '10 days', 'chat', null`;
+const reserveFor = (uid: string, perMinute: number, tokens = 100000) => svc<{ r: { allowed: boolean; reason?: string; id?: number } }>(`select budgetbuddy.ai_reserve_window_for('${uid}', ${LIM(perMinute, tokens)}) r`).then((x) => x[0].r);
 
 beforeAll(async () => {
   db = new PGlite();
@@ -175,7 +186,7 @@ describe("account-data deletion safeguards", () => {
     await seedLedger(CAROL, own);
     await root(`insert into budgetbuddy.help_feedback (slug, helpful, user_id) values ('x', true, '${CAROL}')`);
     await root(`insert into budgetbuddy.support_requests (reference, user_id, email, topic, subject, message) values ('BB-TEST1','${CAROL}','c@example.test','bug','Subject here','A long enough message body')`);
-    await q(CAROL, `select budgetbuddy.ai_reserve(10, 1000)`);
+    await reserveFor(CAROL, 10, 1000);
 
     await q(CAROL, `select budgetbuddy.delete_my_data()`);
 
@@ -225,28 +236,27 @@ describe("account-data deletion safeguards", () => {
 });
 
 describe("AI usage limits", () => {
-  it("allows calls under the hourly limit and refuses the next one", async () => {
+  it("allows calls under the burst limit and refuses the next one", async () => {
     const r = [];
-    for (let i = 0; i < 3; i++) r.push((await q<{ r: { allowed: boolean } }>(ALICE, `select budgetbuddy.ai_reserve(3, 100000) r`))[0].r);
+    for (let i = 0; i < 3; i++) r.push(await reserveFor(ALICE, 3));
     expect(r.map((x) => x.allowed)).toEqual([true, true, true]);
-    const blocked = (await q<{ r: { allowed: boolean; reason: string } }>(ALICE, `select budgetbuddy.ai_reserve(3, 100000) r`))[0].r;
-    expect(blocked).toEqual({ allowed: false, reason: "hourly" });
+    expect(await reserveFor(ALICE, 3)).toMatchObject({ allowed: false, reason: "minute" });
   });
   it("counts a reserved call even before it finishes, so parallel requests cannot slip past the limit", async () => {
     const n = (await root<{ n: string }>(`select count(*) n from budgetbuddy.ai_usage where user_id='${ALICE}' and status='pending'`))[0].n;
     expect(Number(n)).toBe(3);
   });
-  it("enforces a daily token budget from settled calls", async () => {
-    const id = (await q<{ r: { id: number } }>(BOB, `select budgetbuddy.ai_reserve(100, 1000) r`))[0].r.id;
-    await q(BOB, `select budgetbuddy.ai_settle(${id}, 'ok', 'groq', 'llama', 900, 200, 450)`);
-    expect((await q<{ r: { reason: string } }>(BOB, `select budgetbuddy.ai_reserve(100, 1000) r`))[0].r.reason).toBe("daily");
+  it("enforces a monthly token budget from settled calls", async () => {
+    const id = (await reserveFor(BOB, 100, 1000)).id;
+    await svc(`select budgetbuddy.ai_settle_for('${BOB}', ${id}, 'ok', 'groq', 'llama', 900, 200, 450)`);
+    expect(await reserveFor(BOB, 100, 1000)).toMatchObject({ allowed: false, reason: "plan_month" });
   });
-  it("only the owner of a pending reservation can settle it, once", async () => {
-    const id = (await q<{ r: { id: number } }>(DAVE, `select budgetbuddy.ai_reserve(100, 100000) r`))[0].r.id;
-    await q(ALICE, `select budgetbuddy.ai_settle(${id}, 'ok', 'groq', 'm', 99999, 99999, 1)`);
+  it("a reservation can only be settled for the person it belongs to, once", async () => {
+    const id = (await reserveFor(DAVE, 100)).id;
+    await svc(`select budgetbuddy.ai_settle_for('${ALICE}', ${id}, 'ok', 'groq', 'm', 99999, 99999, 1)`);
     expect((await root<{ status: string }>(`select status from budgetbuddy.ai_usage where id=${id}`))[0].status).toBe("pending");
-    await q(DAVE, `select budgetbuddy.ai_settle(${id}, 'ok', 'gemini', 'm', 10, 20, 100)`);
-    await q(DAVE, `select budgetbuddy.ai_settle(${id}, 'error', 'gemini', 'm', 999, 999, 100)`);
+    await svc(`select budgetbuddy.ai_settle_for('${DAVE}', ${id}, 'ok', 'gemini', 'm', 10, 20, 100)`);
+    await svc(`select budgetbuddy.ai_settle_for('${DAVE}', ${id}, 'error', 'gemini', 'm', 999, 999, 100)`);
     const [row] = await root<{ status: string; prompt_tokens: number }>(`select status, prompt_tokens from budgetbuddy.ai_usage where id=${id}`);
     expect(row).toEqual({ status: "ok", prompt_tokens: 10 });
   });

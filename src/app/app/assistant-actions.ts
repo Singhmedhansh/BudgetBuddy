@@ -95,7 +95,7 @@ export async function askAssistantAction(
     /* if a proposal cannot be built, the question goes to Finn as usual */
   }
 
-  const usage: UsageStore = usageStoreFor(ctx.supabase);
+  const usage: UsageStore = usageStoreFor(ctx.user.id);
 
   const { plan, limits: planLimits } = await planLimitsFor(ctx);
 

@@ -132,7 +132,7 @@ export async function POST(request: NextRequest) {
           }
         }
 
-        const usage: UsageStore = usageStoreFor(ctx.supabase);
+        const usage: UsageStore = usageStoreFor(ctx.user.id);
         // Start reading their records now: the plan lookup below and the records load run side by side.
         // A general question needs none of their records, so nothing is loaded for it.
         const general = !doc && isGeneralQuestion(question, earlierText(past));

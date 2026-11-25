@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
   // A per-browser hint only: the provider name, never an email.
   res.cookies.set("bb-last-provider", lastProviderOf(data.user), { maxAge: 60 * 60 * 24 * 180, sameSite: "lax", path: "/", httpOnly: true });
   // Messages tried on the home page before signing in count towards this account's Finn allowance.
-  const claimed = await claimTries(supabase, request.cookies.get(TRY_COOKIE)?.value).catch(() => null);
+  const claimed = await claimTries(data.user.id, request.cookies.get(TRY_COOKIE)?.value).catch(() => null);
   const tryCookie = claimed ? writeTryCookie(claimed) : null;
   if (tryCookie) res.cookies.set(tryCookie.name, tryCookie.value, tryCookie.options);
   return res;

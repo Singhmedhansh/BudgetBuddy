@@ -23,9 +23,10 @@ export async function GET(request: NextRequest) {
     if (!error) {
       if (type !== "recovery") {
         await supabase.rpc("ensure_profile");
+        const { data: who } = await supabase.auth.getUser();
         const res = NextResponse.redirect(new URL(next, request.url));
         // Messages tried on the home page before signing up count towards this account's Finn allowance.
-        const claimed = await claimTries(supabase, request.cookies.get(TRY_COOKIE)?.value).catch(() => null);
+        const claimed = await (who.user ? claimTries(who.user.id, request.cookies.get(TRY_COOKIE)?.value) : Promise.resolve(null)).catch(() => null);
         const tryCookie = claimed ? writeTryCookie(claimed) : null;
         if (tryCookie) res.cookies.set(tryCookie.name, tryCookie.value, tryCookie.options);
         return res;

@@ -69,7 +69,8 @@ async function finishSignIn(provider: string) {
 /** Messages tried on the home page before signing in count towards this account's Finn allowance. */
 async function claimHomePageTries(supabase: NonNullable<Awaited<ReturnType<typeof createClient>>>) {
   const jar = await cookies();
-  const next = await claimTries(supabase, jar.get(TRY_COOKIE)?.value).catch(() => null);
+  const { data: who } = await supabase.auth.getUser();
+  const next = await (who.user ? claimTries(who.user.id, jar.get(TRY_COOKIE)?.value) : Promise.resolve(null)).catch(() => null);
   const cookie = next ? writeTryCookie(next) : null;
   if (cookie) jar.set(cookie.name, cookie.value, cookie.options);
 }

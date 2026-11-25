@@ -138,11 +138,12 @@ describe("applying events", () => {
 });
 
 describe("AI monitoring", () => {
-  it("ai_settle records the new details and still accepts the old arguments", async () => {
-    const [{ r }] = await asUser<{ r: { allowed: boolean; id: number } }>(ALICE, `select budgetbuddy.ai_reserve(20, 60000) as r`);
-    await asUser(ALICE, `select budgetbuddy.ai_settle(${r.id}, 'error', 'gemini', 'm', 0, 0, 900, 'rate_limit', 2, 1, 1)`);
-    const [{ r: r2 }] = await asUser<{ r: { id: number } }>(ALICE, `select budgetbuddy.ai_reserve(20, 60000) as r`);
-    await asUser(ALICE, `select budgetbuddy.ai_settle(${r2.id}, 'ok', 'groq', 'm2', 50, 20, 400)`);
+  it("ai_settle_for records the new details, and only for the person named", async () => {
+    const lim = `99, 5, 1000, 1000, now() - interval '2 hours', 1000000, now() - interval '10 days', 'chat', null`;
+    const [{ r }] = await asService<{ r: { allowed: boolean; id: number } }>(`select budgetbuddy.ai_reserve_window_for('${ALICE}', ${lim}) as r`);
+    await asService(`select budgetbuddy.ai_settle_for('${ALICE}', ${r.id}, 'error', 'gemini', 'm', 0, 0, 900, 'rate_limit', 2, 1, 1)`);
+    const [{ r: r2 }] = await asService<{ r: { id: number } }>(`select budgetbuddy.ai_reserve_window_for('${ALICE}', ${lim}) as r`);
+    await asService(`select budgetbuddy.ai_settle_for('${ALICE}', ${r2.id}, 'ok', 'groq', 'm2', 50, 20, 400)`);
     const rows = await asUser<{ status: string; error_kind: string | null; fallbacks: number }>(ALICE, `select status, error_kind, fallbacks from budgetbuddy.ai_usage order by id`);
     expect(rows).toEqual([{ status: "error", error_kind: "rate_limit", fallbacks: 1 }, { status: "ok", error_kind: null, fallbacks: 0 }]);
   });
