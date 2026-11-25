@@ -22,19 +22,19 @@ const AMOUNT =
 
 /** Words that make a message a request to record money, wherever they appear. */
 const VERB =
-  /\b(add|log|record|note|enter|spent|spend|spending|paid|pay|bought|buy|gave|received|got|earned|credited|debited|transferred|sent)\b/i;
+  /\b(add|log|record|note|enter|spent|spend|spending|paid|pay|bought|buy|gave|received|got|earned|credited|debited|transferred|sent|kharch|kharcha|kharche|kiye|kiya|diye|diya|liya|liye|bhara|bhare|mila|mile|mili|aaya|aayi|aaye|kamaya|kamaye|jama)\b/i;
 /** Words that make it money coming in. */
 const INCOME =
-  /\b(received|earned|got paid|credited|salary|stipend|income|allowance|pocket money|refund|cashback|bonus|freelance|interest|dividend)\b/i;
+  /\b(received|earned|got paid|credited|salary|stipend|income|allowance|pocket money|refund|cashback|bonus|freelance|interest|dividend|tankhwah|tankha|vetan|pagar|mila|mile|mili|aaya|aayi|aaye|kamaya|kamaye|jama)\b/i;
 /** Words that mean the message is a question or a statement about money, not one to record. */
 const QUESTION_START =
-  /^\s*(what|how|why|when|where|which|who|can|could|should|would|will|is|are|am|do|does|did|was|were|tell|show|explain|compare|help)\b/i;
+  /^\s*(what|how|why|when|where|which|who|can|could|should|would|will|is|are|am|do|does|did|was|were|tell|show|explain|compare|help|kya|kitna|kitne|kitni|kab|kaise|kaun|kyun|kyu|kahan|kidhar|bata|batao|dikhao|dikha|samjhao|क्या|कितना|कितने|कितनी)\b/i;
 const NOT_A_RECORD =
-  /\b(have|had|left|balance|budget|limit|goal|need|want|plan|afford|owe|every month|per month|monthly|each month|a month|average|usually|total)\b/i;
+  /\b(have|had|left|balance|budget|limit|goal|need|want|plan|afford|owe|every month|per month|monthly|each month|a month|average|usually|total|bache|bacha|bachi|baki|baaki|hisaab|udhaar|udhar|har mahine)\b/i;
 
 /** Words of intent: a message with these is about a plan or a wish, not something that happened. */
 const PLAN_WORDS =
-  /\b(want|wanna|need|plan|planning|hoping|hope|goal|target|afford|should|could|would|if|save up|saving up)\b/i;
+  /\b(want|wanna|need|plan|planning|hoping|hope|goal|target|afford|should|could|would|if|save up|saving up|karunga|karungi|karenge|karna hai|chahiye|chahta|chahti|lena hai|lene hai|kharidna hai|khareedna hai|sochta|sochti|agar|hoga|hogi)\b/i;
 
 const UNITS: Record<string, number> = {
   zero: 0,
@@ -150,6 +150,14 @@ export function readDate(
   if (m) return { date: shift(2), rest: cut(m[0]) };
   m = /\byesterday\b/i.exec(text);
   if (m) return { date: shift(1), rest: cut(/\byesterday\b/i) };
+  // Hinglish. "kal" means both yesterday and tomorrow in Hindi; a record is about something that happened, and a future
+  // date is refused anyway, so it is read as yesterday. "parso" is the day before.
+  m = /(?<![\p{L}\p{N}])(parso|parson|परसों)(?![\p{L}\p{N}])/iu.exec(text);
+  if (m) return { date: shift(2), rest: cut(new RegExp(escape(m[0]), "iu")) };
+  m = /(?<![\p{L}\p{N}])(kal|कल)(?![\p{L}\p{N}])/iu.exec(text);
+  if (m) return { date: shift(1), rest: cut(new RegExp(escape(m[0]), "iu")) };
+  m = /(?<![\p{L}\p{N}])(aaj|आज)(?![\p{L}\p{N}])/iu.exec(text);
+  if (m) return { date: iso(base), rest: cut(new RegExp(escape(m[0]), "iu")) };
   m =
     /\b(?:on\s+)?(last\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i.exec(
       text,
@@ -229,7 +237,7 @@ export function parseQuickLog(message: string, today: Day): QuickLog | null {
   const { date, rest } = readDate(numberWordsToDigits(raw), today);
   const parts = rest
     // A comma straight before a digit belongs to the number ("1,200"), so only other commas separate entries.
-    .split(/\s*(?:,(?!\d)|;|\n|\+|\band\b|&)\s*/i)
+    .split(/\s*(?:,(?!\d)|;|\n|\+|\band\b|\baur\b|&)\s*/i)
     .map((p) => p.trim())
     .filter(Boolean);
   const items: QuickItem[] = [];

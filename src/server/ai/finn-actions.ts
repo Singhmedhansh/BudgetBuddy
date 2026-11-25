@@ -38,15 +38,15 @@ export function actionAmount(text: string): number | null {
 /** Words that point at a category name when the name itself is not in the sentence. */
 const HINTS: [RegExp, RegExp][] = [
   [
-    /grocer|vegetable|fruit|supermarket|kirana|milk|blinkit|zepto|instamart|bigbasket|dmart|jiomart|ration/,
+    /grocer|vegetable|fruit|supermarket|kirana|milk|blinkit|zepto|instamart|bigbasket|dmart|jiomart|ration|sabzi|sabji|subzi|dudh|doodh|fal\b|सब्जी|दूध|राशन/,
     /grocer|food/,
   ],
   [
-    /lunch|dinner|breakfast|restaurant|cafe|coffee|chai|tea|swiggy|zomato|eat|snack|meal|biryani|pizza|domino|mcdonald|kfc|starbucks|burger|juice|canteen|mess/,
+    /lunch|dinner|breakfast|restaurant|cafe|coffee|chai|tea|swiggy|zomato|eat|snack|meal|biryani|pizza|domino|mcdonald|kfc|starbucks|burger|juice|canteen|mess|khana|khane|khaana|nashta|naashta|bhojan|samosa|paratha|thali|lassi|खाना|नाश्ता|चाय/,
     /food|dining|restaurant|eating/,
   ],
   [
-    /uber|ola|rapido|cab|taxi|petrol|diesel|fuel|metro|bus|auto|rickshaw|train|irctc|flight|indigo|parking|toll|fastag/,
+    /uber|ola|rapido|cab|taxi|petrol|diesel|fuel|metro|bus|auto|rickshaw|rikshaw|train|irctc|flight|indigo|parking|toll|fastag|ऑटो|पेट्रोल/,
     /transport|travel|fuel|commute/,
   ],
   [
@@ -54,19 +54,19 @@ const HINTS: [RegExp, RegExp][] = [
     /entertain|fun|leisure|subscri/,
   ],
   [
-    /electric|water bill|gas|internet|wifi|broadband|phone|recharge|jio|airtel|\bvi\b|dth|bill/,
+    /electric|water bill|gas|internet|wifi|broadband|phone|recharge|jio|airtel|\bvi\b|dth|bill|bijli|बिजली/,
     /bill|utilit/,
   ],
-  [/rent|landlord|pg\b|hostel/, /rent|housing/],
+  [/rent|landlord|pg\b|hostel|kiraya|किराया/, /rent|housing/],
   [
-    /doctor|medicine|pharmacy|chemist|hospital|clinic|apollo|1mg|pharmeasy|netmeds|gym/,
+    /doctor|medicine|pharmacy|chemist|hospital|clinic|apollo|1mg|pharmeasy|netmeds|gym|dawai|dawa\b|dawaai|दवा|दवाई/,
     /health|medic|fitness/,
   ],
   [
     /fees|tuition|course|udemy|book|stationery|college|school/,
     /educat|study|school/,
   ],
-  [/salary|paycheck|payday|stipend/, /salary|income|pay/],
+  [/salary|paycheck|payday|stipend|tankhwah|tankha|vetan|pagar|तनख्वाह|वेतन/, /salary|income|pay/],
   [/allowance|pocket money/, /allowance|pocket|income/],
   [/freelance|client/, /freelance|income/],
   [/refund|cashback/, /refund|cashback|income/],
