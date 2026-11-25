@@ -177,9 +177,11 @@ export const getRazorpayPayment = (cfg: RazorpayConfig, id: string, fetcher?: ty
  * (a free trial, status `authenticated`) has no cycle to finish, so it is cancelled at once: the first charge never happens.
  * Returns whether it was cancelled immediately.
  */
-export async function cancelRazorpaySubscription(cfg: RazorpayConfig, id: string, fetcher?: typeof fetch): Promise<{ immediate: boolean }> {
+export async function cancelRazorpaySubscription(cfg: RazorpayConfig, id: string, fetcher?: typeof fetch, opts: { immediately?: boolean } = {}): Promise<{ immediate: boolean }> {
   const current = await getRazorpaySubscription(cfg, id, fetcher);
-  const immediate = current.status === "authenticated" || current.status === "created";
+  // `immediately` is for an account being deleted: nobody is left to use the rest of the paid cycle, and a subscription in
+  // retry (`pending`/`halted`) must stop trying to charge at once.
+  const immediate = opts.immediately === true || current.status === "authenticated" || current.status === "created";
   await call<RzSubscription>(cfg, "POST", `/subscriptions/${encodeURIComponent(id)}/cancel`, { cancel_at_cycle_end: immediate ? 0 : 1 }, fetcher);
   return { immediate };
 }

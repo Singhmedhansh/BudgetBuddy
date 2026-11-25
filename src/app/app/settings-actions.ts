@@ -24,6 +24,8 @@ import { hasPassword, signedInWithin, verifyPassword } from "@/server/account";
 import { ACTIVE_SPACE_COOKIE, getContext } from "@/server/context";
 import { fieldErrors } from "@/server/form-errors";
 import { siteUrl } from "@/server/site-url";
+import { stopSubscriptionsForDeletion } from "@/server/payments/cancel-for-deletion";
+import { paypalConfig, razorpayConfig } from "@/server/payments/config";
 import { removeUnder } from "@/server/storage-cleanup";
 
 export interface SettingsState {
@@ -282,6 +284,16 @@ export async function deleteAccountAction(_: SettingsState | undefined, form: Fo
   if (blockers && blockers.length > 0) {
     const names = (blockers as { space_name: string }[]).map((b) => b.space_name).join(", ");
     return { error: `You still own ${names}, which other people use. Transfer ownership or remove them from Members first. Nothing was deleted.` };
+  }
+
+  // A paid subscription must be stopped at the payment provider first. If that cannot be confirmed, nothing is deleted: an account
+  // that is gone but still being charged is the worst outcome, and the person could no longer cancel it.
+  const billingAdmin = createAdminClient();
+  if (billingAdmin) {
+    const stop = await stopSubscriptionsForDeletion(billingAdmin, user.id);
+    if (!stop.ok) return { error: "We could not cancel your FinTrack One subscription with the payment provider, so nothing was deleted and your data is untouched. Try again in a moment, or cancel in Settings, Plan and billing first." };
+  } else if (razorpayConfig() || paypalConfig()) {
+    return { error: "We could not check your subscription just now, so nothing was deleted. Try again in a moment." };
   }
 
   try {

@@ -48,6 +48,9 @@ vi.mock("@/server/admin", () => ({
   deleteAuthUserEnabled: () => deleteAuthFlag,
 }));
 
+const stopSubs = vi.fn(async (): Promise<{ ok: true; stopped: number } | { ok: false; reason: string }> => (log("subscriptions.stop"), { ok: true, stopped: 0 }));
+vi.mock("@/server/payments/cancel-for-deletion", () => ({ stopSubscriptionsForDeletion: () => stopSubs() }));
+
 import {
   changePasswordAction,
   deleteAccountAction,
@@ -329,6 +332,27 @@ describe("account deletion safeguards", () => {
     rpcResults.delete_my_data = { data: null, error: { message: "something" } };
     const r = await deleteAccountAction(undefined, form(ok));
     expect(r.error).toMatch(/Nothing was changed/);
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it("stops a paid subscription at the provider before anything is removed", async () => {
+    adminEnabled = true;
+    stopSubs.mockImplementationOnce(async () => (log("subscriptions.stop"), { ok: true, stopped: 1 }));
+    await expect(deleteAccountAction(undefined, form(ok))).rejects.toThrow("REDIRECT:/login?deleted=data");
+    const first = calls.findIndex((c) => c === "subscriptions.stop");
+    expect(first).toBeGreaterThan(-1);
+    expect(first).toBeLessThan(calls.findIndex((c) => c.startsWith("storage.remove")));
+    expect(first).toBeLessThan(calls.indexOf("rpc:delete_my_data"));
+  });
+
+  it("if the provider cannot confirm the cancellation, nothing is deleted and the message says so", async () => {
+    adminEnabled = true;
+    stopSubs.mockResolvedValueOnce({ ok: false, reason: "provider_error" });
+    const r = await deleteAccountAction(undefined, form(ok));
+    expect(r.error).toMatch(/could not cancel your FinTrack One subscription/);
+    expect(r.error).toMatch(/nothing was deleted/);
+    expect(storageRemove).not.toHaveBeenCalled();
+    expect(calls).not.toContain("rpc:delete_my_data");
     expect(signOut).not.toHaveBeenCalled();
   });
 
