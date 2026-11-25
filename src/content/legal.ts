@@ -41,7 +41,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
           list(
             "You decide what goes into FinTrack. It never connects to your bank, never asks for your bank password and never sees your card number.",
             "Your records live in a database in Mumbai, India, behind access rules enforced by the database itself, so no other user can read them.",
-            `When you ask ${FINN} about your own money, only the figures that question needs are sent to an AI provider to write the answer. Your name, email, password and payment details are never sent.`,
+            `When you ask ${FINN} about your own money, only the figures that question needs, with the names you gave things in your records (for example your accounts, categories, merchants, bills and goals), are sent to an AI provider to write the answer. Your own name, email, phone number, password and payment details are never sent.`,
             "We do not sell your data, run ads, or use advertising or behavioural analytics trackers.",
             "You can download everything or delete your account yourself, at any time, on any plan, from Settings, Data and privacy.",
           ),
@@ -52,8 +52,8 @@ export const LEGAL_DOCS: LegalDoc[] = [
         blocks: [
           p("Only what the product needs to work, in these groups:"),
           list(
-            "Account details: your name, email address and, if you sign in with a password, a password (stored by our authentication provider as a one-way hash, never in readable form). If you sign in with Google or GitHub we receive your name, email address and the fact that the provider verified it, nothing else.",
-            "Optional profile details: a profile photo, a phone number (only if you sign in by SMS or link WhatsApp), your country, currency, timezone and number and date format. Other members of a shared space see your display name only, never your photo or phone number.",
+            "Account details: your name, email address and, if you sign in with a password, a password (stored by our authentication provider as a one-way hash, never in readable form). If you sign in with Google we receive your name, email address and the fact that Google verified it, nothing else.",
+            "Optional profile details: a profile photo, a phone number (only if you link WhatsApp), your country, currency, timezone and number and date format. Other members of a shared space see your display name only, never your photo or phone number.",
             "Financial records you enter or import: accounts and their balances, transactions, categories, budgets, savings goals, bills, subscriptions, expected income, loans and notes. You choose what to record.",
             `Your conversations with ${FINN}: the messages you send and its replies, saved in your account so you can return to them. You can delete any conversation.`,
             "Files you upload: receipts attached to transactions, your profile photo, and files attached to a support request. They are kept in private storage.",
@@ -73,7 +73,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
             "A PDF statement's text is sent to an AI provider to list the transactions, because bank PDFs have no standard layout. Every date, amount and description it returns is checked against your file, and anything not found in the file is dropped.",
             "If the PDF is password protected, the password you type is used only to open the file in memory for that one import. It is not saved, not logged, not shown again and not sent to any AI provider.",
             "The closing balance printed on the statement is read by our own code, not by an AI, so it can be compared with your account in FinTrack.",
-            "Nothing from the file is added to your records until you review the rows and confirm. The uploaded file itself is not kept after it has been read.",
+            "Nothing from the file is added to your records until you review the rows and confirm. The uploaded file itself is not kept after it has been read. The rows read from it (date, description and amount) are saved in your account as an import record so you can review and confirm them, and they stay there, with the rest of your records, until you delete your account.",
           ),
         ],
       },
@@ -110,7 +110,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
           p(`${FINN} is built so that numbers come from your records and words come from the model. Every amount it states about your money is checked against figures our code calculated before you see it; if it cannot be checked, it is not shown.`),
           list(
             "Recording a spend in plain words (\"400 on food\") is understood by our own code and does not go to any AI provider.",
-            `For a question about your own money, ${FINN} sends the provider only the figures that question needs (for example totals by category this month, upcoming bills or progress on a goal) and the last few messages of the conversation. Your name, email, phone number, password and payment details are never sent.`,
+            `For a question about your own money, ${FINN} sends the provider only the figures that question needs (for example totals by category this month, upcoming bills or progress on a goal), the names you gave to those things (accounts, categories, merchants, bills, goals, and the name of your space), and the last few messages of the conversation. Your own name, email, phone number, password and payment details are never sent.`,
             "Questions about your own money go to Groq, Google (the Gemini API) or Cloudflare (Workers AI), whichever is available.",
             "A question with nothing about you in it (\"what is a SIP?\") is sent with none of your records, and may also go to Mistral AI or OpenRouter.",
             "A file you attach to a question is read for that question only and is not stored.",
@@ -344,7 +344,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
             "sb-budgetbuddy-auth-token (essential): keeps you signed in. It lasts until you log out or your session expires.",
             "bb-recovery (essential, 15 minutes): set only after you open a valid password-reset link, so that only that session can set a new password.",
             "bb-space (essential, 1 year): remembers which of your spaces (for example personal or household) you last opened.",
-            "bb-last-provider (convenience, 180 days): remembers whether you last signed in with email, phone, Google or GitHub on this device, to show a hint on the login page. It stores no email address.",
+            "bb-last-provider (convenience, 180 days): remembers whether you last signed in with email or Google on this device, to show a hint on the login page. It stores no email address.",
             "bb-finn-try (essential for the home page demo, 30 days): a signed counter of the two messages a visitor can send Finn without an account, so they can be counted towards an account created afterwards. It holds only the count.",
           ),
         ],

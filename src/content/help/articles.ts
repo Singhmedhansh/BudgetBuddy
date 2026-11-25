@@ -147,7 +147,7 @@ export const ARTICLES: Article[] = [
         t: "list",
         items: [
           "Quick records are handled by FinTrack's own code. Nothing goes to an AI.",
-          "A question about your own money sends only the figures that question needs and the last few messages of the chat. Never your name, email, phone number, password or payment details.",
+          "A question about your own money sends only the figures that question needs, the names you gave things in your records (accounts, categories, merchants, bills, goals) and the last few messages of the chat. Never your own name, email, phone number, password or payment details.",
           "Those questions go to Groq, Google Gemini or Cloudflare Workers AI, whichever is available.",
           "A general question with nothing about you in it may also go to Mistral AI or OpenRouter.",
           "Your chats are saved in your account so you can return to them. Delete any chat from Finn and it is gone.",
@@ -558,7 +558,7 @@ export const ARTICLES: Article[] = [
     related: ["account-security"],
     body: [
       { t: "steps", items: ["Open [Reset your password](/forgot-password) and enter your email.", "Open the link we send. It works once and expires after an hour.", "Choose a new password of at least 10 characters.", "Other devices are signed out when you save."] },
-      { t: "p", text: "For privacy we show the same message whether or not an account exists for that address. If the link says it has expired or was already used, request a new one. If you signed up with Google, GitHub or your phone, sign in that way instead; there may be no password to reset." },
+      { t: "p", text: "For privacy we show the same message whether or not an account exists for that address. If the link says it has expired or was already used, request a new one. If you signed up with Google, sign in with Google instead; there may be no password to reset." },
     ],
   },
   {
@@ -573,7 +573,7 @@ export const ARTICLES: Article[] = [
       {
         t: "list",
         items: [
-          "Use a password you do not use anywhere else; the sign-up form shows how strong it is. Or sign in with Google, GitHub or your phone.",
+          "Use a password you do not use anywhere else; the sign-up form shows how strong it is. Or sign in with Google.",
           "Log out from the menu at the top right, especially on shared devices.",
           "Your data is protected by access rules in the database itself (row-level security), not only by the screens you see. Another user cannot read your records even by crafting a request.",
           "In a shared space, members see what their role allows; your personal accounts in your own space stay private. Manage members in [Members](/app/members).",
