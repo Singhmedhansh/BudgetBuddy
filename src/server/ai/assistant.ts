@@ -22,6 +22,7 @@ import {
   type RouterResult,
 } from "./router";
 import { SentenceVerifier } from "./stream";
+import { trimTruncated } from "./text-shape";
 import { cacheKey, type AnswerCache } from "./answer-cache";
 import {
   earlierText,
@@ -462,6 +463,9 @@ export async function ask(
       );
     }
 
+    // The model stopped because it ran out of room: never show an answer that ends mid-sentence or mid-list.
+    if (out.truncated) out = await completeCutOff(out, req);
+
     let outcome: AssistantOutcome;
     try {
       outcome = await finish(out, facts, allFacts, said);
@@ -476,6 +480,52 @@ export async function ask(
     }
     await settle("ok", out);
     return outcome;
+  }
+
+  /**
+   * An answer cut off by the length limit. It is trimmed back to its last complete sentence or list item; if hardly
+   * anything is left, the question is asked once more with an instruction to answer briefly. The second call is part of
+   * the same message: nothing more is reserved or counted.
+   */
+  async function completeCutOff(
+    cut: RouterResult,
+    req: CompletionRequest,
+  ): Promise<RouterResult> {
+    const { tag, body } = splitTag(cut.text);
+    const trimmed = trimTruncated(body);
+    if (trimmed.length >= 40)
+      return { ...cut, text: `[${tag}] ${trimmed}`, truncated: false };
+    if (!deadline.signal.aborted) {
+      try {
+        const again = await (deps.generate ?? generate)(config, {
+          ...req,
+          system: `${req.system}\n\nYour previous reply was cut off. Answer again in at most 60 words, finish every sentence, and use no lists or tables.`,
+          maxOutputTokens: Math.min(req.maxOutputTokens, 220),
+        });
+        const t = splitTag(again.text);
+        const text = again.truncated ? trimTruncated(t.body) : t.body;
+        if (text)
+          return {
+            ...again,
+            text: `[${t.tag}] ${text}`,
+            truncated: false,
+            promptTokens: cut.promptTokens + again.promptTokens,
+            completionTokens: cut.completionTokens + again.completionTokens,
+            attempts: cut.attempts + again.attempts,
+            fallbacks: cut.fallbacks + again.fallbacks,
+            rateLimited: cut.rateLimited + again.rateLimited,
+          };
+      } catch {
+        /* fall back to what the first reply allows */
+      }
+    }
+    return {
+      ...cut,
+      text: trimmed
+        ? `[${tag}] ${trimmed}`
+        : "[G] I ran out of room before finishing that answer. Ask again, or ask for a shorter answer.",
+      truncated: false,
+    };
   }
 
   async function finish(

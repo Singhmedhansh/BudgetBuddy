@@ -1,0 +1,117 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`five long answers keep their shape > 'afford a phone: inline steps' 1`] = `
+[
+  {
+    "kind": "p",
+    "lines": [
+      "You have ₹1,200.00 available, so you cannot afford it today. At ₹1,000.00 a month you would need 15 months. Next step:",
+    ],
+  },
+  {
+    "kind": "ol",
+    "lines": [
+      "Set aside ₹1,000.00 each month.",
+      "Review your spending after the first month.",
+      "Decide whether a cheaper phone makes sense.",
+    ],
+  },
+]
+`;
+
+exports[`five long answers keep their shape > 'bullets under a heading' 1`] = `
+[
+  {
+    "kind": "h",
+    "text": "Ways to save",
+  },
+  {
+    "kind": "ul",
+    "lines": [
+      "Track every expense for a month.",
+      "Cut one subscription you do not use.",
+      "Automate a small transfer on payday.",
+    ],
+  },
+  {
+    "kind": "p",
+    "lines": [
+      "Small steps add up over a year.",
+    ],
+  },
+]
+`;
+
+exports[`five long answers keep their shape > 'inline steps with the figure check bi…' 1`] = `
+[
+  {
+    "kind": "p",
+    "lines": [
+      "You spent ₹120.00 this month.",
+      "To plan:",
+    ],
+  },
+  {
+    "kind": "ol",
+    "lines": [
+      "Keep spending near ₹120.00.",
+      "Check again next month.",
+    ],
+  },
+]
+`;
+
+exports[`five long answers keep their shape > 'one long paragraph with bold' 1`] = `
+[
+  {
+    "kind": "p",
+    "lines": [
+      "**You are saving 88% of your income.** Income was ₹1,000.00 and spending ₹120.00, which leaves ₹880.00 this month. That is a strong rate, but the base is thin, so one large bill would change it quickly. Keep logging so the picture gets reliable.",
+    ],
+  },
+]
+`;
+
+exports[`five long answers keep their shape > 'stocks: declines, then general steps' 1`] = `
+[
+  {
+    "kind": "p",
+    "lines": [
+      "**I cannot name stocks to buy, and no one can promise to double your money.**",
+    ],
+  },
+  {
+    "kind": "h",
+    "text": "What to do instead",
+  },
+  {
+    "kind": "ol",
+    "lines": [
+      "Build an emergency fund of 3 to 6 months of expenses.",
+      "Start a small SIP in a broad index fund.",
+      "Learn how risk and time horizon work before you invest more.",
+    ],
+  },
+  {
+    "kind": "h",
+    "text": "Options",
+  },
+  {
+    "head": [
+      "Option",
+      "Risk",
+    ],
+    "kind": "table",
+    "rows": [
+      [
+        "Index fund",
+        "Medium",
+      ],
+      [
+        "Fixed deposit",
+        "Low",
+      ],
+    ],
+  },
+]
+`;

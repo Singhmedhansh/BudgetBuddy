@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { normalizeLists } from "@/server/ai/text-shape";
 
 /** **bold** only. Everything else is plain text, so nothing a model writes can inject markup. */
 function inline(text: string): ReactNode[] {
@@ -30,7 +31,8 @@ const isSeparator = (line: string) =>
 
 /** Splits text into headings, paragraphs, bullet and numbered lists, and simple tables. Pure, so it is tested. */
 export function parseBlocks(text: string): Block[] {
-  const lines = text.split("\n");
+  // Numbered steps written on one line ("1. Save. 2. Review.") are put on their own lines first.
+  const lines = normalizeLists(text).split("\n");
   const blocks: Block[] = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();

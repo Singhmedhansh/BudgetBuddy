@@ -62,7 +62,8 @@ export class SentenceVerifier {
 
   private drain(final: boolean) {
     const tag = this.tag!;
-    const sep = /(?<=[.!?])\s+|\n+/g;
+    // A list marker at the start of a line ("2. ") is not the end of a sentence: the item stays whole.
+    const sep = /(?<=[.!?])(?<!(?:^|\n)\s*\d{1,2}[.)])\s+|\n+/g;
     let prev = 0;
     let out = "";
     for (const m of this.buf.matchAll(sep)) {
