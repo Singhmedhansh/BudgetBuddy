@@ -23,6 +23,8 @@ export async function persistPosting(
     refundOf?: string;
     /** Idempotency key: the same key can post only once per space, so a double submit cannot double-record. */
     clientKey?: string;
+    /** What the idempotency key is namespaced under. "ui" for forms; "finn" for entries Finn added, which is how Undo finds them. */
+    keyPrefix?: "ui" | "finn";
   },
 ): Promise<{ id?: string; error?: string; duplicate?: boolean }> {
   const { posting } = args;
@@ -41,7 +43,7 @@ export async function persistPosting(
     p_merchant: args.merchant ?? null,
     p_description: args.description ?? null,
     p_notes: args.notes ?? null,
-    p_external_id: args.clientKey ? `ui:${args.clientKey}` : null,
+    p_external_id: args.clientKey ? `${args.keyPrefix ?? "ui"}:${args.clientKey}` : null,
     p_refund_of: args.refundOf ?? null,
   });
   if (error) {

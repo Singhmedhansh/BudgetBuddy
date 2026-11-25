@@ -22,7 +22,11 @@ export type FinnAction =
       categoryName: string;
       date: string;
       merchant: string | null;
+      /** The person's own words for it ("chai"), kept as the transaction's description so Transactions shows what they said. */
+      note?: string | null;
       clientKey: string;
+      /** Set when loading a saved chat: the entry this card already created, so it shows Saved instead of asking again. */
+      savedId?: string;
       /** Save at once without a confirm tap (the person opted in). Set only on the live reply, never stored. */
       auto?: boolean;
     }

@@ -194,18 +194,47 @@ export async function loadChat(
     visuals: Visual[] | null;
     feedback: "up" | "down" | null;
   };
-  return {
-    id: convo.id as string,
-    title: convo.title as string,
-    turns: ((msgs ?? []) as Row[]).map((m) => ({
+  const turns: StoredTurn[] = ((msgs ?? []) as Row[]).map((m) => ({
       id: m.id,
       role: m.role,
       content: m.content,
       ...(m.source ? { source: m.source } : {}),
       ...(m.visuals?.length ? { visuals: m.visuals } : {}),
       ...(m.feedback ? { feedback: m.feedback } : {}),
-    })),
-  };
+  }));
+  await markSavedCards(db, turns);
+  return { id: convo.id as string, title: convo.title as string, turns };
+}
+
+/**
+ * A saved chat keeps the confirm cards as Finn drafted them. Cards whose entry was saved are marked with its id, so
+ * reopening the chat shows "Saved" with Undo instead of a Confirm that would answer "already saved". Best effort.
+ */
+export async function markSavedCards(db: Db, turns: StoredTurn[]): Promise<void> {
+  try {
+    const keys = new Set<string>();
+    for (const t of turns)
+      for (const v of t.visuals ?? [])
+        if (v.type === "action" && v.action.kind === "add_transaction")
+          keys.add(v.action.clientKey);
+    if (keys.size === 0) return;
+    const ids = [...keys].slice(0, 60).flatMap((k) => [`finn:${k}`, `ui:${k}`]);
+    const { data } = await db
+      .from("transactions")
+      .select("id,external_id")
+      .in("external_id", ids);
+    const saved = new Map<string, string>();
+    for (const r of (data ?? []) as { id: string; external_id: string | null }[])
+      if (r.external_id) saved.set(r.external_id.replace(/^(finn|ui):/, ""), r.id);
+    for (const t of turns)
+      for (const v of t.visuals ?? [])
+        if (v.type === "action" && v.action.kind === "add_transaction") {
+          const id = saved.get(v.action.clientKey);
+          if (id) v.action.savedId = id;
+        }
+  } catch {
+    /* the cards then show Confirm, and a repeat is still caught as "already saved" */
+  }
 }
 
 /** Saves one question and its answer, creating the chat if needed. Best effort: a failure never blocks the answer. */

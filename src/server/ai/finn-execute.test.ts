@@ -111,12 +111,37 @@ describe("executeFinnAction: the confirm step", () => {
     expect(fake.rpcCalls).toHaveLength(1);
     const { fn, args } = fake.rpcCalls[0];
     expect(fn).toBe("post_transaction");
-    expect(args).toMatchObject({ p_space: "space-1", p_type: "expense", p_currency: "INR", p_amount: 40000, p_merchant: "Blue Tokai", p_description: "Added by Finn", p_external_id: `ui:${KEY}` });
+    expect(args).toMatchObject({ p_space: "space-1", p_type: "expense", p_currency: "INR", p_amount: 40000, p_merchant: "Blue Tokai", p_description: null, p_external_id: `finn:${KEY}` });
     // double entry: money out of the account, into the category, and it balances
     const entries = args.p_entries as { account_id?: string; category_id?: string; amount: number }[];
     expect(entries.reduce((s, e) => s + e.amount, 0)).toBe(0);
     expect(entries).toEqual(expect.arrayContaining([expect.objectContaining({ account_id: ACCT, amount: -40000 }), expect.objectContaining({ category_id: CAT, amount: 40000 })]));
     expect(revalidatePath).toHaveBeenCalledWith("/app", "layout");
+  });
+
+  it("keeps the person's own words as the description Transactions shows, not 'Added by Finn'", async () => {
+    await executeFinnAction(ctxWith(), add({ merchant: null, note: "Chai" }));
+    expect(fake.rpcCalls[0].args).toMatchObject({ p_description: "Chai", p_merchant: null });
+    expect(JSON.stringify(fake.rpcCalls[0].args)).not.toMatch(/Added by Finn/);
+  });
+
+  it("cleans the note: one line, no control characters, at most 80 characters; an empty note saves none", async () => {
+    await executeFinnAction(ctxWith(), add({ note: "  Chai\n\tand   samosa  " }));
+    expect(fake.rpcCalls[0].args.p_description).toBe("Chai and samosa");
+    fake.rpcCalls.length = 0;
+    await executeFinnAction(ctxWith(), add({ note: "   " }));
+    expect(fake.rpcCalls[0].args.p_description).toBeNull();
+    fake.rpcCalls.length = 0;
+    expect(await executeFinnAction(ctxWith(), add({ note: "x".repeat(121) }))).toMatchObject({ ok: false });
+  });
+
+  it("a repeat confirm of the same card is the only thing called 'already saved'", async () => {
+    fake.rpcResult = { data: null, error: { message: 'duplicate key value violates unique constraint "transactions_space_id_source_external_id_key"' } };
+    expect(await executeFinnAction(ctxWith(), add())).toEqual({ ok: true, message: "That was already saved.", duplicate: true });
+    fake.rpcResult = { data: "txn-1", error: null };
+    const first = await executeFinnAction(ctxWith(), add({ clientKey: U(8) }));
+    expect(first).toEqual({ ok: true, message: "Saved. It is now in your transactions.", transactionId: "txn-1" });
+    expect(first).not.toHaveProperty("duplicate");
   });
 
   it("records income into the account from its source category", async () => {
@@ -147,7 +172,7 @@ describe("executeFinnAction: the confirm step", () => {
 
   it("a repeat of the same confirmation is reported as already saved, not saved twice", async () => {
     fake.rpcResult = { data: null, error: { message: 'duplicate key value violates unique constraint "transactions_external_id"' } };
-    expect(await executeFinnAction(ctxWith(), add())).toEqual({ ok: true, message: "That was already saved." });
+    expect(await executeFinnAction(ctxWith(), add())).toEqual({ ok: true, message: "That was already saved.", duplicate: true });
   });
 
   it("turns a database failure into a plain sentence with no database text", async () => {
@@ -244,6 +269,20 @@ describe("undoFinnTransaction", () => {
     expect(await undoFinnTransaction(ctxWith(), U(7))).toEqual({ ok: true, message: "Undone. Nothing was recorded." });
     expect(fake.rpcCalls).toEqual([{ fn: "reverse_transaction", args: { p_txn: U(7) } }]);
     expect(fake.filters).toEqual(expect.arrayContaining([{ table: "transactions", col: "space_id", val: "space-1" }]));
+  });
+
+  it("finds Finn's entries by their key, whatever the description says; older ones marked 'Added by Finn' still work", async () => {
+    fake.tables.transactions = { ...recent(), description: "Chai", external_id: `finn:${KEY}` };
+    expect((await undoFinnTransaction(ctxWith(), U(7))).ok).toBe(true);
+    fake.rpcCalls.length = 0;
+    fake.tables.transactions = { ...recent(), description: "Added by Finn", external_id: `ui:${KEY}` };
+    expect((await undoFinnTransaction(ctxWith(), U(7))).ok).toBe(true);
+  });
+
+  it("an entry typed in by the person (a ui: key, their own description) is not Finn's to undo", async () => {
+    fake.tables.transactions = { ...recent(), description: "Chai", external_id: `ui:${KEY}` };
+    expect((await undoFinnTransaction(ctxWith(), U(7))).message).toMatch(/can no longer be undone here/);
+    expect(fake.rpcCalls).toHaveLength(0);
   });
 
   it("refuses anything Finn did not add, anything older than a day, anything not found, and a bad id", async () => {

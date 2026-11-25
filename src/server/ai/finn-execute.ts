@@ -22,6 +22,7 @@ export const actionSchema = z.discriminatedUnion("kind", [
     categoryId: z.string().uuid(),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     merchant: z.string().max(80).nullable(),
+    note: z.string().max(120).nullable().optional(),
     clientKey: z.string().uuid(),
   }),
   z.object({
@@ -37,8 +38,21 @@ export type FinnActionInput = z.infer<typeof actionSchema>;
 export interface ConfirmResult {
   ok: boolean;
   message: string;
-  /** The transaction Finn created, so it can be undone. */
+  /** The transaction Finn created, so it can be undone and linked to. */
   transactionId?: string;
+  /** True when this confirm was a repeat of one already saved (the same card confirmed twice). Only then is it "already saved". */
+  duplicate?: boolean;
+}
+
+/** The person's words as a description: one line, no control characters, at most 80 characters. Null when nothing is left. */
+export function cleanNote(note: string | null | undefined): string | null {
+  const t = (note ?? "")
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80)
+    .trim();
+  return t || null;
 }
 
 /**
@@ -127,8 +141,11 @@ export async function executeFinnAction(
       currency: space.currency,
       accountIds: new Set([a.accountId]),
       merchant: a.merchant,
-      description: "Added by Finn",
+      // The person's own words ("chai"), which is what the Transactions page shows. Whether Finn added it is recorded in the
+      // key's prefix, not in the visible text.
+      description: cleanNote(a.note),
       clientKey: a.clientKey,
+      keyPrefix: "finn",
     });
     if (res.error) return { ok: false, message: res.error };
     revalidatePath("/app", "layout");
@@ -137,6 +154,7 @@ export async function executeFinnAction(
       message: res.duplicate
         ? "That was already saved."
         : "Saved. It is now in your transactions.",
+      ...(res.duplicate ? { duplicate: true } : {}),
       ...(res.id ? { transactionId: res.id } : {}),
     };
   }
@@ -199,18 +217,23 @@ export async function undoFinnTransaction(
     return { ok: false, message: "That entry could not be found." };
   const { data: txn } = await ctx.supabase
     .from("transactions")
-    .select("id,description,created_at")
+    .select("id,description,external_id,created_at")
     .eq("id", parsed.data)
     .eq("space_id", ctx.space.id)
     .maybeSingle();
   const t = txn as {
     id: string;
     description: string | null;
+    external_id?: string | null;
     created_at: string;
   } | null;
+  // Finn's own entries carry a "finn:" key. Entries it added before that existed were marked "Added by Finn" instead.
+  const byFinn =
+    Boolean(t?.external_id?.startsWith("finn:")) ||
+    t?.description === "Added by Finn";
   if (
     !t ||
-    t.description !== "Added by Finn" ||
+    !byFinn ||
     Date.now() - new Date(t.created_at).getTime() > 86_400_000
   )
     return {

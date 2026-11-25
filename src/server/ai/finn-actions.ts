@@ -241,6 +241,7 @@ export async function proposeAction(
       categoryName: cat!.name,
       date: log.date,
       merchant,
+      note: noteFrom(item.text, merchant),
       clientKey: randomUUID(),
     };
     return { type: "action", action };
@@ -253,6 +254,35 @@ export async function proposeAction(
     visuals,
     quick: true,
   };
+}
+
+/** Words that are the instruction or the grammar of a record, not what was bought. */
+const NOTE_FILLER = new Set(
+  (
+    "add log record note enter spent spend spending paid pay bought buy gave received got earned credited debited " +
+    "transferred sent for on at in to from of the a an my i me and with via by as expense expenses income transaction " +
+    "entry rs inr rupee rupees bucks today yesterday " +
+    "pe par ka ki ke ko se mein me ne hai tha kharch kharcha kharche kiye kiya diye diya liya liye bhara bhare mila mile mili " +
+    "aaya aayi aaye kamaya kamaye jama aaj kal parso aur"
+  ).split(" "),
+);
+
+/**
+ * What the person called it: their message with the amount, the date and the words of the instruction taken out.
+ * "Add 120 for chai" gives "Chai"; "spent 250 on groceries at DMart" gives "Groceries" (DMart is the payee). Null when
+ * nothing descriptive is left, in which case the Transactions page shows the category.
+ */
+export function noteFrom(text: string, merchant: string | null = null): string | null {
+  const merchantWords = new Set((merchant ?? "").toLowerCase().split(/\s+/).filter(Boolean));
+  const kept = text
+    .replace(/[₹$]/g, " ")
+    .replace(/\d[\d,]*(?:\.\d+)?\s*(?:thousand|lakhs?|lac|crore|million|cr|k|l|m)?(?![a-z0-9])/gi, " ")
+    .split(/[^\p{L}\p{N}'&.-]+/u)
+    .map((w) => w.replace(/^[.'-]+|[.'-]+$/g, ""))
+    .filter((w) => w && !NOTE_FILLER.has(w.toLowerCase()) && !merchantWords.has(w.toLowerCase()));
+  if (kept.length === 0 || kept.length > 6) return null;
+  const note = kept.join(" ");
+  return note.charAt(0).toUpperCase() + note.slice(1);
 }
 
 type AccountRow = Awaited<ReturnType<typeof listAccounts>>[number];

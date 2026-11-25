@@ -1,7 +1,16 @@
 "use client";
 
 import { Check, CircleAlert, Loader2, Pencil, Undo2 } from "lucide-react";
-import { useEffect, useRef, useState, useTransition } from "react";
+import Link from "next/link";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from "react";
 import {
   confirmFinnAction,
   finnEditOptionsAction,
@@ -13,10 +22,54 @@ type Options = Awaited<ReturnType<typeof finnEditOptionsAction>>;
 type State =
   | { kind: "idle" }
   | { kind: "editing" }
-  | { kind: "done"; message: string; transactionId?: string }
+  | {
+      kind: "done";
+      message: string;
+      transactionId?: string;
+      /** A repeat confirm of an entry that was already saved: the only case that says "already saved". */
+      duplicate?: boolean;
+    }
   | { kind: "undone"; message: string }
   | { kind: "error"; message: string }
   | { kind: "cancelled" };
+
+/**
+ * When Finn drafts several entries at once, one button confirms them all. Each card still checks and saves on its own, so
+ * a card that fails says why and the others are not affected. The count goes up on each press and every card still waiting
+ * for its own Confirm saves when it changes.
+ */
+const ConfirmAllContext = createContext(0);
+
+export function ConfirmAllGroup({
+  count,
+  children,
+}: {
+  count: number;
+  children: ReactNode;
+}) {
+  const [pressed, setPressed] = useState(0);
+  return (
+    <ConfirmAllContext.Provider value={pressed}>
+      {children}
+      {count > 1 ? (
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            disabled={pressed > 0}
+            onClick={() => setPressed((n) => n + 1)}
+            className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-fg transition-all hover:-translate-y-px hover:bg-primary-hover disabled:opacity-60"
+          >
+            <Check size={14} aria-hidden />
+            {pressed > 0 ? "Saving all\u2026" : `Confirm all ${count}`}
+          </button>
+          <span className="text-xs text-muted">
+            Saves every entry above. You can still Undo each one.
+          </span>
+        </div>
+      ) : null}
+    </ConfirmAllContext.Provider>
+  );
+}
 
 const dateLabel = (iso: string) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", {
@@ -38,19 +91,40 @@ const todayIso = () => {
 export function ActionCard({ action: initial }: { action: FinnAction }) {
   const [action, setAction] = useState<FinnAction>(initial);
   const [pending, start] = useTransition();
-  const [state, setState] = useState<State>({ kind: "idle" });
+  // A card that was already saved (the chat was reopened or the page redrew) shows Saved, not a Confirm that would say "already saved".
+  const [state, setState] = useState<State>(
+    initial.kind === "add_transaction" && initial.savedId
+      ? {
+          kind: "done",
+          message: "Saved. It is now in your transactions.",
+          transactionId: initial.savedId,
+        }
+      : { kind: "idle" },
+  );
   const [options, setOptions] = useState<Options | null>(null);
   const autoStarted = useRef(false);
+  const confirmAll = useContext(ConfirmAllContext);
 
   const save = (a: FinnAction) =>
     start(async () => {
       const r = await confirmFinnAction(a);
       setState(
         r.ok
-          ? { kind: "done", message: r.message, transactionId: r.transactionId }
+          ? {
+              kind: "done",
+              message: r.message,
+              transactionId: r.transactionId,
+              duplicate: r.duplicate,
+            }
           : { kind: "error", message: r.message },
       );
     });
+
+  // "Confirm all" was pressed and this card is still waiting for its own Confirm.
+  useEffect(() => {
+    if (confirmAll > 0 && state.kind === "idle" && !pending) save(action);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [confirmAll]);
 
   // Opted in to saving quick records at once: save on arrival, once.
   useEffect(() => {
@@ -70,6 +144,9 @@ export function ActionCard({ action: initial }: { action: FinnAction }) {
       ? [
           ["What", action.type === "expense" ? "Expense" : "Income"],
           ["Amount", action.amountDisplay],
+          ...(action.note
+            ? ([["Note", action.note]] as [string, string][])
+            : []),
           ["Category", action.categoryName],
           ["Account", action.accountName],
           ["Date", dateLabel(action.date)],
@@ -126,7 +203,9 @@ export function ActionCard({ action: initial }: { action: FinnAction }) {
       <p className="mb-3 text-sm font-semibold">
         {action.kind === "add_transaction"
           ? state.kind === "done" || (action.auto && state.kind === "idle")
-            ? "Recorded"
+            ? state.kind === "done" && state.duplicate
+              ? "Already recorded"
+              : "Recorded"
             : "Add this transaction?"
           : "Change this budget?"}
       </p>
@@ -269,6 +348,14 @@ export function ActionCard({ action: initial }: { action: FinnAction }) {
             <Check size={15} aria-hidden />
             {state.message}
           </p>
+          {state.transactionId ? (
+            <Link
+              href={`/app/transactions/${state.transactionId}/edit`}
+              className="text-xs font-medium text-primary underline-offset-2 hover:underline"
+            >
+              View entry
+            </Link>
+          ) : null}
           {state.transactionId ? (
             <button
               type="button"

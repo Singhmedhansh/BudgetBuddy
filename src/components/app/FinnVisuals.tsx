@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ActionCard } from "@/components/app/FinnAction";
+import { ActionCard, ConfirmAllGroup } from "@/components/app/FinnAction";
 import type { Tone, Visual } from "@/server/ai/visuals";
 
 /**
@@ -511,8 +511,17 @@ function Upgrade({ v }: { v: Extract<Visual, { type: "upgrade" | "link" }> }) {
 
 export function FinnVisuals({ visuals }: { visuals: Visual[] }) {
   if (!visuals.length) return null;
+  // More than one entry drafted in one message: offer to confirm them together.
+  const drafts = visuals.filter(
+    (v) =>
+      v.type === "action" &&
+      v.action.kind === "add_transaction" &&
+      !v.action.savedId &&
+      !v.action.auto,
+  ).length;
   return (
     <div className="mt-3 space-y-3">
+      <ConfirmAllGroup count={drafts}>
       {visuals.map((v, i) => {
         switch (v.type) {
           case "stats":
@@ -536,6 +545,7 @@ export function FinnVisuals({ visuals }: { visuals: Visual[] }) {
             return <Upgrade key={i} v={v} />;
         }
       })}
+      </ConfirmAllGroup>
     </div>
   );
 }
