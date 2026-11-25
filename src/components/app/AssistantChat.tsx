@@ -29,6 +29,7 @@ import {
   Thumbs,
   TypedText,
 } from "@/components/app/FinnExtras";
+import { sourceLabel } from "@/server/ai/guard";
 import type { Insight } from "@/server/ai/insights";
 import { UsageMeter, LimitCard } from "@/components/app/FinnUsage";
 import type { Quota } from "@/server/ai/chats";
@@ -481,11 +482,7 @@ function Chat({
                       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                         <span className="inline-flex items-center gap-1.5">
                           <Check size={12} aria-hidden className="text-pos" />
-                          {t.source === "general"
-                            ? "General guidance, not from your records"
-                            : t.source === "figures"
-                              ? "Verified figures from your records"
-                              : "Figures checked against your records"}
+                          {sourceLabel(t.source)}
                         </span>
                         <CopyButton text={t.content} />
                         {t.id ? (

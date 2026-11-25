@@ -1,3 +1,4 @@
+import { findActionClaims } from "./guard";
 import { sentenceOk, type Facts } from "./grounding";
 
 /**
@@ -11,6 +12,7 @@ export class SentenceVerifier {
   private buf = "";
   private tag: "A" | "G" | null = null;
   private released = "";
+  private held = false;
 
   constructor(
     private readonly facts: Facts,
@@ -20,6 +22,10 @@ export class SentenceVerifier {
   /** The tag once it has been read. */
   get readTag() {
     return this.tag;
+  }
+  /** True when a sentence saying a change was made was held back (the final answer replaces the whole reply then). */
+  get heldBack() {
+    return this.held;
   }
   /** Everything released so far. */
   get shown() {
@@ -47,6 +53,13 @@ export class SentenceVerifier {
     this.drain(true);
   }
 
+  /** A sentence that says something was deleted, saved or changed is never streamed: no action receipt exists in a model turn. */
+  private claims(unit: string) {
+    if (findActionClaims(unit).length === 0) return false;
+    this.held = true;
+    return true;
+  }
+
   private drain(final: boolean) {
     const tag = this.tag!;
     const sep = /(?<=[.!?])\s+|\n+/g;
@@ -58,13 +71,14 @@ export class SentenceVerifier {
       if (!final && end >= this.buf.length) break;
       const unit = this.buf.slice(prev, m.index).trim();
       prev = end;
-      if (unit && sentenceOk(unit, tag, this.facts))
+      if (unit && !this.claims(unit) && sentenceOk(unit, tag, this.facts))
         out += unit + (m[0].includes("\n") ? "\n" : " ");
     }
     let rest = this.buf.slice(prev);
     if (final) {
       const unit = rest.trim();
-      if (unit && sentenceOk(unit, tag, this.facts)) out += unit;
+      if (unit && !this.claims(unit) && sentenceOk(unit, tag, this.facts))
+        out += unit;
       rest = "";
     }
     this.buf = rest;

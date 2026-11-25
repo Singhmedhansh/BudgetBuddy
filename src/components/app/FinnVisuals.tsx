@@ -497,7 +497,7 @@ function Timeline({ v }: { v: Extract<Visual, { type: "timeline" }> }) {
   );
 }
 
-function Upgrade({ v }: { v: Extract<Visual, { type: "upgrade" }> }) {
+function Upgrade({ v }: { v: Extract<Visual, { type: "upgrade" | "link" }> }) {
   return (
     <div role="note" className="finn-rise rounded-2xl border border-dashed border-line-strong bg-surface px-4 py-3">
       <p className="text-sm font-semibold">{v.title}</p>
@@ -532,6 +532,7 @@ export function FinnVisuals({ visuals }: { visuals: Visual[] }) {
           case "timeline":
             return <Timeline key={i} v={v} />;
           case "upgrade":
+          case "link":
             return <Upgrade key={i} v={v} />;
         }
       })}

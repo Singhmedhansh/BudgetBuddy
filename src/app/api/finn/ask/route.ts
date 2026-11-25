@@ -9,6 +9,7 @@ import { databaseAnswerCache } from "@/server/ai/answer-cache";
 import { loadFacts } from "@/server/ai/facts";
 import { earlierText, isGeneralQuestion } from "@/server/ai/scope";
 import { proposeAction } from "@/server/ai/finn-actions";
+import { destructiveNotice } from "@/server/ai/guard";
 import { autoSaveLogsOn } from "@/server/ai/finn-settings";
 import { planLimitsFor } from "@/server/ai/session";
 import { usageStoreFor } from "@/server/ai/usage-store";
@@ -89,6 +90,34 @@ export async function POST(request: NextRequest) {
           }
           doc = { name: a.name, text: a.text };
           saveAs = `[Attached: ${a.name}] ${saveAs}`;
+        }
+
+        // Delete, wipe and reset requests get a fixed answer first: they must never be read as "add an entry" below.
+        const refused = doc ? null : destructiveNotice(question);
+        if (refused) {
+          const reply: Turn = {
+            role: "assistant",
+            content: refused.text,
+            source: "general",
+            visuals: refused.visuals,
+          };
+          const saved = await saveExchange(ctx.supabase, {
+            userId: ctx.user.id,
+            spaceId: ctx.space.id,
+            chatId,
+            question: saveAs,
+            answer: reply,
+          });
+          send({
+            t: "done",
+            answer: reply.content,
+            source: reply.source,
+            visuals: reply.visuals ?? [],
+            id: saved?.answerId ?? null,
+            chatId: saved?.chatId ?? chatId,
+            proposal: true,
+          });
+          return;
         }
 
         // A request to change something becomes a card to confirm: no model, no allowance used.

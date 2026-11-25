@@ -88,6 +88,8 @@ export type Visual =
   | { type: "action"; action: FinnAction }
   /** Shown in place of charts on a plan that does not include them. A prompt, not an error; the words and figures are still there. */
   | { type: "upgrade"; title: string; body: string; cta: string; href: string }
+  /** Points at the page that can do what Finn cannot (for example Reverse on Transactions). */
+  | { type: "link"; title: string; body: string; cta: string; href: string }
   | {
       type: "timeline";
       title: string;

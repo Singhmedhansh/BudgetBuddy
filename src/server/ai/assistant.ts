@@ -29,6 +29,12 @@ import {
   isGeneralQuestion,
   pruneFacts,
 } from "./scope";
+import {
+  destructiveNotice,
+  findActionClaims,
+  noActionNotice,
+  type Notice,
+} from "./guard";
 import type { ChatMessage, CompletionRequest } from "./types";
 
 export type AssistantOutcome =
@@ -178,6 +184,18 @@ export interface AssistantDeps {
   now?: () => number;
 }
 
+/**
+ * A fixed answer, with no model and no allowance used. Its source is "general" so it never carries the "figures checked
+ * against your records" badge: nothing in it comes from, or was done to, the records.
+ */
+const noticeOutcome = (n: Notice): AssistantOutcome => ({
+  ok: true,
+  answer: n.text,
+  verified: true,
+  source: "general",
+  visuals: n.visuals,
+});
+
 const fail = (
   reason: Extract<AssistantOutcome, { ok: false }>["reason"],
 ): AssistantOutcome => ({
@@ -209,6 +227,10 @@ export async function ask(
       message: `Keep the question under ${config.limits.maxQuestionChars} characters.`,
     };
 
+  // Requests Finn cannot carry out ("delete all my transactions") get a fixed answer before anything else happens.
+  const refused = destructiveNotice(q);
+  if (refused) return noticeOutcome(refused);
+
   // A question that needs none of their records is answered without loading any, and may already have an answer.
   const earlier = earlierText(history);
   const general =
@@ -222,7 +244,7 @@ export async function ask(
     cache && deps.region ? cacheKey(q, deps.region, Boolean(deps.brief)) : "";
   if (cache) {
     const hit = await cache.get(key);
-    if (hit) {
+    if (hit && findActionClaims(hit).length === 0) {
       deps.trace?.("cache");
       deps.stream?.delta(hit);
       return {
@@ -372,6 +394,9 @@ export async function ask(
 
   // Every figure about the person must come from the facts. General answers may quote benchmarks, but never their numbers.
   const { tag, body } = splitTag(out.text);
+  // A model never changes anything, so a sentence saying a change was made has no receipt behind it. The whole reply is
+  // replaced by a fixed statement of what did happen: nothing.
+  if (findActionClaims(body).length > 0) return noticeOutcome(noActionNotice());
   const checked = enforceFigures(body, tag, facts);
   if (!checked)
     return general
