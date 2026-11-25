@@ -49,7 +49,7 @@ logs, errors or the usage dashboard. A test scans the production browser bundle 
 | `GEMINI_MODEL`, `GROQ_MODEL` | Ordered, comma-separated model names | see below |
 | `AI_<FEATURE>_<PROVIDER>_MODEL` | Per-feature override, e.g. `AI_ASSISTANT_GEMINI_MODEL` | none |
 | `AI_KEYS_INDEPENDENT_QUOTA` | `true` only if every key is a separate project or organisation | `false` |
-| `AI_REQUESTS_PER_HOUR`, `AI_TOKENS_PER_DAY`, `AI_MAX_OUTPUT_TOKENS`, `AI_MAX_QUESTION_CHARS`, `AI_TIMEOUT_MS` | Limits | 20 / 60000 / 700 / 600 / 20000 |
+| `AI_REQUESTS_PER_HOUR`, `AI_TOKENS_PER_DAY`, `AI_MAX_OUTPUT_TOKENS`, `AI_MAX_QUESTION_CHARS`, `AI_TIMEOUT_MS`, `AI_DEADLINE_MS` | Limits. `AI_TIMEOUT_MS` bounds one provider call, `AI_DEADLINE_MS` the whole question across every provider and retry; a question past its deadline is answered with a friendly message and is not counted | 20 / 60000 / 700 / 600 / 7000 / 15000 |
 
 ### Models: check before enabling
 
