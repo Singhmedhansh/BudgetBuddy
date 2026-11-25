@@ -26,6 +26,9 @@ const AMOUNT =
 /** Words that make a message a request to record money, wherever they appear. */
 const VERB =
   /\b(add|log|record|note|enter|spent|spend|spending|paid|pay|bought|buy|gave|received|got|earned|credited|debited|transferred|sent|kharch|kharcha|kharche|kiye|kiya|diye|diya|liya|liye|bhara|bhare|mila|mile|mili|aaya|aayi|aaye|kamaya|kamaye|jama)\b/i;
+/** Words that take something away or reverse it, in English and Hinglish. A message with one is never a record to add. */
+const UNDO_VERB =
+  /\b(delete|deleted|remove|removed|erase|erased|undo|cancel|reverse|revert|hata|hatao|hatana|mita|mitao|mitana)\b/i;
 /** Words that make it money coming in. */
 const INCOME =
   /\b(received|earned|got paid|credited|salary|stipend|income|allowance|pocket money|refund|cashback|bonus|freelance|interest|dividend|tankhwah|tankha|vetan|pagar|mila|mile|mili|aaya|aayi|aaye|kamaya|kamaye|jama)\b/i;
@@ -228,6 +231,8 @@ function amountOf(segment: string): { amount: number; at: number } | null {
 export function parseQuickLog(message: string, today: Day): QuickLog | null {
   const raw = message.trim();
   if (!raw || raw.length > 400 || raw.endsWith("?")) return null;
+  // Undoing something is not recording something: "delete the 120 chai" must never become a card that ADDS 120.
+  if (UNDO_VERB.test(raw)) return null;
   // With Hinglish routing switched off, a message in Hindi or Hinglish is not read as a record at all.
   if (!finnFlag("FINN_HINGLISH_ROUTING") && detectLanguage(raw) !== "english")
     return null;

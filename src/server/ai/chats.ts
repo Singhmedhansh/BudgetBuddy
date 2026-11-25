@@ -206,6 +206,8 @@ export async function loadChat(
   return { id: convo.id as string, title: convo.title as string, turns };
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * A saved chat keeps the confirm cards as Finn drafted them. Cards whose entry was saved are marked with its id, so
  * reopening the chat shows "Saved" with Undo instead of a Confirm that would answer "already saved". Best effort.
@@ -215,8 +217,12 @@ export async function markSavedCards(db: Db, turns: StoredTurn[]): Promise<void>
     const keys = new Set<string>();
     for (const t of turns)
       for (const v of t.visuals ?? [])
-        if (v.type === "action" && v.action.kind === "add_transaction")
-          keys.add(v.action.clientKey);
+        if (v.type === "action" && v.action.kind === "add_transaction") {
+          // A stored card is data, not trusted input: a key that is not a UUID never reaches the filter, and a savedId that
+          // came with the stored copy is dropped (only the database's answer below may set it).
+          delete v.action.savedId;
+          if (UUID.test(v.action.clientKey)) keys.add(v.action.clientKey);
+        }
     if (keys.size === 0) return;
     const ids = [...keys].slice(0, 60).flatMap((k) => [`finn:${k}`, `ui:${k}`]);
     const { data } = await db

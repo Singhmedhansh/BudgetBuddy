@@ -497,7 +497,11 @@ function Timeline({ v }: { v: Extract<Visual, { type: "timeline" }> }) {
   );
 }
 
+/** A link from a stored card is followed only if it stays inside the app. */
+const inApp = (href: string) => href.startsWith("/") && !href.startsWith("//");
+
 function Upgrade({ v }: { v: Extract<Visual, { type: "upgrade" | "link" }> }) {
+  if (!inApp(v.href)) return null;
   return (
     <div role="note" className="finn-rise rounded-2xl border border-dashed border-line-strong bg-surface px-4 py-3">
       <p className="text-sm font-semibold">{v.title}</p>

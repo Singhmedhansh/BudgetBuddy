@@ -14,6 +14,7 @@ import { autoSaveLogsOn } from "@/server/ai/finn-settings";
 import { planLimitsFor } from "@/server/ai/session";
 import { usageStoreFor } from "@/server/ai/usage-store";
 import { requireSpace } from "@/server/context";
+import { hashKey, hourWindow, withinLimit } from "@/server/rate-limit";
 
 /**
  * One question to Finn, answered as a stream of newline-separated JSON events:
@@ -24,6 +25,9 @@ import { requireSpace } from "@/server/context";
  * The same rules as the form action apply: sign-in, plan allowance, figure checks and saving.
  */
 export const maxDuration = 60;
+
+/** How many fixed answers (delete, wipe, system-prompt requests) are saved to a person's chat history per hour. Not exported: a route file may only export its handlers and settings. */
+const FIXED_REPLIES_PER_HOUR = 60;
 
 const history = z
   .array(
@@ -101,13 +105,24 @@ export async function POST(request: NextRequest) {
             source: "general",
             visuals: refused.visuals,
           };
-          const saved = await saveExchange(ctx.supabase, {
-            userId: ctx.user.id,
-            spaceId: ctx.space.id,
-            chatId,
-            question: saveAs,
-            answer: reply,
-          });
+          // A fixed answer costs no model call and no allowance, so it must not become an unlimited way to write chat
+          // history either: past FIXED_REPLIES_PER_HOUR the answer is still shown, but no longer saved. If the limit
+          // cannot be counted it counts as reached (fail closed).
+          const persist = await withinLimit(
+            "finn_fixed_hour",
+            hashKey("user", ctx.user.id),
+            hourWindow(),
+            FIXED_REPLIES_PER_HOUR,
+          );
+          const saved = persist
+            ? await saveExchange(ctx.supabase, {
+                userId: ctx.user.id,
+                spaceId: ctx.space.id,
+                chatId,
+                question: saveAs,
+                answer: reply,
+              })
+            : null;
           send({
             t: "done",
             answer: reply.content,

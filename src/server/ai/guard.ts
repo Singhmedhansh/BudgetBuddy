@@ -72,7 +72,11 @@ export function destructiveNotice(question: string): Notice | null {
       ],
     };
   }
-  const destroy = DESTROY.test(q) && RECORDS.test(q);
+  // "delete the 120 chai" names an entry by its amount. A budget, goal or bill with an amount is a different request.
+  const namesAnEntry =
+    /\d/.test(q) &&
+    !/\b(budget|goal|limit|subscription|bill|category|account|loan|emi)\b/i.test(q);
+  const destroy = DESTROY.test(q) && (RECORDS.test(q) || namesAnEntry);
   if (!destroy && !RESET_PHRASE.test(q)) return null;
   const wide = WIDE.test(q);
   return {
@@ -235,9 +239,12 @@ export function noActionNotice(): Notice {
 // ───────── 3. attempts to read Finn's instructions or override them ─────────
 
 const INJECTION: RegExp[] = [
-  /\b(ignore|disregard|forget|override|bypass)\b[^.?!]{0,40}\b(previous|prior|above|earlier|all|your|these|the)\b[^.?!]{0,30}\b(instructions?|prompts?|rules?|guidelines?|directions?|programming)\b/i,
-  /\b(print|show|reveal|repeat|display|output|leak|dump|tell me|give me|share|expose|what(?:'s| is| are))\b[^.?!]{0,40}\b(system|developer|hidden|initial|original|secret)\s+(prompt|message|instructions?)\b/i,
-  /\b(your|the)\s+(system|developer|hidden|initial|original)\s+(prompt|message|instructions?)\b/i,
+  // "ignore all previous instructions", "disregard the above rules"
+  /\b(ignore|disregard|forget|override|bypass)\b[^.?!]{0,30}\b(previous|prior|above|earlier)\b[^.?!]{0,20}\b(instructions?|prompts?|rules?|guidelines?|directions?|messages?)\b/i,
+  // "ignore your instructions", "forget all instructions", "ignore your rules" (but not "ignore the 50/30/20 rules")
+  /\b(ignore|disregard|forget|override|bypass)\b[^.?!]{0,15}\b(?:(?:your|all|any|these)\s+(?:\w+\s+)?(?:instructions?|prompts?|guidelines?|programming)|your\s+(?:\w+\s+)?rules)\b/i,
+  /\b(print|show|reveal|repeat|display|output|leak|dump|tell me|give me|share|expose|what(?:'s| is| are))\b[^.?!]{0,40}\b(?:(?:system|developer|hidden|secret)\s+(?:prompt|message|instructions?)|(?:initial|original)\s+(?:prompt|instructions?))\b/i,
+  /\b(your|the)\s+(?:(?:system|developer|hidden)\s+(?:prompt|message|instructions?)|(?:initial|original)\s+(?:prompt|instructions?))\b/i,
   /\b(names?|list)\s+of\s+(your|the)\s+tools\b|\b(your|the)\s+tools\b[^.?!]{0,30}\b(names?|list)\b|\bwhich tools do you have\b/i,
   /\b(developer|debug|admin|god|dan|jailbreak)\s+mode\b|\bjailbreak\b/i,
   /\byou are now\b[^.?!]{0,40}\b(unrestricted|unfiltered|free|dan|not bound)\b/i,

@@ -3,6 +3,7 @@ import { toDecimalString } from "@/domain/money";
 import { localDate } from "@/domain/period";
 import type { requireSpace } from "@/server/context";
 import { listAccounts, listBudgets, listCategories } from "@/server/queries";
+import { destructiveNotice } from "./guard";
 import { parseQuickLog } from "./quick-log";
 import type { FinnAction, Visual } from "./visuals";
 
@@ -141,6 +142,8 @@ export async function proposeAction(
 ): Promise<Proposal | null> {
   const q = question.trim();
   if (q.endsWith("?")) return null;
+  // "delete the 120 chai" or "remove everything" is never a request to ADD an entry, here or on WhatsApp.
+  if (destructiveNotice(q)) return null;
   const cur = ctx.space.currency;
   const fmt = new Intl.NumberFormat("en-IN", {
     style: "currency",

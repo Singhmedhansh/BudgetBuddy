@@ -41,7 +41,7 @@ export function usageStoreFor(userId: string, rpc: Rpc | null = (createAdminClie
     },
     async settle(id, r) {
       if (!rpc || !userId) return;
-      await rpc.rpc("ai_settle_for", {
+      const args = {
         p_user: userId,
         p_id: id,
         p_status: r.status,
@@ -54,7 +54,18 @@ export function usageStoreFor(userId: string, rpc: Rpc | null = (createAdminClie
         p_attempts: r.attempts ?? 0,
         p_fallbacks: r.fallbacks ?? 0,
         p_rate_limited: r.rateLimited ?? 0,
-      });
+      };
+      // A reservation that is never settled stays "pending", and a pending row counts against the person's messages. So a
+      // settle that fails (a dropped connection, a database blip) is tried once more rather than ignored.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const { error } = await rpc.rpc("ai_settle_for", args);
+          if (!error) return;
+        } catch {
+          /* try once more */
+        }
+      }
+      console.error(JSON.stringify({ event: "finn.settle.failed", status: r.status }));
     },
   };
 }
