@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { detectCalculation } from "./calculators";
 import { cacheKey, type AnswerCache } from "./answer-cache";
 import { ask, MESSAGES, type UsageStore } from "./assistant";
-import { readAiConfig } from "./config";
+import { cloudflareAccountForToken, readAiConfig } from "./config";
 import { CASES } from "./eval/cases";
 import { statedFigures, type Facts } from "./grounding";
 import { AiUnavailableError, generate } from "./router";
@@ -512,6 +512,18 @@ describe("Cloudflare Workers AI and Mistral", () => {
   it("leaves Cloudflare out without a valid account id", () => {
     const c = readAiConfig({ ...env, CLOUDFLARE_ACCOUNT_ID: "nope" });
     expect(c.providers.map((p) => p.id)).not.toContain("cloudflare");
+  });
+  it("pairs each numbered Cloudflare token with its account", () => {
+    const secondAccount = "abcdef0123456789abcdef0123456789";
+    const config = {
+      ...env,
+      CLOUDFLARE_API_TOKEN_2: "second-token",
+      CLOUDFLARE_ACCOUNT_ID_2: secondAccount,
+    };
+    expect(cloudflareAccountForToken(config, "c")).toBe(env.CLOUDFLARE_ACCOUNT_ID);
+    expect(cloudflareAccountForToken(config, "second-token")).toBe(secondAccount);
+    const invalid = readAiConfig({ ...config, CLOUDFLARE_ACCOUNT_ID_2: "nope" });
+    expect(invalid.providers.find((provider) => provider.id === "cloudflare")?.keys).toEqual(["c"]);
   });
   const ok = (id: string) =>
     vi.fn(async () => ({

@@ -1,3 +1,4 @@
+import { cloudflareAccountForToken } from "./config";
 import {
   ProviderError,
   type CompletionRequest,
@@ -406,7 +407,7 @@ groq.stream = async (apiKey, model, req, onDelta) => {
  */
 function openAiCompatible(
   id: ProviderClient["id"],
-  url: () => string | null,
+  url: (apiKey: string) => string | null,
   extraHeaders: Record<string, string> = {},
 ): ProviderClient {
   const headers = (apiKey: string) => ({
@@ -420,8 +421,8 @@ function openAiCompatible(
     max_tokens: req.maxOutputTokens,
     temperature: 0.2,
   });
-  const endpoint = () => {
-    const u = url();
+  const endpoint = (apiKey: string) => {
+    const u = url(apiKey);
     if (!u) throw new ProviderError("auth");
     return u;
   };
@@ -429,7 +430,7 @@ function openAiCompatible(
     id,
     async complete(apiKey, model, req): Promise<CompletionResult> {
       const json = (await send(
-        endpoint(),
+        endpoint(apiKey),
         {
           method: "POST",
           headers: headers(apiKey),
@@ -461,7 +462,7 @@ function openAiCompatible(
     let promptTokens = 0;
     let completionTokens = 0;
     await sendStream(
-      endpoint(),
+      endpoint(apiKey),
       {
         method: "POST",
         headers: headers(apiKey),
@@ -518,9 +519,9 @@ export const openrouter = openAiCompatible(
  * Cloudflare Workers AI through its OpenAI-compatible endpoint. The URL needs the account id
  * (CLOUDFLARE_ACCOUNT_ID, not a secret); the key is an API token with Workers AI permission. 10,000 free neurons a day.
  */
-export const cloudflare = openAiCompatible("cloudflare", () => {
-  const account = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
-  return account && /^[a-f0-9]{32}$/i.test(account)
+export const cloudflare = openAiCompatible("cloudflare", (apiKey) => {
+  const account = cloudflareAccountForToken(process.env, apiKey);
+  return account
     ? `https://api.cloudflare.com/client/v4/accounts/${account}/ai/v1/chat/completions`
     : null;
 });

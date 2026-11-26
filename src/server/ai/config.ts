@@ -8,6 +8,7 @@
  *   OPENROUTER_API_KEY_1.. / OPENROUTER_API_KEYS=k1   key for OpenRouter's free models (general questions only,
  *                                unless OPENROUTER_ALLOW_PERSONAL=true); OPENROUTER_MODEL defaults to openrouter/free
  *   CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN   Workers AI (personal questions allowed: no training on inputs)
+ *   CLOUDFLARE_ACCOUNT_ID_2 + CLOUDFLARE_API_TOKEN_2   optional account override for a numbered token
  *   MISTRAL_API_KEY_1..            Mistral free plan (general questions only, unless MISTRAL_ALLOW_PERSONAL=true)
  *   AI_PROVIDER_ORDER=gemini,groq   which provider is tried first; the next is the fallback (openrouter is last)
  *   GEMINI_MODEL / GROQ_MODEL    model ids, comma-separated for ordered alternatives (defaults below)
@@ -128,6 +129,19 @@ export function collectKeys(
   return [...new Set([...numbered, ...parseKeys(env[KEYS_ENV[id]])])];
 }
 
+export function cloudflareAccountForToken(
+  env: Record<string, string | undefined>,
+  token: string,
+): string | null {
+  const slot = Array.from({ length: 9 }, (_, i) => i + 1).find(
+    (i) => env[`CLOUDFLARE_API_TOKEN_${i}`]?.trim() === token,
+  );
+  const override =
+    slot === undefined ? undefined : env[`CLOUDFLARE_ACCOUNT_ID_${slot}`]?.trim();
+  const account = override || env.CLOUDFLARE_ACCOUNT_ID?.trim();
+  return account && /^[a-f0-9]{32}$/i.test(account) ? account.toLowerCase() : null;
+}
+
 const parseModels = (raw: string | undefined) => [
   ...new Set(
     (raw ?? "")
@@ -222,16 +236,13 @@ export function readAiConfig(
             GENERAL_ONLY.includes(id) &&
             env[`${id.toUpperCase()}_ALLOW_PERSONAL`] !== "true",
           preferForGeneral: PREFER_FOR_GENERAL.includes(id),
-          keys: collectKeys(env, id),
+          keys: collectKeys(env, id).filter(
+            (key) =>
+              id !== "cloudflare" || cloudflareAccountForToken(env, key) !== null,
+          ),
         };
       })
-      // Cloudflare's endpoint needs the account id as well as a token.
-      .filter(
-        (p) =>
-          p.keys.length > 0 &&
-          (p.id !== "cloudflare" ||
-            /^[a-f0-9]{32}$/i.test(env.CLOUDFLARE_ACCOUNT_ID?.trim() ?? "")),
-      ),
+      .filter((p) => p.keys.length > 0),
     independentKeyQuota: env.AI_KEYS_INDEPENDENT_QUOTA === "true",
     limits: {
       perHour: int(env.AI_REQUESTS_PER_HOUR, 30, 1, 500),
