@@ -42,6 +42,10 @@ const NOT_A_RECORD =
 const PLAN_WORDS =
   /\b(want|wanna|need|plan|planning|hoping|hope|goal|target|afford|should|could|would|if|save up|saving up|karunga|karungi|karenge|karna hai|chahiye|chahta|chahti|lena hai|lene hai|kharidna hai|khareedna hai|sochta|sochti|agar|hoga|hogi)\b/i;
 
+export function isReadOnlyPrompt(text: string): boolean {
+  return /\b(?:hypothetical|what[- ]if|suppose|assume|maan lo|read[- ]only|(?:do not|don['’]t|never) (?:save|record|log|add|change)|(?:save|record|log|add|change) mat (?:karna|karo)|(?:kitna|kitne|kitni|kaise|kyun)\b[^.!?]{0,80}\b(?:batao?|dikhao?|hua|hui|aaya|aayi|hai))\b/i.test(text);
+}
+
 const UNITS: Record<string, number> = {
   zero: 0,
   one: 1,
@@ -232,7 +236,7 @@ export function parseQuickLog(message: string, today: Day): QuickLog | null {
   const raw = message.trim();
   if (!raw || raw.length > 400 || raw.endsWith("?")) return null;
   // Undoing something is not recording something: "delete the 120 chai" must never become a card that ADDS 120.
-  if (UNDO_VERB.test(raw)) return null;
+  if (UNDO_VERB.test(raw) || isReadOnlyPrompt(raw)) return null;
   // With Hinglish routing switched off, a message in Hindi or Hinglish is not read as a record at all.
   if (!finnFlag("FINN_HINGLISH_ROUTING") && detectLanguage(raw) !== "english")
     return null;

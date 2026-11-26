@@ -4,7 +4,7 @@ import { localDate } from "@/domain/period";
 import type { requireSpace } from "@/server/context";
 import { listAccounts, listBudgets, listCategories } from "@/server/queries";
 import { destructiveNotice } from "./guard";
-import { parseQuickLog } from "./quick-log";
+import { isReadOnlyPrompt, parseQuickLog } from "./quick-log";
 import type { FinnAction, Visual } from "./visuals";
 
 type Ctx = Awaited<ReturnType<typeof requireSpace>>;
@@ -108,7 +108,7 @@ export function pickCategory<T extends { id: string; name: string }>(
 /** True when a message reads as a request to change something (so it is handled as a proposal, not sent to the model). */
 export function looksLikeAction(question: string, now = new Date()): boolean {
   const q = question.trim();
-  if (q.endsWith("?")) return false;
+  if (q.endsWith("?") || isReadOnlyPrompt(q)) return false;
   const d = {
     year: now.getUTCFullYear(),
     month: now.getUTCMonth() + 1,
@@ -141,7 +141,7 @@ export async function proposeAction(
   now = new Date(),
 ): Promise<Proposal | null> {
   const q = question.trim();
-  if (q.endsWith("?")) return null;
+  if (q.endsWith("?") || isReadOnlyPrompt(q)) return null;
   // "delete the 120 chai" or "remove everything" is never a request to ADD an entry, here or on WhatsApp.
   if (destructiveNotice(q)) return null;
   if (/\b(?:lent|loaned|udhaar|udhar)\b/i.test(q) && /\b(?:lent|loaned|gave|diya|diye)\b/i.test(q) && actionAmount(q)) {
@@ -286,7 +286,7 @@ export async function proposeFollowUp(
 ): Promise<Proposal | null> {
   const q = question.trim();
   if (!q || q.length > 80 || q.endsWith("?") || actionAmount(q) !== null) return null;
-  if (FOLLOW_UP_NOT.test(q) || destructiveNotice(q)) return null;
+  if (FOLLOW_UP_NOT.test(q) || destructiveNotice(q) || isReadOnlyPrompt(q)) return null;
   let at = -1;
   for (let i = past.length - 1; i >= 0 && i >= past.length - 6; i--)
     if (past[i].role === "user" && actionAmount(past[i].content) !== null) {

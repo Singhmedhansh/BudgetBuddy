@@ -14,7 +14,7 @@ export function detectScenario(
 ): Facts["scenario"] | undefined {
   const q = question.toLowerCase();
   if (
-    !/\b(cut|reduce|trim|lower|decrease|spend less|save more|what if|if i)\b/.test(
+    !/\b(cut|reduce|trim|lower|decrease|spend less|save more|what if|if i|kam kar(?:un|u|oon| diya)?|ghata(?:un|u|oon))\b/.test(
       q,
     )
   )

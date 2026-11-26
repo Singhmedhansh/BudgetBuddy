@@ -2,6 +2,7 @@ import { aiStatus, readAiConfig, type AiConfig } from "./config";
 import { referenceFor } from "@/config/reference-data";
 import { detectCalculation } from "./calculators";
 import { detectScenario } from "./scenario";
+import { hinglishLedgerAnswer, hypotheticalCashFlow } from "./read-only-answers";
 import { ONE_FEATURES } from "@/config/plans";
 import { buildVisuals, gateVisuals, type Visual } from "./visuals";
 import {
@@ -370,6 +371,12 @@ export async function ask(
   }
 
   async function answer(): Promise<AssistantOutcome> {
+    const hypothetical = deps.document ? null : hypotheticalCashFlow(q);
+    if (hypothetical) {
+      await settle("ok");
+      return { ok: true, answer: hypothetical, verified: true, source: "general", visuals: [] };
+    }
+
     let facts: Facts;
     deps.stream?.status?.(general ? "Thinking" : "Reading your records");
     try {
@@ -385,6 +392,14 @@ export async function ask(
         rateLimited: 0,
       });
       return fail("unavailable");
+    }
+
+    const ledgerAnswer = !general && !deps.document && finnFlag("FINN_HINGLISH_ROUTING")
+      ? hinglishLedgerAnswer(q, facts)
+      : null;
+    if (ledgerAnswer) {
+      await settle("ok");
+      return { ok: true, answer: ledgerAnswer, verified: true, source: "figures", visuals: [] };
     }
 
     // Figures they typed themselves are theirs to repeat; the check must not mistake them for invented ones.

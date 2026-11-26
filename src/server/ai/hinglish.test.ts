@@ -97,12 +97,12 @@ const result = (text: string): RouterResult => ({
   fallbacks: 0,
   rateLimited: 0,
 });
-function run(q: string) {
+function run(q: string, facts = FACTS) {
   const usage: UsageStore = {
     reserve: async () => ({ allowed: true as const, id: 1 }),
     settle: async () => undefined,
   };
-  const loadFacts = vi.fn(async () => FACTS);
+  const loadFacts = vi.fn(async () => facts);
   const seen: { system: string }[] = [];
   const generate = vi.fn(async (_c: unknown, req: { system: string }) => {
     seen.push(req);
@@ -119,6 +119,33 @@ function run(q: string) {
 }
 
 describe("ask: the routing reaches the model with the right prompt", () => {
+  it("answers the production hypothetical without proposing a record, loading facts, or calling a model", async () => {
+    const question = "Pure hypothetical QA example, mere records mat dekho: \u20b910,000 se start, \u20b91,200 rent, \u20b9199 subscription, \u20b9650 travel, aur \u20b92,500 salary received. End balance aur total kharcha batao, simple Hinglish mein. Kuch save mat karo.";
+    expect(await proposeAction(question, ctx, NOW)).toBeNull();
+    const x = run(question);
+    expect(await x.done).toMatchObject({ ok: true, source: "general", answer: expect.stringMatching(/2,049\.00.*10,451\.00/) });
+    expect(x.loadFacts).not.toHaveBeenCalled();
+    expect(x.seen).toHaveLength(0);
+  });
+
+  it("answers the current-month production spending prompt without a provider", async () => {
+    const x = run("November mein total kitna kharcha hua? Food aur travel ka alag breakdown do. Sirf recorded transactions use karo, kuch add mat karna.");
+    expect(await x.done).toMatchObject({ ok: true, source: "figures", answer: expect.stringContaining("120.00") });
+    expect(x.seen).toHaveLength(0);
+  });
+
+  it("totals the listed accounts and current-month income without a provider", async () => {
+    const x = run("Upar jo accounts ke balances bataye, unka total kitna hai? Aur November mein kitni income aayi? Hinglish mein jawab do.", {
+      ...FACTS,
+      accounts: [
+        { name: "Savings", type: "Savings", balance: "-519.86" },
+        { name: "Wallet", type: "Wallet", balance: "117.25" },
+        { name: "Cash", type: "Cash", balance: "1000.00" },
+      ],
+    });
+    expect(await x.done).toMatchObject({ ok: true, source: "figures", answer: expect.stringMatching(/597\.39.*1,000\.00/) });
+    expect(x.seen).toHaveLength(0);
+  });
   it("kitne paise bache hain is mahine? loads the records and uses the records prompt, in the person's language", async () => {
     const x = run("kitne paise bache hain is mahine?");
     const r = await x.done;

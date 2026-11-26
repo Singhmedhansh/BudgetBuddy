@@ -72,7 +72,7 @@ export function lumpsum(amount: number, annualPercent: number, years: number) {
 }
 
 const RATE = /(\d+(?:\.\d+)?)\s*(?:%|(?:percent|per\s?cent|pc)\b)/i;
-const TERM = /(\d+(?:\.\d+)?)\s*[- ]?(years?|yrs?|y|months?|mos?)\b/i;
+const TERM = /(\d+(?:\.\d+)?)\s*[- ]?(years?|yrs?|y|saal|saalon|months?|mos?|mahine|mahina)\b/i;
 
 function amountIn(text: string): number | null {
   let best: number | null = null;
@@ -107,7 +107,7 @@ export function detectCalculation(question: string): Calculation | null {
   )
     return null;
 
-  if (/\b(emi|loan|mortgage|borrow|borrowing|instal?lments?)\b/i.test(q)) {
+  if (/\b(emi|loan|mortgage|borrow|borrowing|instal?lments?|karz|karza)\b/i.test(q)) {
     const r = emi(amount, ratePercent, months);
     return {
       kind: "emi",
@@ -120,7 +120,7 @@ export function detectCalculation(question: string): Calculation | null {
     };
   }
   if (
-    /\b(sip|every month|each month|a month|per month|monthly|\/month|\/mo)\b/i.test(
+    /\b(sip|every month|each month|a month|per month|monthly|har mahine|\/month|\/mo)\b/i.test(
       q,
     ) &&
     /\b(invest|sip|save|saving|deposit|put)\w*/i.test(q)
