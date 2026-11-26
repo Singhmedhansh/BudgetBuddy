@@ -9,7 +9,9 @@ import { saveExchange } from "@/server/ai/chats";
 import { databaseAnswerCache } from "@/server/ai/answer-cache";
 import { loadFacts } from "@/server/ai/facts";
 import { earlierText, isGeneralQuestion } from "@/server/ai/scope";
-import { proposeAction, proposeFollowUp } from "@/server/ai/finn-actions";
+import { resolveFinnIntent } from "@/server/ai/intent";
+import { isIntentFallbackCandidate } from "@/server/ai/intent-fallback";
+import { draftForIntent, runFinnTool } from "@/server/ai/intent-tools";
 import { deterministicNotice } from "@/server/ai/guard";
 import { autoSaveLogsOn } from "@/server/ai/finn-settings";
 import { planLimitsFor } from "@/server/ai/session";
@@ -136,10 +138,11 @@ export async function POST(request: NextRequest) {
           return;
         }
 
+        const intent = doc ? null : resolveFinnIntent(question, past);
         // A request to change something becomes a card to confirm: no model, no allowance used.
-        if (!doc) {
+        if (intent) {
           try {
-            const proposal = (await proposeAction(question, ctx)) ?? (await proposeFollowUp(question, past, ctx));
+            const proposal = await draftForIntent(intent, question, past, ctx);
             if (proposal) {
               // Saved at once, with an Undo, only when the person opted in. The stored copy keeps the confirm card.
               const auto = proposal.quick && (await autoSaveLogsOn(ctx));
@@ -183,35 +186,25 @@ export async function POST(request: NextRequest) {
         // A general question needs none of their records, so nothing is loaded for it.
         const general = !doc && isGeneralQuestion(question, earlierText(past));
         const tripBudget = !doc && ctx.space.currency === "INR" ? tripBudgetFromQuestion(question) : undefined;
-        const factsNow = general || tripBudget ? null : loadFacts(ctx);
+        const usesTool = intent && intent.kind !== "answer" && intent.kind !== "draft_transaction";
+        const classify = intent?.kind === "answer" && isIntentFallbackCandidate(question);
+        const factsNow = general || tripBudget || usesTool || classify ? null : loadFacts(ctx);
         factsNow?.catch(() => undefined);
         const { plan, limits } = await planLimitsFor(ctx);
         mark("plan");
-        const monthlyBreakdown = !doc && /^where did my money go this month[?!.]*$/i.test(question.trim());
-        const monthlyFacts = monthlyBreakdown ? await (factsNow ?? loadFacts(ctx)) : null;
+        const toolAnswer = usesTool ? await runFinnTool(intent, ctx, plan) : null;
         const out = tripBudget ? {
           ok: true as const,
           source: "general" as const,
           answer: "I can help you split that trip budget. Add your route, trip length and group size, then adjust the suggested amounts.",
           visuals: [{ type: "link" as const, title: "Trip budget", body: "Allocate travel, stay, food, activities and a buffer.", cta: "Open trip planner", href: `/app/assistant/trip?budget=${tripBudget}` }],
-        } : monthlyFacts ? (() => {
-          const { asOf, thisMonth, topCategories, space } = monthlyFacts;
-          const from = asOf.slice(0, 7) + "-01";
-          const end = new Date(Date.UTC(Number(asOf.slice(0, 4)), Number(asOf.slice(5, 7)), 0)).toISOString().slice(0, 10);
-          const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: space.currency });
-          const top = topCategories.map(({ name, amount }) => `- ${name}: ${money.format(Number(amount))}`);
-          return {
-            ok: true as const,
-            source: "figures" as const,
-            answer: [`Your recorded spending for ${thisMonth.label} was **${money.format(Number(thisMonth.spending))}**.`, ...top].join("\n\n"),
-            visuals: [{ type: "link" as const, title: "Transactions for this month", body: `${from} to ${end}`, cta: "View transactions", href: `/app/transactions?from=${from}&to=${end}` }],
-          };
-        })() : await ask(
+        } : toolAnswer ?? await ask(
           question,
           {
             usage,
             plan: limits,
             charts: planIncludes(plan, "finnCharts"),
+            runReadOnlyIntent: classify ? (resolved) => runFinnTool(resolved, ctx, plan) : undefined,
             loadFacts: () => factsNow ?? loadFacts(ctx),
             region: {
               country: ctx.profile.country ?? null,

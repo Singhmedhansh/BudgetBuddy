@@ -92,14 +92,14 @@ describe("the route: failures are structured events, never a 500", () => {
     ["not_ready", false],
   ])("%s -> an error event with retryable=%s", async (reason, retryable) => {
     askMock.mockResolvedValue({ ok: false, reason, message: "friendly" });
-    const { res, events } = await post("how much did I spend this month");
+    const { res, events } = await post("How do asset balances and recurring bills affect my financial outlook?");
     expect(res.status).toBe(200);
     expect(events.find((e) => e.t === "error")).toMatchObject({ message: "friendly", code: reason, retryable });
   });
 
   it("an unexpected throw inside ask is an error event too", async () => {
     askMock.mockRejectedValue(new Error("boom"));
-    const { res, events } = await post("how much did I spend this month");
+    const { res, events } = await post("How do asset balances and recurring bills affect my financial outlook?");
     expect(res.status).toBe(200);
     const e = events.find((x) => x.t === "error")!;
     expect(e).toMatchObject({ code: "unavailable", retryable: true });

@@ -95,4 +95,19 @@ describe.skipIf(!live)("Finn against the real model", () => {
     if (!r.ok) return;
     expect(r.answer).toMatch(/16,?133/);
   }, 60_000);
+
+  it("routes an unfamiliar Hinglish ledger question through the typed read-only tool", async () => {
+    const seen: string[] = [];
+    const result = await ask("Mere recorded kharche ka October ka total nikaal do", {
+      config, usage,
+      loadFacts: async () => { throw new Error("Expected the scoped ledger tool"); },
+      runReadOnlyIntent: async (intent) => {
+        seen.push(intent.kind);
+        expect(intent).toMatchObject({ kind: "get_spending", period: { kind: "calendar", month: 10 }, categories: [] });
+        return { ok: true, source: "figures", verified: true, answer: "October: INR 1,200.14" };
+      },
+    });
+    expect(seen).toEqual(["get_spending"]);
+    expect(result).toMatchObject({ ok: true, answer: "October: INR 1,200.14" });
+  }, 30_000);
 });

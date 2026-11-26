@@ -44,7 +44,7 @@ export async function forecastBasis(ctx: Ctx, horizonDays: number): Promise<Fore
     const schedule = { frequency: i.frequency as Frequency, firstDue: i.first_due as string, endsOn: (i.ends_on as string | null) ?? null };
     for (const d of occurrencesBetween(schedule, addDays(today, -90), end)) {
       if (settled.has(`${i.id}|${d}`)) continue;
-      events.push({ date: d, amount: i.kind === "income" ? Number(i.amount) : -Number(i.amount), label: i.name as string, nature: "scheduled" });
+      events.push({ date: d, amount: i.kind === "income" ? Number(i.amount) : -Number(i.amount), label: i.name as string, nature: "scheduled", scheduleId: i.id as string });
     }
   }
   // Debt minimum payments on their due day each month: an estimate from the user's own terms.

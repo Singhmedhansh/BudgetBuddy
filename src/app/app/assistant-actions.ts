@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { executeFinnAction } from "@/server/ai/finn-execute";
 import { planLimitsFor } from "@/server/ai/session";
-import { proposeAction, proposeFollowUp } from "@/server/ai/finn-actions";
+import { resolveFinnIntent } from "@/server/ai/intent";
+import { draftForIntent, runFinnTool } from "@/server/ai/intent-tools";
 import { deterministicNotice } from "@/server/ai/guard";
 import { planIncludes, type PlanId } from "@/config/plans";
 import { requireSpace } from "@/server/context";
@@ -69,10 +70,11 @@ export async function askAssistantAction(
   // A request to change something ("add a 450 grocery expense") becomes a proposal to confirm. No model, no allowance used.
   // Delete and wipe requests are answered first with a fixed reply, so they are never read as a request to add an entry.
   const refused = deterministicNotice(question);
+  const intent = resolveFinnIntent(question, turns);
   try {
     const proposal = refused
       ? { text: refused.text, visuals: refused.visuals }
-      : ((await proposeAction(question, ctx)) ?? (await proposeFollowUp(question, turns, ctx)));
+      : await draftForIntent(intent, question, turns, ctx);
     if (proposal) {
       const reply: Turn = {
         role: "assistant",
@@ -113,10 +115,10 @@ export async function askAssistantAction(
       question.trim(),
       JSON.stringify(history2.slice(-4)),
     ),
-    () =>
-      ask(
+    async () =>
+      (await runFinnTool(intent, ctx, plan)) ?? ask(
         question,
-        { usage, plan: planLimits, charts: planIncludes(plan, "finnCharts"), loadFacts: () => loadFacts(ctx) },
+        { usage, plan: planLimits, charts: planIncludes(plan, "finnCharts"), loadFacts: () => loadFacts(ctx), runReadOnlyIntent: intent.kind === "answer" ? (resolved) => runFinnTool(resolved, ctx, plan) : undefined },
         history2,
       ),
   );

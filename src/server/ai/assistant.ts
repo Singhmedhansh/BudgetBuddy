@@ -2,6 +2,8 @@ import { aiStatus, readAiConfig, type AiConfig } from "./config";
 import { referenceFor } from "@/config/reference-data";
 import { detectCalculation } from "./calculators";
 import { detectScenario } from "./scenario";
+import { isIntentFallbackCandidate, parseReadOnlyIntent, READ_ONLY_INTENT_PROMPT } from "./intent-fallback";
+import type { FinnIntent } from "./intent";
 import { hinglishLedgerAnswer, hypotheticalCashFlow } from "./read-only-answers";
 import { ONE_FEATURES } from "@/config/plans";
 import { buildVisuals, gateVisuals, type Visual } from "./visuals";
@@ -148,6 +150,7 @@ export interface UsageStore {
 }
 
 export interface AssistantDeps {
+  runReadOnlyIntent?: (intent: FinnIntent) => Promise<Extract<AssistantOutcome, { ok: true }> | null>;
   /** Whether the person's plan includes charts in answers (FinTrack One). Absent means no: charts are removed. */
   charts?: boolean;
   config?: AiConfig;
@@ -289,6 +292,7 @@ export async function ask(
   // Exactly one settle per reservation, whatever happens: a finished answer, a failure, a deadline, a closed page or an
   // unexpected error. Only an "ok" settle counts against the person's messages, so every failure path gives it back.
   let settled = false;
+  let classification: RouterResult | undefined;
   const settle = (
     status: "ok" | "error",
     r?: RouterResult,
@@ -299,15 +303,15 @@ export async function ask(
     return deps.usage
       .settle(slot.id, {
         status,
-        provider: r?.provider ?? null,
-        model: r?.model ?? null,
-        promptTokens: r?.promptTokens ?? 0,
-        completionTokens: r?.completionTokens ?? 0,
+        provider: r?.provider ?? classification?.provider ?? null,
+        model: r?.model ?? classification?.model ?? null,
+        promptTokens: (r?.promptTokens ?? 0) + (classification?.promptTokens ?? 0),
+        completionTokens: (r?.completionTokens ?? 0) + (classification?.completionTokens ?? 0),
         latencyMs: now() - started,
         errorKind: failure?.kind ?? null,
-        attempts: r?.attempts ?? failure?.attempts ?? 0,
+        attempts: (r?.attempts ?? failure?.attempts ?? 0) + (classification?.attempts ?? 0),
         fallbacks: r?.fallbacks ?? Math.max(0, (failure?.attempts ?? 0) - 1),
-        rateLimited: r?.rateLimited ?? failure?.rateLimited ?? 0,
+        rateLimited: (r?.rateLimited ?? failure?.rateLimited ?? 0) + (classification?.rateLimited ?? 0),
       })
       .catch(() => undefined);
   };
@@ -375,6 +379,29 @@ export async function ask(
     if (hypothetical) {
       await settle("ok");
       return { ok: true, answer: hypothetical, verified: true, source: "general", visuals: [] };
+    }
+
+    if (!deps.document && deps.runReadOnlyIntent && isIntentFallbackCandidate(q)) {
+      const signal = AbortSignal.any([deadline.signal, AbortSignal.timeout(2500)]);
+      try {
+        classification = await (deps.generate ?? generate)(config, {
+          system: READ_ONLY_INTENT_PROMPT,
+          messages: [{ role: "user", content: q }],
+          maxOutputTokens: 240,
+          timeoutMs: 2000,
+          signal,
+        });
+      } catch {
+        // The normal answer path is still available when intent classification fails.
+      }
+      const intent = classification && !classification.truncated && parseReadOnlyIntent(classification.text);
+      if (intent && !signal.aborted) {
+        const answer = await deps.runReadOnlyIntent(intent);
+        if (answer) {
+          await settle("ok");
+          return answer;
+        }
+      }
     }
 
     let facts: Facts;

@@ -13,6 +13,8 @@ export interface ScheduledEvent {
   amount: number;
   label: string;
   nature: "scheduled" | "estimate";
+  /** Recurring item identifier, shared across occurrences of the same schedule. */
+  scheduleId?: string;
 }
 
 export interface ForecastInput {
