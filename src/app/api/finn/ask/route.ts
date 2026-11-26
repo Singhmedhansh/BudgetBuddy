@@ -9,7 +9,7 @@ import { saveExchange } from "@/server/ai/chats";
 import { databaseAnswerCache } from "@/server/ai/answer-cache";
 import { loadFacts } from "@/server/ai/facts";
 import { earlierText, isGeneralQuestion } from "@/server/ai/scope";
-import { proposeAction } from "@/server/ai/finn-actions";
+import { proposeAction, proposeFollowUp } from "@/server/ai/finn-actions";
 import { deterministicNotice } from "@/server/ai/guard";
 import { autoSaveLogsOn } from "@/server/ai/finn-settings";
 import { planLimitsFor } from "@/server/ai/session";
@@ -139,7 +139,7 @@ export async function POST(request: NextRequest) {
         // A request to change something becomes a card to confirm: no model, no allowance used.
         if (!doc) {
           try {
-            const proposal = await proposeAction(question, ctx);
+            const proposal = (await proposeAction(question, ctx)) ?? (await proposeFollowUp(question, past, ctx));
             if (proposal) {
               // Saved at once, with an Undo, only when the person opted in. The stored copy keeps the confirm card.
               const auto = proposal.quick && (await autoSaveLogsOn(ctx));

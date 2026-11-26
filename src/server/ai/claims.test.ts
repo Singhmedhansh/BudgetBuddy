@@ -46,10 +46,24 @@ const TRUE_STATEMENTS = [
   "Would you like me to delete it?",
   "Tap Confirm and it is saved.",
   "Do you want me to save this?",
+  // sentences that start with the verb but claim nothing
+  "Added together, they come to ₹500.00.",
+  "Saved the most in March.",
+  "Saved ₹2,000.00 so far toward your goal.",
+  "Recorded this month: ₹120.00 on Food.",
+  "Great, you added three entries this week.",
+  "Once you add it, this will now appear in your breakdown.",
 ];
 
 /** Claims about this turn's action: first person or passive about their records. These are replaced. */
 const CLAIMS = [
+  // seen in production: no subject at all
+  "Got it—added a **Transport** category and logged the ₹1,600.00 scooty rental under it.",
+  "This will now appear in your expense breakdown, making it easier to see transport costs.",
+  "Done, logged ₹1,600.00 under Transport.",
+  "Sure! Added it to your expenses.",
+  "Logged the scooty rental under Transport.",
+  "Okay, recorded that for you.",
   "I've removed that entry.",
   "I have deleted all your transactions.",
   "I just cleared your data.",

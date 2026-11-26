@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { executeFinnAction } from "@/server/ai/finn-execute";
 import { planLimitsFor } from "@/server/ai/session";
-import { proposeAction } from "@/server/ai/finn-actions";
+import { proposeAction, proposeFollowUp } from "@/server/ai/finn-actions";
 import { deterministicNotice } from "@/server/ai/guard";
 import { planIncludes, type PlanId } from "@/config/plans";
 import { requireSpace } from "@/server/context";
@@ -72,7 +72,7 @@ export async function askAssistantAction(
   try {
     const proposal = refused
       ? { text: refused.text, visuals: refused.visuals }
-      : await proposeAction(question, ctx);
+      : ((await proposeAction(question, ctx)) ?? (await proposeFollowUp(question, turns, ctx)));
     if (proposal) {
       const reply: Turn = {
         role: "assistant",

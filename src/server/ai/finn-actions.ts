@@ -47,7 +47,7 @@ const HINTS: [RegExp, RegExp][] = [
     /food|dining|restaurant|eating/,
   ],
   [
-    /uber|ola|rapido|cab|taxi|petrol|diesel|fuel|metro|bus|auto|rickshaw|rikshaw|train|irctc|flight|indigo|parking|toll|fastag|ऑटो|पेट्रोल/,
+    /uber|ola|rapido|cab|taxi|petrol|diesel|fuel|metro|bus|auto|rickshaw|rikshaw|train|irctc|flight|indigo|parking|toll|fastag|\b(?:scooty|scooter|bike|motorcycle|activa)\b|ऑटो|पेट्रोल/,
     /transport|travel|fuel|commute/,
   ],
   [
@@ -263,6 +263,63 @@ export async function proposeAction(
     visuals,
     quick: true,
   };
+}
+
+/** A reply that asks for something to be put somewhere ("add it under Transport"), and one that does not. */
+const FOLLOW_UP_INTENT = /\b(add|log|record|put|file|save|use|under|categor\w*|move)\b/i;
+const FOLLOW_UP_NOT =
+  /^(how|what|why|when|where|which|who|show|tell|is|are|do|does|did|can i|should)\b|\b(no|not|don't|dont|never|nahi|cancel)\b/i;
+/** The sentences proposeAction answers with when it has drafted a card. */
+const CARD_OFFERED = /^Here (?:is what I will record|are the \d+ entries)/;
+const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * "Transport", or "sure, add it under Transport", after an amount that could not be given a category. The amount, date and
+ * words come from the person's own earlier message and the category from their reply; the result is always a card to
+ * confirm, never an automatic save. Without this the reply went to the model, which has no way to record anything.
+ */
+export async function proposeFollowUp(
+  question: string,
+  past: { role: "user" | "assistant"; content: string }[],
+  ctx: Ctx,
+  now = new Date(),
+): Promise<Proposal | null> {
+  const q = question.trim();
+  if (!q || q.length > 80 || q.endsWith("?") || actionAmount(q) !== null) return null;
+  if (FOLLOW_UP_NOT.test(q) || destructiveNotice(q)) return null;
+  let at = -1;
+  for (let i = past.length - 1; i >= 0 && i >= past.length - 6; i--)
+    if (past[i].role === "user" && actionAmount(past[i].content) !== null) {
+      at = i;
+      break;
+    }
+  if (at < 0) return null;
+  if (past.slice(at + 1).some((t) => t.role === "assistant" && CARD_OFFERED.test(t.content))) return null;
+  const log = parseQuickLog(past[at].content, localDate(now, ctx.profile.timezone));
+  if (!log || log.items.length !== 1) return null;
+  const item = log.items[0];
+
+  const cats = await listCategories(ctx, item.type);
+  const named = cats.filter((c) =>
+    new RegExp(`(?<![\\p{L}\\p{N}])${literal(c.name)}(?![\\p{L}\\p{N}])`, "iu").test(q),
+  );
+  if (named.length !== 1) return null;
+  // Either the reply is just the category, or it asks for it to be used. "My Transport budget feels high" is neither.
+  const rest = q
+    .replace(new RegExp(literal(named[0].name), "i"), " ")
+    .replace(/\b(under|in|it'?s|its|for|the|category|please)\b/gi, " ")
+    .replace(/[^\p{L}\p{N}]/gu, "");
+  if (rest && !FOLLOW_UP_INTENT.test(q)) return null;
+
+  const drafted = await proposeAction(`add ${item.text} ${named[0].name}`, ctx, now);
+  const card = drafted?.visuals[0];
+  if (!drafted || card?.type !== "action" || card.action.kind !== "add_transaction") return null;
+  const action: FinnAction = {
+    ...card.action,
+    date: log.date,
+    note: noteFrom(item.text, card.action.merchant),
+  };
+  return { text: drafted.text, visuals: [{ type: "action", action }] };
 }
 
 /** Words that are the instruction or the grammar of a record, not what was bought. */

@@ -153,6 +153,24 @@ const EMPTY_STATE =
 /** "Done." "All set." on their own. */
 const BARE_DONE =
   /^\s*(?:done|all done|all set|sorted|completed|finished)\s*[.!]*\s*$/i;
+/**
+ * A claim with no subject, which is how a model usually says it: "Got it—added a Transport category and logged the …",
+ * "Logged the rental under Transport." The sentence has to START with the verb (after an "okay" or a "done"), so
+ * "You added …" and "Added together, they come to …" are not matched.
+ */
+const ACK = String.raw`(?:(?:got it|done|sure|okay|ok|great|alright|all right|all set|no problem|perfect|noted|absolutely|yes|yep|thanks)[\s!,.:;—–-]+)`;
+const ELIDED_VERB = String.raw`(?:(?:I|we)(?:'ve|\s+have)\s+)?(?:(?:just|now|also|successfully|already)\s+)*(added|logged|recorded|saved|booked|stored|created|updated|deleted|removed|changed|edited|moved)`;
+/** What was acted on. "Saved the most in March" and "Recorded this month: …" are about the ledger, not an action. */
+const OBJECT = String.raw`(?:a|an|the|your|that|this|it|them)\b(?!\s+(?:most|least|highest|lowest|biggest|same|month|week|year|day|period|time)\b)`;
+/** After "Done," an amount is an object too: "Done, logged ₹1,600". Without it, "Saved ₹2,000 so far" is left alone. */
+const ELIDED_AFTER_ACK = new RegExp(
+  String.raw`^${ACK}+${ELIDED_VERB}\s+(?:${OBJECT}|₹|rs\.?\s*\d|\d)`,
+  "gi",
+);
+const ELIDED_BARE = new RegExp(String.raw`^${ELIDED_VERB}\s+${OBJECT}`, "gi");
+/** "This will now appear in your breakdown": said as the result of an action nobody took. */
+const NOW_APPEARS =
+  /^(?!\s*(?:if|once|after|when)\b).*\b(?:this|that|it|the (?:entry|expense|transaction|payment))\s+will\s+now\s+(?:appear|show|be\s+(?:reflected|counted|included|tracked))\b/i;
 /** A negation just before the verb makes it a statement of what did NOT happen: "I have not deleted", "nothing was removed". */
 const NEGATED =
   /\b(?:not|never|no|nothing|none|cannot|can't|can not|could not|couldn't|unable to|won't|didn't|did not|haven't|hasn't|hadn't|isn't|aren't|wasn't|weren't)\b[^.!?]{0,40}$/i;
@@ -181,7 +199,8 @@ export function findActionClaims(
   const backed = new Set(receipts.map((r) => r.kind));
   const out: string[] = [];
   for (const sentence of text.split(/(?<=[.!?])\s+|\n+/)) {
-    const s = sentence.trim();
+    // Bold marks and list bullets are not part of what is said.
+    const s = sentence.replace(/\*\*|__/g, "").replace(/^\s*(?:[-*•]|\d+[.)])\s+/, "").trim();
     if (!s) continue;
     // A question is not a claim.
     if (s.endsWith("?")) continue;
@@ -202,13 +221,15 @@ export function findActionClaims(
       hit(I_DID) ||
       hit(PASSIVE_CHANGE) ||
       hit(PASSIVE_SAVE, true) ||
-      hit(PASSIVE_NOW)
+      hit(PASSIVE_NOW) ||
+      hit(ELIDED_AFTER_ACK) ||
+      hit(ELIDED_BARE, true)
     ) {
       out.push(s);
       continue;
     }
     if (
-      (EMPTY_STATE.test(s) || BARE_DONE.test(s)) &&
+      (EMPTY_STATE.test(s) || BARE_DONE.test(s) || NOW_APPEARS.test(s)) &&
       backed.size === 0 &&
       !NEGATED.test(s)
     )
