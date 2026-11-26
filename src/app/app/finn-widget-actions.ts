@@ -23,12 +23,12 @@ export async function loadFinnWidgetAction(): Promise<FinnWidgetData> {
   const ctx = await requireSpace();
   const status = aiStatus();
   const { plan } = await planLimitsFor(ctx);
-  const quota = await loadQuota(
+  const [quota, exemption] = await Promise.all([loadQuota(
     ctx.supabase,
     plan,
     new Date(),
     ctx.profile.timezone,
-  );
+  ), ctx.supabase.from("finn_chat_quota_exemptions").select("user_id").eq("user_id", ctx.user.id).maybeSingle()]);
   let facts: Awaited<ReturnType<typeof loadFacts>> | null = null;
   if (status.available) {
     try {
@@ -43,6 +43,6 @@ export async function loadFinnWidgetAction(): Promise<FinnWidgetData> {
     name: ctx.profile.display_name?.trim().split(/\s+/)[0] ?? null,
     starters: starters(facts),
     insights: facts ? insightsFrom(facts).slice(0, 2) : [],
-    quota,
+    quota: exemption.data ? null : quota,
   };
 }

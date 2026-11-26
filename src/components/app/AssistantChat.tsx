@@ -396,27 +396,28 @@ function Chat({
 
         {empty ? (
           <div
-            className={`flex flex-1 flex-col items-center justify-center text-center ${compact ? "py-2" : "py-8"}`}
+            className={`flex flex-1 flex-col items-center justify-center text-center ${compact ? "py-2" : "py-6 sm:py-8"}`}
           >
-            <AssistantMark size={compact ? 40 : 56} />
-            <h2
-              className={`mt-3 font-display leading-tight ${compact ? "text-xl" : "mt-4 text-2xl sm:text-3xl"}`}
-            >
-              {name
-                ? `Hi ${name}, I'm ${BRAND.assistantName}.`
-                : `Hi, I'm ${BRAND.assistantName}.`}
-            </h2>
-            <p className="mt-2 max-w-[48ch] text-sm leading-relaxed text-muted">
-              Ask me anything about your money: what you spent, where it went,
-              whether you can afford something, what is coming up. I work from
-              your own records and check every number before I say it.
-            </p>
+            <div className={compact ? "contents" : "flex w-full max-w-xl flex-col items-center rounded-2xl border border-line bg-sage/35 px-5 py-6 sm:px-8"}>
+              <AssistantMark size={compact ? 40 : 52} />
+              <h2
+                className={`mt-3 font-display leading-tight ${compact ? "text-xl" : "mt-4 text-2xl sm:text-3xl"}`}
+              >
+                {name
+                  ? `Hi ${name}, I'm ${BRAND.assistantName}.`
+                  : `Hi, I'm ${BRAND.assistantName}.`}
+              </h2>
+              <p className="mt-2 max-w-[48ch] text-sm leading-relaxed text-muted">
+                Ask where your money went, plan what’s next, or tell me about
+                something you just spent.
+              </p>
+            </div>
             {!compact && snapshot.length > 0 ? (
               <dl className="mt-6 grid w-full max-w-xl grid-cols-1 gap-2.5 sm:grid-cols-3">
                 {snapshot.map((t) => (
                   <div
                     key={t.label}
-                    className="rounded-xl border border-line bg-surface px-4 py-3 text-left"
+                    className="rounded-xl bg-sunken px-4 py-3 text-left"
                   >
                     <dt className="text-xs text-muted">{t.label}</dt>
                     <dd className="num mt-0.5 font-display text-lg">
@@ -429,7 +430,7 @@ function Chat({
             {insights.length > 0 ? (
               <section
                 aria-label="What Finn noticed"
-                className="mt-6 w-full max-w-xl text-left"
+                className="mt-4 w-full max-w-xl text-left"
               >
                 <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">
                   {BRAND.assistantName} noticed
@@ -672,7 +673,7 @@ function Chat({
         className={
           compact
             ? "shrink-0 border-t border-line bg-bg px-3 pb-3 pt-2"
-            : "sticky bottom-[5.5rem] z-10 -mx-1 mt-4 bg-bg/85 px-1 pb-1 pt-2 backdrop-blur md:bottom-0"
+            : "sticky bottom-[5.5rem] z-10 -mx-1 mt-4 bg-surface/95 px-1 pb-2 pt-2 backdrop-blur md:bottom-0"
         }
       >
         <form

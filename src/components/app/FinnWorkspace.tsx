@@ -236,7 +236,7 @@ export function FinnWorkspace(p: Props) {
       <button
         type="button"
         onClick={newChat}
-        className="flex w-full items-center justify-center gap-2 rounded-full border border-line-strong px-4 py-2 text-sm font-medium transition-colors hover:border-primary"
+        className="flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-fg transition-colors hover:bg-primary-hover"
       >
         <Plus size={14} aria-hidden />
         New chat
@@ -280,12 +280,15 @@ export function FinnWorkspace(p: Props) {
           </section>
         ))
       )}
-      <FinnSettings settings={p.settings} />
+      <details className="border-t border-line pt-3">
+        <summary className="cursor-pointer px-2 text-sm font-medium text-fg">Finn settings</summary>
+        <FinnSettings settings={p.settings} />
+      </details>
     </nav>
   );
 
   return (
-    <div className="lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-8">
+    <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-5">
       <div className="mb-4 lg:hidden">
         <button
           type="button"
@@ -302,10 +305,10 @@ export function FinnWorkspace(p: Props) {
           </div>
         ) : null}
       </div>
-      <aside className="hidden lg:sticky lg:top-20 lg:block lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:overflow-y-auto lg:pr-1">
+      <aside className="hidden rounded-2xl border border-line bg-surface p-3 lg:sticky lg:top-20 lg:block lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:overflow-y-auto">
         {rail}
       </aside>
-      <div className="min-w-0 max-w-3xl">
+      <div className="min-w-0 rounded-2xl border border-line bg-surface px-3 pb-2 sm:px-6">
         <AssistantChat
           key={`${p.activeId ?? "new"}-${session}`}
           available={p.available}

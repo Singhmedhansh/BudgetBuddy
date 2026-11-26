@@ -53,6 +53,18 @@ beforeAll(async () => {
 });
 
 describe("Finn allowance: the self-settle bypass is gone", () => {
+  it("exempts only the enrolled user from chat plan quotas and retains the burst guard", async () => {
+    const tester = "00000000-0000-0000-0000-000000000003";
+    await db.query("insert into auth.users (id) values ($1)", [tester]);
+    await db.query("insert into budgetbuddy.finn_chat_quota_exemptions (user_id) values ($1)", [tester]);
+    const reserve = (user: string, kind: "chat" | "scan", burst: number) =>
+      asServer(`select budgetbuddy.ai_reserve_window_for('${user}', ${burst}, 5, 1, 1, now() - interval '1 day', 1, now(), '${kind}', null) as r`);
+    expect((await reserve(tester, "chat", 10)).rows).toMatchObject([{ r: { allowed: true } }]);
+    expect((await reserve(tester, "chat", 10)).rows).toMatchObject([{ r: { allowed: true } }]);
+    expect((await reserve(tester, "chat", 2)).rows).toMatchObject([{ r: { allowed: false, reason: "minute" } }]);
+    expect((await reserve(tester, "scan", 10)).rows).toMatchObject([{ r: { allowed: false, reason: "plan_window" } }]);
+    expect(await denied(asUser(BOB, `insert into budgetbuddy.finn_chat_quota_exemptions (user_id) values ('${BOB}')`))).toBe(true);
+  });
   it("honest use stops at the advertised 20 in the 5-hour window, and the 21st is refused with a time to retry", async () => {
     let allowed = 0;
     for (let i = 0; i < 25; i++) {

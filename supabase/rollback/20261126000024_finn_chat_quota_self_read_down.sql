@@ -1,0 +1,2 @@
+drop policy finn_read_own_chat_quota_exemption on budgetbuddy.finn_chat_quota_exemptions;
+revoke select on budgetbuddy.finn_chat_quota_exemptions from authenticated;

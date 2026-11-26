@@ -44,11 +44,12 @@ export default async function AssistantPage({
     ent as EntitlementRow | null,
     now,
   ).plan;
-  const [settings, chats, active, quota] = await Promise.all([
+  const [settings, chats, active, quota, exemption] = await Promise.all([
     loadFinnSettings(ctx),
     listChats(ctx.supabase),
     sp.c ? loadChat(ctx.supabase, sp.c) : Promise.resolve(null),
     loadQuota(ctx.supabase, plan, now, ctx.profile.timezone),
+    ctx.supabase.from("finn_chat_quota_exemptions").select("user_id").eq("user_id", ctx.user.id).maybeSingle(),
   ]);
 
   // The starters and the snapshot come from the person's own records; if they cannot be read, the page still works.
@@ -86,7 +87,7 @@ export default async function AssistantPage({
     <>
       <PageHeader
         title={`Ask ${BRAND.assistantName}`}
-        description={`${BRAND.assistantName} answers questions about your own recorded money and any money question you have. Every figure about you is checked against your records.`}
+        description="Track spending, plan ahead, and understand your money."
         action={
           isReviewer(ctx.user.email)
             ? { href: "/app/finn-review", label: "Review queue" }
@@ -97,7 +98,7 @@ export default async function AssistantPage({
         chats={chats}
         activeId={active?.id ?? null}
         initialTurns={active?.turns ?? []}
-        quota={quota}
+        quota={exemption.data ? null : quota}
         timeZone={ctx.profile.timezone}
         available={status.available}
         unavailableMessage={MESSAGES.disabled}

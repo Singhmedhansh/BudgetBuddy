@@ -55,12 +55,15 @@ beforeAll(async () => {
 });
 
 describe("rollback and recovery of migrations 11 to 22", () => {
-  it("applies cleanly on top of migrations 1 to 10, and 11 to 22 are the last twelve", () => {
-    expect(MIGRATIONS.slice(-12)).toEqual([M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M21, M22]);
+  it("applies the expected migration sequence from 11 to 24", () => {
+    expect(MIGRATIONS.slice(10)).toEqual([M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M21, M22,
+      "20261126000023_finn_chat_quota_exemptions.sql", "20261126000024_finn_chat_quota_self_read.sql"]);
   });
 
   it("rolls back 12, then 11, leaving the earlier schema as it was", async () => {
     await db.exec(`insert into budgetbuddy.billing_subscriptions (user_id, provider, provider_subscription_id, interval, amount_minor, currency) values ('${USER}','razorpay','sub_rb','month',14900,'INR')`);
+    await db.exec(read("supabase/rollback/20261126000024_finn_chat_quota_self_read_down.sql"));
+    await db.exec(read("supabase/rollback/20261126000023_finn_chat_quota_exemptions_down.sql"));
     await db.exec(read("supabase/rollback/20261125000022_durable_rate_limits_down.sql"));
     expect(await exists(`select 1 from pg_class where relname = 'rate_limits'`)).toBe(false);
     await db.exec(read("supabase/rollback/20261125000021_ai_allowance_server_only_down.sql"));
