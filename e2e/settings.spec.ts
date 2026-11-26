@@ -355,7 +355,7 @@ test.describe("sample data (preview account)", () => {
     await expect(page).toHaveURL(/\/app\?sample=1/, { timeout: 150_000 });
     await expect(page.getByText("Sample data · fictional").first()).toBeVisible();
     await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
-    await expect(page.getByText("Net worth")).toBeVisible();
+    await expect(page.getByText("Current balance", { exact: true })).toBeVisible();
     for (const path of ["/app/accounts", "/app/transactions", "/app/budgets", "/app/goals", "/app/bills"]) {
       await page.goto(path);
       await expect(page.getByText(/\(sample\)|Rao family|Emergency fund|Rent|Groceries/).first()).toBeVisible();

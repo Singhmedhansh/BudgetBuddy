@@ -30,7 +30,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
       {step === 1 ? (
         <>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight">Welcome to FinTrack</h1>
-          <p className="mt-2 text-sm leading-relaxed text-muted">Two quick questions so we can set up useful categories. It takes under a minute.</p>
+          <p className="mt-2 text-sm leading-relaxed text-muted">Choose your account currency and timezone. We’ll also set up categories based on how you use FinTrack.</p>
           <div className="mt-8">
             <ProfileStepForm defaults={{ currency: profile.currency, timezone: profile.timezone }} />
           </div>
@@ -39,7 +39,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
       {step === 2 && space ? (
         <>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight">Add your first account</h1>
-          <p className="mt-2 text-sm leading-relaxed text-muted">Where does your money live? Start with one. You can add the rest later.</p>
+          <p className="mt-2 text-sm leading-relaxed text-muted">Give your account a name and enter its balance today. You can add the rest later.</p>
           <div className="mt-8">
             <AccountForm mode="onboarding" currency={space.currency} />
           </div>
@@ -54,11 +54,14 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
         <>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight">You are set up</h1>
           <p className="mt-2 max-w-[52ch] text-sm leading-relaxed text-muted">
-            Import a bank statement to start with your existing transactions, or open the dashboard to explore.
+            Tell Finn about money you spend or receive. You can also import a statement to bring in past transactions.
           </p>
           {error === "save" ? <p role="alert" className="mt-4 text-sm text-neg-text">Could not finish setup. Please try again.</p> : null}
           <form action={completeOnboarding} className="mt-8 flex flex-wrap items-center gap-4">
             <SubmitButton pendingLabel="Opening dashboard">Go to my dashboard</SubmitButton>
+            <button type="submit" name="next" value="finn" className="text-sm font-medium text-primary underline underline-offset-4">
+              Try Finn
+            </button>
             <button type="submit" name="next" value="import" className="text-sm font-medium text-primary underline underline-offset-4">
               Import a statement
             </button>

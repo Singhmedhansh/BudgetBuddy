@@ -58,8 +58,8 @@ export function AccountForm({ mode, currency, cancelHref }: { mode: "onboarding"
   return (
     <form action={action} className="space-y-5" noValidate>
       <FormMessage error={s?.error} />
-      <Field label="Account name" name="name" defaultValue={s?.values?.name} error={fe.name} hint="For example, HDFC Savings or Wallet cash." />
-      <div>
+      <Field label="Account name" name="name" defaultValue={s?.values?.name} error={fe.name} hint="For example, HDFC Savings Account or ICICI Spending Account." />
+      {mode === "page" ? <div>
         <label className="mb-1.5 block text-sm font-medium" htmlFor="acct-type">
           Account type
         </label>
@@ -77,14 +77,15 @@ export function AccountForm({ mode, currency, cancelHref }: { mode: "onboarding"
           ]}
         />
         {fe.type ? <p className="mt-1.5 text-sm text-neg-text">{fe.type}</p> : null}
-      </div>
+      </div> : null}
       <Field
         label={owed ? `Amount you owe now (${currency})` : `Current balance (${currency})`}
         name="opening"
         defaultValue={s?.values?.opening}
         error={fe.opening}
-        hint="You enter this yourself. FinTrack does not read your bank, so it will not update on its own."
+        hint="Enter the balance you see today. Then tell Finn when money moves."
       />
+      <p className="rounded-xl border border-line bg-sunken px-4 py-3 text-xs leading-relaxed text-muted">Your account name and balance are stored in Supabase, where the database is encrypted at rest.</p>
       <div className="flex items-center gap-3">
         <div className="flex-1">
           <SubmitButton pendingLabel="Saving">Add account</SubmitButton>

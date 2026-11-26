@@ -77,7 +77,7 @@ test.describe.serial("Journey A: a new space from nothing to a working dashboard
     const money = async (label: string) => minor(await page.getByText(label, { exact: true }).first().locator("xpath=..").locator(".num").first().innerText());
     expect(await money("Income this month")).toBe(5_000_000); // opening balance is not income
     expect(await money("Spending this month")).toBe(0);
-    expect(minor(await page.getByRole("region", { name: "Net worth" }).locator(".num").first().innerText())).toBe(5_100_000);
+    expect(minor(await page.getByRole("region", { name: "Current balance" }).locator(".num").first().innerText())).toBe(5_100_000);
     const ledger = await ledgerBalances(sb, spaceId);
     expect(ledger.get("Main")!.raw).toBe(5_100_000);
     await expect(page.getByText("Every budgeted category is within its limit.")).toBeVisible();

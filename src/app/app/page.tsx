@@ -45,7 +45,9 @@ async function TrialPrompt({ supabase }: { supabase: Awaited<ReturnType<typeof r
   );
 }
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ account?: string }> }) {
+  const { account: requestedAccount } = await searchParams;
+  const account = typeof requestedAccount === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requestedAccount) ? requestedAccount : undefined;
   const ctx = await requireSpace();
   const { space, profile } = ctx;
   const tz = profile.timezone;
@@ -56,10 +58,11 @@ export default async function DashboardPage() {
   // One wave of independent reads. The month range is plain date arithmetic, so the trend postings no longer have to
   // wait for the account and budget queries, and the optional panels load alongside rather than after them.
   const monthEnd = monthRange(now.year, now.month, tz).to;
+  const accountList = listAccounts(ctx);
   const [accounts, budgets, recent, month, cats, bills, subs, goals, trendData] = await Promise.all([
-    listAccounts(ctx),
+    accountList,
     listBudgets(ctx),
-    listTransactions(ctx, { limit: 6 }),
+    accountList.then((rows) => listTransactions(ctx, { limit: 6, accountId: rows.find((row) => row.id === account)?.id })),
     currentMonth(ctx),
     listCategories(ctx),
     prefs.upcoming ? listRecurring(ctx, "bill") : [],
@@ -84,7 +87,7 @@ export default async function DashboardPage() {
         </Suspense>
         <EmptyState
           title="Start with an account"
-          body="Add a bank account, wallet or card so FinTrack has somewhere to record your money. Then add a transaction or create a budget."
+          body="Enter your current balance to get started. Then tell Finn when you spend or receive money."
           action={{ href: "/app/accounts/new", label: "Add an account" }}
         />
         <div className="mt-8 rounded-2xl border border-line bg-surface p-5 sm:p-6">
@@ -98,19 +101,23 @@ export default async function DashboardPage() {
 
   const { postings, kinds } = trendData;
   const ledger: LedgerAccount[] = [...kinds].map(([id, kind]) => ({ id, kind, currency: space.currency }));
-  const totals = periodTotals(ledger, postings, month.from, month.to);
-  const byCat = spendingByCategory(ledger, postings, month.from, month.to);
+  const selectedAccount = accounts.find((row) => row.id === account);
+  const visiblePostings = selectedAccount ? postings.filter((p) => p.entries.some((e) => e.accountId === selectedAccount.id)) : postings;
+  const totals = periodTotals(ledger, visiblePostings, month.from, month.to);
+  const byCat = spendingByCategory(ledger, visiblePostings, month.from, month.to);
   const catName = new Map(cats.map((x) => [x.id, x.name]));
   const catShares = shares([...byCat].map(([id, amount]) => ({ key: catName.get(id) ?? "Other", amount })));
   const top = catShares.sort((a, b) => b.amount - a.amount).slice(0, 5);
   const trend = trendMonths.map((m) => {
     const r = monthRange(m.year, m.month, tz);
-    const t = periodTotals(ledger, postings, r.from, r.to);
+    const t = periodTotals(ledger, visiblePostings, r.from, r.to);
     return { label: new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", month: "short" }).format(new Date(Date.UTC(m.year, m.month - 1, 1))), income: t.income, expenses: t.expenses };
   });
 
   const held = accounts.filter((a) => !isLiability(a.type)).reduce((s, a) => s + a.balance, 0);
   const owed = accounts.filter((a) => isLiability(a.type)).reduce((s, a) => s + a.balance, 0);
+  const balance = selectedAccount ? (isLiability(selectedAccount.type) ? -selectedAccount.balance : selectedAccount.balance) : held;
+  const transactionHref = selectedAccount ? `/app/transactions?account=${selectedAccount.id}` : "/app/transactions";
   const attention = budgets.flatMap((b) => b.lines.filter((l) => l.level !== "ok").map((l) => ({ b, l })));
   const monthLabel = new Intl.DateTimeFormat("en-IN", { timeZone: tz, month: "long", year: "numeric" }).format(month.from);
   const flowTotal = totals.income + totals.expenses;
@@ -118,50 +125,30 @@ export default async function DashboardPage() {
 
   return (
     <>
-      <PageHeader title="Dashboard" description={`${monthLabel}. Figures come from the transactions you have recorded.`} action={{ href: "/app/transactions/new", label: "Add transaction" }} help={{ slug: "how-totals-work", label: "how these figures are worked out" }} />
+      <PageHeader title="Dashboard" description={`${monthLabel}. Figures come from the transactions you have recorded.`} action={{ href: "/app/assistant", label: "Ask Finn" }} help={{ slug: "how-totals-work", label: "how these figures are worked out" }} />
       <ProfileBanner profile={profile} />
       <Suspense fallback={null}>
         <TrialPrompt supabase={ctx.supabase} />
       </Suspense>
 
       <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
-        {/* Net worth: the one dark, high-contrast card on the page */}
-        <section aria-label="Net worth" className="relative overflow-hidden rounded-2xl bg-ink p-6 text-white shadow-card sm:p-7">
-          <div aria-hidden className="absolute -right-16 -top-24 h-64 w-64 rounded-full bg-primary/40 blur-3xl" />
-          <p className="relative text-sm text-white/60">Net worth</p>
-          <p className="relative mt-1 text-4xl font-semibold tracking-tight sm:text-5xl">
-            <Money minor={held - owed} currency={space.currency} />
+        <section aria-label="Current balance" className="relative overflow-hidden rounded-2xl bg-ink p-6 text-white shadow-card sm:p-7">
+          <p className="text-sm text-white/70">Current balance</p>
+          <p className="mt-1 text-4xl font-semibold tracking-tight sm:text-5xl">
+            <Money minor={balance} currency={selectedAccount?.currency ?? space.currency} />
           </p>
-          <p className="relative mt-1 text-xs text-white/50">Money you hold minus what you owe</p>
-          <dl className="relative mt-6 grid grid-cols-2 gap-3">
-            <div className="rounded-xl bg-white/8 p-3.5 ring-1 ring-white/10 backdrop-blur">
-              <dt className="text-xs text-white/60">You hold</dt>
-              <dd className="mt-0.5 text-lg font-semibold">
-                <Money minor={held} currency={space.currency} />
-              </dd>
-            </div>
-            <div className="rounded-xl bg-white/8 p-3.5 ring-1 ring-white/10 backdrop-blur">
-              <dt className="text-xs text-white/60">You owe</dt>
-              <dd className="mt-0.5 text-lg font-semibold">
-                <Money minor={owed} currency={space.currency} />
-              </dd>
-            </div>
-          </dl>
-          <ul className="relative mt-5 space-y-2 border-t border-white/10 pt-4 text-sm">
-            {[...accounts].sort((a, b) => Math.abs(b.balance) - Math.abs(a.balance)).slice(0, 3).map((a) => (
-              <li key={a.id} className="flex items-center justify-between gap-3 text-white/70">
-                <span className="truncate">{a.name}</span>
-                <Money minor={isLiability(a.type) ? -a.balance : a.balance} currency={space.currency} className="shrink-0 text-white" />
-              </li>
-            ))}
-            {accounts.length > 3 ? (
-              <li>
-                <Link href="/app/accounts" className="text-xs text-mint hover:underline">
-                  All {accounts.length} accounts
-                </Link>
-              </li>
-            ) : null}
-          </ul>
+          <form action="/app" className="mt-6 flex flex-wrap items-end gap-3">
+            <label className="grid gap-1 text-sm" htmlFor="dashboard-account">
+              Account
+              <select id="dashboard-account" name="account" defaultValue={selectedAccount?.id ?? ""} className="max-w-full rounded-lg border border-white/20 bg-ink p-2 text-white">
+                <option value="">All accounts</option>
+                {accounts.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+              </select>
+            </label>
+            <button className="rounded-lg border border-white/20 px-4 py-2 text-sm">View balance</button>
+          </form>
+          <p className="mt-3 text-xs text-white/70">{selectedAccount ? "Recorded balance for this account." : "Combined balance of accounts that hold your money."}</p>
+          <Link href={transactionHref} className="mt-4 inline-block text-sm text-mint underline underline-offset-4">View transactions</Link>
         </section>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
@@ -317,9 +304,9 @@ export default async function DashboardPage() {
 
       {prefs.recent || prefs.trend ? <div className={`mt-6 grid gap-6 ${prefs.recent && prefs.trend ? "lg:grid-cols-[1.3fr_1fr]" : ""}`}>
         {prefs.recent ? (
-        <Panel title="Recent transactions" action={{ href: "/app/transactions", label: "View all" }}>
+        <Panel title="Recent transactions" action={{ href: transactionHref, label: "View all" }}>
           {recent.length === 0 ? (
-            <EmptyState title="No transactions yet" body="Record your first expense or income and it will show up here." action={{ href: "/app/transactions/new", label: "Add transaction" }} />
+            <EmptyState title="No transactions yet" body="Tell Finn about an expense or income and it will show up here after you save it." action={{ href: "/app/assistant", label: "Ask Finn" }} />
           ) : (
             <ul className="-my-1 divide-y divide-line">
               {recent.map((t) => {

@@ -92,7 +92,8 @@ export async function completeOnboarding(form?: FormData) {
   const { supabase, user, space } = await getContext();
   const { error } = await supabase.from("profiles").update({ onboarding_completed_at: new Date().toISOString() }).eq("user_id", user.id);
   if (error) redirect("/app/onboarding?error=save");
-  redirect(space && form?.get("next") === "import" ? "/app/import" : "/app");
+  const next = form?.get("next");
+  redirect(space && next === "import" ? "/app/import" : space && next === "finn" ? "/app/assistant" : "/app");
 }
 
 /* ───────────────────────── accounts ───────────────────────── */
@@ -158,6 +159,7 @@ export async function createAccountAction(_: ActionState | undefined, form: Form
 }
 
 export async function createFirstAccountAction(_: ActionState | undefined, form: FormData): Promise<ActionState> {
+  form.set("type", "savings");
   const res = await createAccount(form);
   if (res.error || res.fieldErrors) return withEcho(res, form);
   redirect("/app/onboarding");

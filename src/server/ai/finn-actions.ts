@@ -144,6 +144,12 @@ export async function proposeAction(
   if (q.endsWith("?")) return null;
   // "delete the 120 chai" or "remove everything" is never a request to ADD an entry, here or on WhatsApp.
   if (destructiveNotice(q)) return null;
+  if (/\b(?:lent|loaned|udhaar|udhar)\b/i.test(q) && /\b(?:lent|loaned|gave|diya|diye)\b/i.test(q) && actionAmount(q)) {
+    return {
+      text: "That sounds like a loan someone owes you. I haven't recorded it. Tracking money owed back needs a separate loan record so it stays out of your spending totals.",
+      visuals: [],
+    };
+  }
   const cur = ctx.space.currency;
   const fmt = new Intl.NumberFormat("en-IN", {
     style: "currency",

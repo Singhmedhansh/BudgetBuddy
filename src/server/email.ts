@@ -11,10 +11,11 @@ export const emailConfigured = () =>
 export async function sendEmail(msg: {
   to: string;
   subject: string;
-  html: string;
-  text: string;
   idempotencyKey?: string;
-}): Promise<EmailResult> {
+} & (
+  | { html: string; text: string; template?: never }
+  | { template: { id: string }; html?: never; text?: never }
+)): Promise<EmailResult> {
   const key = process.env.RESEND_API_KEY;
   const from = process.env.FINN_FROM_EMAIL;
   if (!key || !from) return "not_configured";
@@ -30,8 +31,7 @@ export async function sendEmail(msg: {
         from,
         to: [msg.to],
         subject: msg.subject,
-        html: msg.html,
-        text: msg.text,
+        ...(msg.template ? { template: msg.template } : { html: msg.html, text: msg.text }),
       }),
       signal: AbortSignal.timeout(15_000),
     });

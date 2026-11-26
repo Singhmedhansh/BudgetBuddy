@@ -8,6 +8,17 @@ const supabase = {
   rpc: vi.fn(async () => ({ data: null, error: null })),
 };
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => supabase }));
+const { afterResponse, welcome, configured } = vi.hoisted(() => ({
+  afterResponse: vi.fn<(task: () => Promise<void>) => void>(),
+  welcome: vi.fn(async (_email: string, _userId: string) => undefined),
+  configured: vi.fn(() => true),
+}));
+vi.mock("next/server", async (importOriginal) => ({
+  ...await importOriginal<typeof import("next/server")>(),
+  after: afterResponse,
+}));
+vi.mock("@/server/email", () => ({ emailConfigured: configured }));
+vi.mock("@/server/welcome-email", () => ({ sendWelcomeEmail: welcome }));
 
 const { GET } = await import("./route");
 const call = (qs: string) => GET(new NextRequest(`http://localhost:3100/auth/confirm?${qs}`));
@@ -58,5 +69,20 @@ describe("/auth/confirm", () => {
     expect(new URL(res.headers.get("location")!).pathname).toBe("/app");
     expect(res.cookies.get(RECOVERY_COOKIE)).toBeUndefined();
     expect(supabase.rpc).toHaveBeenCalledWith("ensure_profile");
+  });
+
+  it("queues the welcome for a confirmed signup, but not an address change", async () => {
+    supabase.auth.verifyOtp.mockResolvedValue({ error: null });
+    supabase.auth.getUser.mockResolvedValue({
+      data: { user: { id: "u1", email: "reader@example.test", email_confirmed_at: "2026-11-26T00:00:00Z" } },
+    });
+
+    await call("token_hash=good&type=email_change");
+    expect(afterResponse).not.toHaveBeenCalled();
+    await call("token_hash=good&type=signup");
+
+    expect(afterResponse).toHaveBeenCalledTimes(1);
+    await afterResponse.mock.calls[0][0]();
+    expect(welcome).toHaveBeenCalledWith("reader@example.test", "u1");
   });
 });
