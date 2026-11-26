@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { DashboardAccountSelect } from "@/components/app/DashboardAccountSelect";
 import { Suspense } from "react";
 import { LoadSampleButton } from "@/components/app/sample-data-forms";
 import { ProfileBanner } from "@/components/app/ProfileBanner";
+import { UpdateBalances } from "@/components/app/UpdateBalances";
+import { formatMoney } from "@/domain/money";
 import { EmptyState, formatDate, formatDay, Money, Notice, PageHeader } from "@/components/app/ui";
 import { TRIAL_DAYS } from "@/config/plans";
 import { checkoutProviders } from "@/server/payments/config";
@@ -137,16 +140,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <p className="mt-1 text-4xl font-semibold tracking-tight sm:text-5xl">
             <Money minor={balance} currency={selectedAccount?.currency ?? space.currency} />
           </p>
-          <form action="/app" className="mt-6 flex flex-wrap items-end gap-3">
-            <label className="grid gap-1 text-sm" htmlFor="dashboard-account">
-              Account
-              <select id="dashboard-account" name="account" defaultValue={selectedAccount?.id ?? ""} className="max-w-full rounded-lg border border-white/20 bg-ink p-2 text-white">
-                <option value="">All accounts</option>
-                {accounts.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
-              </select>
-            </label>
-            <button className="rounded-lg border border-white/20 px-4 py-2 text-sm">View balance</button>
-          </form>
+          <DashboardAccountSelect
+            account={selectedAccount?.id ?? ""}
+            options={[{ value: "", label: "All accounts" }, ...accounts.map(({ id, name }) => ({ value: id, label: name }))]}
+          />
           <p className="mt-3 text-xs text-white/70">{selectedAccount ? "Recorded balance for this account." : "Combined balance of accounts that hold your money."}</p>
           <Link href={transactionHref} className="mt-4 inline-block text-sm text-mint underline underline-offset-4">View transactions</Link>
         </section>
@@ -169,7 +166,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </div>
       </div>
 
-      {prefs.categories || prefs.budgets ? <div className={`mt-6 grid gap-6 ${prefs.categories && prefs.budgets ? "lg:grid-cols-2" : ""}`}>
+      <UpdateBalances
+        accounts={accounts.map((a) => ({ id: a.id, name: a.name, current: formatMoney(a.balance, a.currency), owed: isLiability(a.type) }))}
+      />
+
+      {prefs.categories || prefs.budgets ?<div className={`mt-6 grid gap-6 ${prefs.categories && prefs.budgets ? "lg:grid-cols-2" : ""}`}>
         {prefs.categories ? (
         <Panel title="Where it went" action={{ href: "/app/analytics", label: "Analytics" }}>
           {top.length === 0 ? (
