@@ -3,7 +3,7 @@ import { Select } from "@/components/ui/Select";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { commitImportAction, matchStatementBalanceAction, type JobRow } from "@/app/app/import/actions";
-import { balanceAsOf, BANK_LIKE } from "@/server/statement-match";
+import { balanceAsOf, BANK_LIKE, comparableOn } from "@/server/statement-match";
 import { Money, Notice, PageHeader } from "@/components/app/ui";
 import { requireSpace } from "@/server/context";
 import { listCategories } from "@/server/queries";
@@ -28,8 +28,8 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
   const c = ctx.space.currency;
   const closing = job.statement_closing_minor == null ? null : Number(job.statement_closing_minor);
   const closingDate = (job.statement_closing_date as string | null) ?? null;
-  const { data: acct } = closing !== null ? await ctx.supabase.from("accounts").select("name, type").eq("id", job.account_id).maybeSingle() : { data: null };
-  const matchable = closing !== null && closingDate !== null && acct && BANK_LIKE.has(acct.type as string);
+  const { data: acct } = closing !== null ? await ctx.supabase.from("accounts").select("*").eq("id", job.account_id).maybeSingle() : { data: null };
+  const matchable = closing !== null && closingDate !== null && acct && BANK_LIKE.has(acct.type as string) && comparableOn(closingDate, acct.balance_from as string | null, ctx.profile.timezone);
   const asOf = matchable ? await balanceAsOf(ctx, job.account_id as string, closingDate!) : null;
 
   if (job.status === "committed") {

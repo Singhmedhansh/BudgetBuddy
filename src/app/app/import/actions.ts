@@ -16,7 +16,7 @@ import { aiStatus } from "@/server/ai/config";
 import { requireSpace } from "@/server/context";
 import { friendlyDbError, persistPosting } from "@/server/ledger-write";
 import { adjustmentPosting } from "@/domain/ledger";
-import { balanceAsOf, BANK_LIKE } from "@/server/statement-match";
+import { balanceAsOf, BANK_LIKE, comparableOn } from "@/server/statement-match";
 import { sniffType } from "@/lib/upload";
 import { emailConfigured } from "@/server/email";
 import { sendImportConfirmation } from "@/server/import-email";
@@ -221,8 +221,10 @@ export async function matchStatementBalanceAction(form: FormData) {
   const back = (q: string) => redirect(`/app/import/${id.data}?${q}`);
   const { data: job } = await ctx.supabase.from("import_jobs").select("account_id, status, statement_closing_minor, statement_closing_date").eq("id", id.data).maybeSingle();
   if (!job || job.status !== "committed" || job.statement_closing_minor === null || !job.statement_closing_date) back("error=" + encodeURIComponent("This import has no statement balance to match."));
-  const { data: acct } = await ctx.supabase.from("accounts").select("id, type").eq("id", job!.account_id).maybeSingle();
+  const { data: acct } = await ctx.supabase.from("accounts").select("*").eq("id", job!.account_id).maybeSingle();
   if (!acct || !BANK_LIKE.has(acct.type as string)) back("error=" + encodeURIComponent("Only bank, cash and wallet accounts can be matched to a statement."));
+  if (!comparableOn(job!.statement_closing_date as string, acct!.balance_from as string | null, ctx.profile.timezone))
+    back("error=" + encodeURIComponent("This statement ends before the day you entered this account's balance, so there is nothing to match."));
   const asOf = await balanceAsOf(ctx, acct!.id as string, job!.statement_closing_date as string);
   if (asOf === null) back("error=" + encodeURIComponent("The account balance could not be read. Try again."));
   const diff = Number(job!.statement_closing_minor) - asOf!;

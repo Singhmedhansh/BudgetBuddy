@@ -253,6 +253,28 @@ export function periodTotals(
   return { income, expenses, net: income - expenses };
 }
 
+/**
+ * Spending per money account in [from, to): the account side of every posting that touches an expense category, so
+ * refunds and reversals are netted and the total always equals periodTotals().expenses. Transfers and income do not count.
+ */
+export function spendingByAccount(
+  kind: Map<string, LedgerKind>,
+  postings: Posting[],
+  from: Date,
+  to: Date,
+): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const p of effective(postings)) {
+    if (p.occurredAt < from || p.occurredAt >= to) continue;
+    if (!p.entries.some((e) => kind.get(e.accountId) === "expense")) continue;
+    for (const e of p.entries) {
+      const k = kind.get(e.accountId);
+      if (k === "asset" || k === "liability") out.set(e.accountId, (out.get(e.accountId) ?? 0) - e.amount);
+    }
+  }
+  return out;
+}
+
 /** Spending per expense-category ledger account in [from, to). */
 export function spendingByCategory(
   accounts: LedgerAccount[],

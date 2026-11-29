@@ -13,6 +13,16 @@ type Ctx = Awaited<ReturnType<typeof requireSpace>>;
 export const BANK_LIKE = new Set(["savings", "current", "cash", "wallet"]);
 
 /**
+ * Whether a statement ending on `date` can be compared with this account. Before the day its opening balance was
+ * entered, entries do not move the balance (migration 25), so there is nothing sound to compare or to adjust.
+ */
+export function comparableOn(date: string, balanceFrom: string | null | undefined, tz: string): boolean {
+  if (!balanceFrom) return true;
+  const [y, m, d] = date.split("-").map(Number);
+  return endOfLocalDay(y, m, d, tz) >= new Date(balanceFrom);
+}
+
+/**
  * What FinTrack shows for an account at the end of a given day (the statement's last date), in minor units:
  * today's ledger balance minus everything recorded after that day. Null when the balance cannot be read.
  */

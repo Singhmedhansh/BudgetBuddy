@@ -105,7 +105,7 @@ const accountSchema = z.object({
 });
 
 async function createAccount(form: FormData): Promise<ActionState> {
-  const { supabase, space } = await getContext();
+  const { supabase, space, profile } = await getContext();
   if (!space) return { error: "Finish setting up your profile first." };
   const parsed = accountSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
@@ -120,11 +120,14 @@ async function createAccount(form: FormData): Promise<ActionState> {
   const liability = isLiability(type as AccountType);
   if (liability && openingMinor < 0) return { fieldErrors: { opening: "Enter the amount you owe as a positive number." } };
 
-  const { data: acct, error } = await supabase
-    .from("accounts")
-    .insert({ space_id: space.id, name, type, currency: space.currency })
-    .select("id")
-    .single();
+  // The opening balance is today's figure, so entries dated before today must not move it again (migration 25).
+  const row = { space_id: space.id, name, type, currency: space.currency };
+  const openedAt = new Date();
+  const today = localDate(openedAt, profile.timezone);
+  const insert = (values: typeof row & { balance_from?: string }) => supabase.from("accounts").insert(values).select("id").single();
+  let { data: acct, error } = await insert(openingMinor === 0 ? row : { ...row, balance_from: startOfLocalDay(today.year, today.month, today.day, profile.timezone).toISOString() });
+  // A database that has not had migration 25 yet has no such column: create the account as before.
+  if (error && /balance_from/.test(error.message)) ({ data: acct, error } = await insert(row));
   if (error || !acct) return { error: friendlyDbError(error?.message ?? "") };
 
   if (openingMinor !== 0) {
@@ -138,7 +141,7 @@ async function createAccount(form: FormData): Promise<ActionState> {
     if (!eq) return { error: "The account was created but its opening balance could not be recorded. Add it as an adjustment." };
     // A card or loan you owe is a credit balance, so the account leg is negative.
     const signed = liability ? -openingMinor : openingMinor;
-    const posting = adjustmentPosting({ id: "opening", occurredAt: new Date(), amount: signed, accountId: acct.id, equityId: eq.id });
+    const posting = adjustmentPosting({ id: "opening", occurredAt: openedAt, amount: signed, accountId: acct.id, equityId: eq.id });
     const res = await persistPosting(supabase, {
       spaceId: space.id,
       posting,

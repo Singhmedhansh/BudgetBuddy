@@ -3,12 +3,12 @@ import { DateField } from "@/components/ui/DateField";
 import Link from "next/link";
 import { EmptyState, Money, PageHeader } from "@/components/app/ui";
 import { TrendChart } from "@/components/app/TrendChart";
-import { merchantTotals, monthsBack, percentChange, shares } from "@/domain/analytics";
-import { periodTotals, spendingByCategory, type LedgerAccount } from "@/domain/ledger";
+import { merchantTotals, monthsBack, percentChange, withCredits } from "@/domain/analytics";
+import { periodTotals, spendingByAccount, spendingByCategory, type LedgerAccount } from "@/domain/ledger";
 import { localDate, monthRange, startOfLocalDay } from "@/domain/period";
 import { parseDate } from "@/domain/recurrence";
 import { requireSpace } from "@/server/context";
-import { listAccounts, listCategories, listTransactions, postingsInRange } from "@/server/queries";
+import { listAccounts, listCategories, listTransactions, merchantOrigins, postingsInRange } from "@/server/queries";
 
 export const metadata: Metadata = { title: "Analytics" };
 
@@ -86,20 +86,13 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   const prevTotals = periodTotals(ledger(prev.kinds), prev.postings, prevFrom, from);
   const byCat = spendingByCategory(ledger(cur.kinds), cur.postings, from, to);
   const catName = new Map(cats.map((x) => [x.id, x.name]));
-  const catShares = shares([...byCat].map(([id, amount]) => ({ key: catName.get(id) ?? "Other", amount })));
-  const merchants = merchantTotals(txns.map((t) => ({ id: t.id, type: t.type, merchant: t.merchant, expenseAmount: t.expenseAmount, reversalOf: t.reversal_of, refundOf: t.refund_of }))).slice(0, 8);
+  const catShares = withCredits([...byCat].map(([id, amount]) => ({ key: catName.get(id) ?? "Other", amount })));
+  const rows = txns.map((t) => ({ id: t.id, type: t.type, merchant: t.merchant, expenseAmount: t.expenseAmount, reversalOf: t.reversal_of, refundOf: t.refund_of }));
+  const merchants = merchantTotals(rows, await merchantOrigins(ctx, rows)).slice(0, 8);
 
-  // spending by account: the account leg of expense postings (reversals offset them)
   const acctName = new Map(accounts.map((a) => [a.id, a.name]));
-  const spendByAccount = new Map<string, number>();
-  for (const p of cur.postings) {
-    if (p.status !== "posted" || p.type !== "expense" || p.occurredAt < from || p.occurredAt >= to) continue;
-    for (const e of p.entries) {
-      const k = cur.kinds.get(e.accountId);
-      if (k === "asset" || k === "liability") spendByAccount.set(e.accountId, (spendByAccount.get(e.accountId) ?? 0) - e.amount);
-    }
-  }
-  const acctShares = shares([...spendByAccount].map(([id, amount]) => ({ key: acctName.get(id) ?? "Account", amount })));
+  const spendByAccount = spendingByAccount(cur.kinds, cur.postings, from, to);
+  const acctShares = withCredits([...spendByAccount].map(([id, amount]) => ({ key: acctName.get(id) ?? "Account", amount })));
 
   const trendData = trendMonths.map((m) => {
     const r = monthRange(m.year, m.month, tz);
@@ -157,7 +150,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
                   <li key={s.key} className="py-3">
                     <div className="flex items-baseline justify-between gap-3 text-sm">
                       <Link href={`/app/transactions?cat=${encodeURIComponent(s.key)}&from=${rangeFrom}&to=${rangeTo}`} className="font-medium text-primary underline-offset-2 hover:underline">{s.key}</Link>
-                      <span className="text-muted"><Money minor={s.amount} currency={c} /> · {s.percent}%</span>
+                      <span className="text-muted"><Money minor={s.amount} currency={c} /> · {s.amount < 0 ? "net refund" : `${s.percent}%`}</span>
                     </div>
                     <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden><div className="h-full bg-primary" style={{ width: `${s.percent}%` }} /></div>
                   </li>
@@ -179,7 +172,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
               <h2 id="byacct" className="mb-4 font-semibold">Spending by account</h2>
               {acctShares.length === 0 ? <p className="text-sm text-muted">No spending in this period.</p> : (
                 <ul className="divide-y divide-line border-y border-line text-sm">
-                  {acctShares.map((a) => (<li key={a.key} className="flex justify-between gap-3 py-2.5"><span>{a.key}</span><span className="text-muted"><Money minor={a.amount} currency={c} /> · {a.percent}%</span></li>))}
+                  {acctShares.map((a) => (<li key={a.key} className="flex justify-between gap-3 py-2.5"><span>{a.key}</span><span className="text-muted"><Money minor={a.amount} currency={c} /> · {a.amount < 0 ? "net refund" : `${a.percent}%`}</span></li>))}
                 </ul>
               )}
             </section>

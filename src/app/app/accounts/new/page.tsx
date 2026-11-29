@@ -9,7 +9,7 @@ export default async function NewAccountPage() {
   const { space } = await requireSpace();
   return (
     <div className="max-w-lg">
-      <PageHeader back={{ href: "/app/accounts" }} title="Add account" description="Enter the balance as it is today. Later changes come from the transactions you record." />
+      <PageHeader back={{ href: "/app/accounts" }} title="Add account" description="Enter the balance as it is today. Entries you record or import with an earlier date show in reports but do not change it." />
       <AccountForm mode="page" currency={space.currency} cancelHref="/app/accounts" />
     </div>
   );

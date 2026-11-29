@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Select } from "@/components/ui/Select";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { reverseTransactionAction } from "@/app/app/actions";
+import { ReverseButton } from "@/components/app/ReverseButton";
 import { EmptyState, formatDate, Money, Notice, PageHeader } from "@/components/app/ui";
 import { displayAmount } from "@/domain/display";
 import { startOfLocalDay } from "@/domain/period";
@@ -129,10 +129,14 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
                     <div className="flex items-center gap-3 text-xs">
                       {t.type === "expense" ? <Link href={`/app/transactions/${t.id}/refund`} className="text-muted underline hover:text-fg" aria-label={`Refund ${t.merchant ?? t.description ?? "expense"}`}>Refund</Link> : null}
                       <Link href={`/app/transactions/${t.id}/edit`} className="text-muted underline hover:text-fg" aria-label={`Edit details of ${t.merchant ?? t.description ?? "transaction"}`}>Edit</Link>
-                      <form action={reverseTransactionAction}>
-                        <input type="hidden" name="id" value={t.id} />
-                        <button type="submit" className="text-muted underline hover:text-fg" aria-label={`Reverse transaction ${t.merchant ?? t.description ?? ""}`}>Reverse</button>
-                      </form>
+                      <ReverseButton
+                        id={t.id}
+                        name={t.merchant ?? t.description ?? t.categoryName ?? (t.type === "transfer" ? "Transfer" : "Transaction")}
+                        date={formatDate(t.occurred_at, ctx.profile.timezone)}
+                        opening={t.type === "adjustment" && t.description === "Opening balance"}
+                      >
+                        <Money minor={t.amount} currency={t.currency} />
+                      </ReverseButton>
                     </div>
                   ) : null}
                 </div>

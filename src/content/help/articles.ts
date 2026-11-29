@@ -214,7 +214,7 @@ export const ARTICLES: Article[] = [
     keywords: ["balance", "bank balance", "live", "reconcile", "wrong balance", "mismatch", "doesn't match", "match statement"],
     related: ["add-an-account", "import-a-statement", "reverse-a-transaction"],
     body: [
-      { t: "p", text: "An account balance is the opening balance you entered plus every posted transaction since, including reversals. FinTrack never reads your bank, so the balance here differs from your bank whenever something has not been recorded." },
+      { t: "p", text: "An account balance is the opening balance you entered plus every posted transaction since, including reversals. Entries dated before the day you entered an opening balance show in reports but do not change the balance, because that figure already included them. FinTrack never reads your bank, so the balance here differs from your bank whenever something has not been recorded." },
       { t: "p", text: "Example (made-up figures): opening balance ₹20,000, salary ₹65,000 received, rent ₹15,000 and ₹8,250 of other spending recorded. FinTrack shows 20,000 + 65,000 − 15,000 − 8,250 = ₹61,750." },
       { t: "p", text: "Finding a difference:" },
       { t: "list", items: ["Check that every recent transaction is in [Transactions](/app/transactions), filtered to that account.", "Check transfers: money moved between your own accounts must be recorded as one transfer, not as an expense and an income.", "Check card repayments: they are transfers from the bank to the card.", "If a transaction was recorded wrongly, reverse it and record it again."] },
@@ -269,8 +269,8 @@ export const ARTICLES: Article[] = [
     related: ["record-a-transaction", "balances-explained"],
     body: [
       { t: "p", text: "FinTrack is a ledger: like an accountant's books, a recorded entry is never erased or changed. A mistake is corrected with a reversal, so every past report can always be explained." },
-      { t: "steps", items: ["Open [Transactions](/app/transactions).", "Choose Reverse next to the transaction.", "Record the correct transaction, if there is one."] },
-      { t: "list", items: ["The original stays in the list marked Reversed, and a reversal entry offsets it exactly.", "Balances, budgets, analytics and the forecast are corrected straight away.", "A transaction can be reversed once. Undo on a card Finn added does the same thing."] },
+      { t: "steps", items: ["Open [Transactions](/app/transactions).", "Choose Reverse next to the transaction, then confirm.", "Record the correct transaction, if there is one."] },
+      { t: "list", items: ["The original stays in the list marked Reversed, and a reversal entry with the same date offsets it exactly, so the month it was recorded in is the one corrected.", "Balances, budgets, analytics and the forecast are corrected straight away.", "A transaction can be reversed once. Undo on a card Finn added does the same thing."] },
     ],
   },
   {

@@ -40,6 +40,15 @@ export function shares(items: { key: string; amount: number }[]): Share[] {
   return positive.map((i, idx) => ({ key: i.key, amount: i.amount, percent: floors[idx] })).sort((a, b) => b.amount - a.amount);
 }
 
+/**
+ * shares(), followed by the lines where more came back than was spent. Those have no share of the total, but leaving
+ * them out would make the list add up to more than total spending.
+ */
+export function withCredits(items: { key: string; amount: number }[]): Share[] {
+  const credits = items.filter((i) => i.amount < 0).sort((a, b) => a.amount - b.amount);
+  return [...shares(items), ...credits.map((i) => ({ ...i, percent: 0 }))];
+}
+
 export interface MerchantTxn {
   id: string;
   type: string;
@@ -53,15 +62,22 @@ export interface MerchantTxn {
 /**
  * Net spending per merchant. A reversal or a refund is attributed to the
  * merchant of the transaction it offsets, so a reversed purchase nets to zero
- * instead of appearing as spending at a merchant called "Reversal".
+ * instead of appearing as spending at a merchant called "Reversal". `outside`
+ * holds originals from other periods: they give a name and are never counted.
  */
-export function merchantTotals(txns: MerchantTxn[]): { merchant: string; amount: number; count: number }[] {
-  const byId = new Map(txns.map((t) => [t.id, t]));
+export function merchantTotals(txns: MerchantTxn[], outside: MerchantTxn[] = []): { merchant: string; amount: number; count: number }[] {
+  const byId = new Map([...outside, ...txns].map((t) => [t.id, t]));
+  // A reversed refund is two steps from the purchase that names the merchant.
+  const merchantOf = (t: MerchantTxn | undefined, depth = 0): string | null => {
+    if (!t || depth > 3) return null;
+    if (t.merchant) return t.merchant;
+    const next = t.reversalOf ?? t.refundOf;
+    return next ? merchantOf(byId.get(next), depth + 1) : null;
+  };
   const totals = new Map<string, { amount: number; count: number }>();
   for (const t of txns) {
     if (t.expenseAmount === 0) continue;
-    const origin = t.reversalOf ? byId.get(t.reversalOf) : t.refundOf ? byId.get(t.refundOf) : undefined;
-    const name = (t.merchant ?? origin?.merchant ?? "").trim();
+    const name = (merchantOf(t) ?? "").trim();
     if (!name) continue;
     const key = name.toLowerCase();
     const cur = totals.get(key) ?? { amount: 0, count: 0 };
@@ -70,7 +86,7 @@ export function merchantTotals(txns: MerchantTxn[]): { merchant: string; amount:
     totals.set(key, cur);
   }
   const display = new Map<string, string>();
-  for (const t of txns) if (t.merchant) display.set(t.merchant.toLowerCase(), display.get(t.merchant.toLowerCase()) ?? t.merchant);
+  for (const t of [...txns, ...outside]) if (t.merchant) display.set(t.merchant.toLowerCase(), display.get(t.merchant.toLowerCase()) ?? t.merchant);
   return [...totals.entries()]
     .filter(([, v]) => v.amount > 0)
     .map(([k, v]) => ({ merchant: display.get(k) ?? k, amount: v.amount, count: v.count }))

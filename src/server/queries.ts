@@ -1,4 +1,5 @@
 import type { Posting } from "@/domain/ledger";
+import type { MerchantTxn } from "@/domain/analytics";
 import { budgetStatus, alertLevel, carriedIn, type BudgetStatus, type AlertLevel } from "@/domain/budget";
 import { localDate, monthRange } from "@/domain/period";
 import { nameMatches } from "@/lib/text";
@@ -140,6 +141,30 @@ export async function listTransactions(ctx: Ctx, opts: { type?: string; accountI
     if (rows.length < size) break;
   }
   return out.slice(0, limit ?? 100);
+}
+
+/**
+ * The purchases (and refunds) that the given reversals and refunds point at but that are not in the list, so a merchant
+ * breakdown can name them. Two rounds reach the purchase behind a reversed refund.
+ */
+export async function merchantOrigins(ctx: Ctx, rows: MerchantTxn[]): Promise<MerchantTxn[]> {
+  const have = new Set(rows.map((r) => r.id));
+  const found: MerchantTxn[] = [];
+  let look = rows;
+  for (let round = 0; round < 2; round++) {
+    const missing = [...new Set(look.map((r) => r.reversalOf ?? r.refundOf).filter((id): id is string => !!id && !have.has(id)))];
+    if (!missing.length) break;
+    look = [];
+    for (let i = 0; i < missing.length; i += 200) {
+      const { data } = await ctx.supabase.from("transactions").select("id,type,merchant,reversal_of,refund_of").eq("space_id", ctx.space.id).in("id", missing.slice(i, i + 200));
+      for (const t of data ?? []) {
+        have.add(t.id as string);
+        look.push({ id: t.id as string, type: t.type as string, merchant: t.merchant as string | null, expenseAmount: 0, reversalOf: t.reversal_of as string | null, refundOf: t.refund_of as string | null });
+      }
+    }
+    found.push(...look);
+  }
+  return found;
 }
 
 /** Postings reconstructed from stored entries, for period totals via the domain layer. */
