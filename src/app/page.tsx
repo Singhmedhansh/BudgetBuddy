@@ -5,6 +5,7 @@ import { AssistantMark } from "@/components/app/AssistantMark";
 import { FinnDemo } from "@/components/demo/FinnDemo";
 import { ProductShowcase } from "@/components/demo/ProductShowcase";
 import { LedgerPreview } from "@/components/landing/LedgerPreview";
+import { MONTHLY_INR, MONTHLY_USD, PlanCard, YEARLY_INR, YEARLY_USD } from "@/components/landing/PlanCard";
 import { SiteFooter, SiteHeader } from "@/components/landing/SiteChrome";
 import { BackToTop } from "@/components/motion/BackToTop";
 import { Reveal } from "@/components/motion/Reveal";
@@ -12,8 +13,7 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { BRAND } from "@/config/brand";
 import { staticPageMetadata } from "@/config/seo";
 import { homeStructuredData } from "@/config/structured-data";
-import { AI_ALLOWANCE, AUTH_CHARGE_INR, formatPrice, PLANS, priceFor, TRIAL_DAYS, type Plan } from "@/config/plans";
-import { formatMoney } from "@/domain/money";
+import { AI_ALLOWANCE, AUTH_CHARGE_INR, PLANS, TRIAL_DAYS } from "@/config/plans";
 
 const FINN = BRAND.assistantName;
 const FREE_AI = AI_ALLOWANCE.free;
@@ -35,13 +35,6 @@ const FINN_TRUST = [
   `${FINN} never moves money, pays bills or connects to your bank.`,
   `${FINN} gives general guidance and education. It is not a SEBI-registered investment adviser and never tells you to buy or sell a specific stock, fund or policy.`,
 ];
-
-// The trial terms in one place, from the plan config, so the page can never disagree with what is charged.
-const ONE = PLANS.find((p) => p.id === "pro")!;
-const YEARLY_INR = formatPrice(priceFor(ONE, "year")!);
-const YEARLY_USD = formatPrice(priceFor(ONE, "year", "USD")!);
-const MONTHLY_INR = formatPrice(priceFor(ONE, "month")!);
-const MONTHLY_USD = formatPrice(priceFor(ONE, "month", "USD")!);
 
 const HERO_POINTS = ["No card needed", "Recording spends is unlimited", `${FINN} asks before changing anything`];
 
@@ -97,8 +90,6 @@ const AUDIENCES = [
   { who: "Couples and families", body: "Share household bills and goals, see who contributed, and keep personal spending personal.", example: "Groceries, school fees, a holiday pot" },
 ];
 
-const TRIAL_CTA = `Start your ${TRIAL_DAYS}-day free trial`;
-
 const FAQ = [
   { q: `What can ${BRAND.assistantName} do?`, a: `${BRAND.assistantName} records money from plain words ("400 on food"), answers questions about your own spending, bills, budgets and goals, works out EMIs, SIPs and savings plans, explains money topics for your country, and reads a statement you attach. It asks before changing anything.` },
   { q: `How much can I use ${BRAND.assistantName} for free?`, a: `On FinTrack Free, ${FREE_AI.questionsPerWindow} messages in any ${FREE_AI.windowHours} hours (up to ${FREE_AI.questionsPerDay} a day). Recording what you spent, like "400 on food", never counts. FinTrack One gives ${ONE_AI.questionsPerWindow} messages every ${ONE_AI.windowHours} hours.` },
@@ -118,7 +109,6 @@ const SECURITY = [
   `${BRAND.assistantName} only works from your own recorded data and asks before it changes anything.`,
 ];
 
-const rupees = (minor: number) => formatMoney(minor, "INR", "en-IN").replace(/\.00$/, "");
 const h2 = "font-display text-3xl leading-[1.1] sm:text-4xl";
 
 
@@ -138,7 +128,7 @@ export default function Home() {
             <div>
               <h1 className="font-display anim-rise max-w-[14ch] text-[2.6rem] leading-[1.02] sm:text-6xl lg:text-[4.4rem]">{BRAND.tagline}</h1>
               <p className="anim-rise mt-6 max-w-[46ch] text-lg leading-relaxed text-muted" style={{ animationDelay: "90ms" }}>
-                {FINN} is the money assistant at the heart of FinTrack. Tell it what you spent and it is recorded. Ask it anything about your money and it answers from your own numbers.
+                {FINN} is the money assistant at the heart of FinTrack, an expense tracker and budget app. Tell it what you spent and it is recorded. Ask it anything about your money and it answers from your own numbers.
               </p>
               <div className="anim-rise mt-8 flex flex-wrap items-center gap-3" style={{ animationDelay: "180ms" }}>
                 <Link href="/signup" className="group inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3.5 text-sm font-semibold text-primary-fg shadow-card transition-all hover:-translate-y-0.5 hover:bg-primary-hover hover:shadow-float">
@@ -422,46 +412,5 @@ export default function Home() {
       <SiteFooter />
       <BackToTop />
     </>
-  );
-}
-
-function PlanCard({ plan, featured }: { plan: Plan; featured?: boolean }) {
-  const monthly = priceFor(plan, "month");
-  const trial = plan.id === "pro";
-  return (
-    <div className={`relative h-full rounded-2xl border bg-surface p-7 transition-shadow hover:shadow-card ${featured ? "border-primary shadow-card ring-1 ring-primary" : "border-line-strong"}`}>
-      {featured ? <span className="absolute -top-3 left-7 rounded-full bg-primary px-3 py-0.5 text-xs font-semibold text-primary-fg">Most capable</span> : null}
-      <h3 className="text-lg font-semibold">{plan.name}</h3>
-      <p className="mt-1 text-sm text-muted">{plan.summary}</p>
-      {trial ? (
-        <>
-          <p className="num mt-6 text-4xl font-semibold tracking-tight">
-            {TRIAL_DAYS} days free
-          </p>
-          <p className="num mt-1 text-sm text-muted">
-            then {MONTHLY_INR} a month or {YEARLY_INR} a year ({MONTHLY_USD} or {YEARLY_USD} outside India), billed automatically unless you cancel first. Or skip the trial, pay today and start straight away.
-          </p>
-        </>
-      ) : (
-        <>
-          <p className="num mt-6 text-4xl font-semibold tracking-tight">
-            {rupees(monthly?.amountMinor ?? 0)}
-            <span className="text-sm font-normal text-muted"> / month</span>
-          </p>
-          <p className="mt-1 text-sm text-muted">No card needed</p>
-        </>
-      )}
-      <ul className="mt-6 space-y-2.5 border-t border-line pt-6 text-sm">
-        {plan.features.map((f) => (
-          <li key={f} className="flex gap-3">
-            <span aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
-            {f}
-          </li>
-        ))}
-      </ul>
-      <Link href="/signup" className={`mt-7 grid min-h-11 place-items-center rounded-full text-sm font-semibold transition-colors ${featured ? "bg-primary text-primary-fg hover:bg-primary-hover" : "border border-line-strong hover:border-primary"}`}>
-        {trial ? TRIAL_CTA : "Start free"}
-      </Link>
-    </div>
   );
 }

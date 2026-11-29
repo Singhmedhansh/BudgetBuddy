@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Product
 
-The product is **FinTrack** ("Your finances. In focus."), with plans FinTrack Free and FinTrack One. Name, tagline and
+The product is **FinTrack** ("Meet Finn. Your money, handled."), with plans FinTrack Free and FinTrack One. Name, tagline and
 plan prices live in `src/config/brand.ts` and `src/config/plans.ts`; never hard-code them in components. The internal
 identifiers that kept the earlier name (the `budgetbuddy` schema, buckets, auth cookie, plan id `pro`) are listed in
 `docs/brand.md` and must not be renamed for branding reasons.

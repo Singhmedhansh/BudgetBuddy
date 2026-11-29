@@ -1,6 +1,6 @@
 # FinTrack brand
 
-- **Name:** FinTrack. **Tagline:** Your finances. In focus.
+- **Name:** FinTrack. **Tagline:** Meet Finn. Your money, handled.
 - **Plans:** FinTrack Free (₹0) and FinTrack One (₹149 / month, ₹1,199 / year).
 - **Colour:** forest green `#245C48` (`--primary`), with the existing ivory, sage and deep-ink tokens in `src/app/globals.css`.
 - **Type:** Fraunces (display, wordmark) and Hanken Grotesk (text).

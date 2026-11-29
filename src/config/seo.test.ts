@@ -28,8 +28,9 @@ describe("public page metadata", () => {
   });
 
   it("uses the agreed home title and description", () => {
-    expect(STATIC_PAGES.home.title).toBe("FinTrack — Your Finances. In Focus.");
-    expect(STATIC_PAGES.home.description).toMatch(/^Take control of your money with FinTrack\./);
+    expect(STATIC_PAGES.home.title).toBe("FinTrack: Expense Tracker & Budget App with an AI Assistant");
+    expect(STATIC_PAGES.home.description).toMatch(/^Track expenses, plan budgets/);
+    expect(STATIC_PAGES.home.description.length).toBeLessThanOrEqual(160);
   });
 
   it("sets a canonical path, Open Graph and Twitter card on every page", () => {
@@ -43,7 +44,7 @@ describe("public page metadata", () => {
   });
 
   it("does not repeat the site name in the home title and does append it elsewhere", () => {
-    expect(titleOf(staticPageMetadata("home"))).toBe("FinTrack — Your Finances. In Focus.");
+    expect(titleOf(staticPageMetadata("home"))).toBe("FinTrack: Expense Tracker & Budget App with an AI Assistant");
     expect(pageMetadata({ title: "Help Centre", description: "x".repeat(40), path: "/help" }).openGraph).toMatchObject({ title: "Help Centre | FinTrack" });
   });
 
@@ -74,7 +75,7 @@ describe("indexing and private routes", () => {
     for (const hidden of ["/login", "/signup", "/forgot-password", "/reset-password", "/app", "/auth", "/api"]) {
       expect(paths.some((p) => p === hidden || p.startsWith(`${hidden}/`)), hidden).toBe(false);
     }
-    expect(paths).toEqual(expect.arrayContaining(["/", "/help", "/security", "/contact", "/legal/privacy", "/help/" + ARTICLES[0].slug]));
+    expect(paths).toEqual(expect.arrayContaining(["/", "/pricing", "/about", "/expense-tracker", "/budget-planner", "/bank-statement-import", "/help", "/security", "/contact", "/legal/privacy", "/help/" + ARTICLES[0].slug]));
     expect(paths.length).toBe(all.length);
   });
 

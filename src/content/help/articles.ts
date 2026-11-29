@@ -165,7 +165,7 @@ export const ARTICLES: Article[] = [
     summary: "The shortest path from a new account to a dashboard you can trust.",
     keywords: ["start", "begin", "setup", "first", "onboarding", "new"],
     destination: { label: "Open the dashboard", href: "/app" },
-    related: ["add-an-account", "record-with-finn", "import-a-statement", "create-a-budget"],
+    related: ["add-an-account", "record-with-finn", "import-a-statement", "create-a-budget", "light-and-dark-theme"],
     body: [
       { t: "p", text: "After you sign up, setup asks two short questions and then lets you add your first account. You can skip a step and come back; setup resumes where you left off." },
       {
@@ -208,7 +208,7 @@ export const ARTICLES: Article[] = [
   },
   {
     slug: "balances-explained",
-    title: "What an account balance means, and why it may differ from your bank",
+    title: "Why a balance may differ from your bank",
     category: "accounts",
     summary: "Balances are calculated from your records. How to find a difference and match your bank in one step.",
     keywords: ["balance", "bank balance", "live", "reconcile", "wrong balance", "mismatch", "doesn't match", "match statement"],
@@ -275,7 +275,7 @@ export const ARTICLES: Article[] = [
   },
   {
     slug: "import-a-statement",
-    title: "Import a bank statement (CSV or PDF, including password-protected)",
+    title: "Import a CSV or PDF bank statement",
     category: "transactions",
     summary: "Bring in a CSV or PDF statement, open locked PDFs with their password, review every row, then match your balance.",
     keywords: ["import", "csv", "statement", "upload", "bank statement", "pdf", "password", "locked pdf", "excel", "export", "download", "backup", "duplicate", "duplicates"],
@@ -433,7 +433,7 @@ export const ARTICLES: Article[] = [
     destination: { label: "Open the calendar", href: "/app/calendar" },
     related: ["bills-and-subscriptions", "savings-goals", "debt-payoff"],
     body: [
-      { t: "p", text: "The [calendar](/app/calendar) lists bills, subscriptions, expected income, goal deadlines and debt payment days for the month. Use Previous and Next to move between months." },
+      { t: "p", text: "The [calendar](/app/calendar) shows a month at a time. Each day shows what you recorded, with spending by category, and any bills, subscriptions, expected income, goal deadlines or debt payment days due then. Choose a day to see its transactions and calendar items below the grid. Use Previous and Next to move between months." },
       { t: "list", items: ["Done: marked paid or received, so it is in your records.", "Scheduled: planned and not yet happened, or overdue.", "Estimate from your terms: a debt payment day worked out from the due day you entered for that loan or card."] },
     ],
   },
@@ -541,7 +541,7 @@ export const ARTICLES: Article[] = [
     summary: `FinTrack Free and FinTrack One, how to start with a ${TRIAL_DAYS}-day trial or pay straight away, and how to cancel.`,
     keywords: ["plan", "pricing", "upgrade", "trial", "subscription fee", "cancel plan", "fintrack one", "refund", "invoice", "pay now"],
     destination: { label: "Plan and billing", href: "/app/billing" },
-    related: ["finn-allowance", "account-security"],
+    related: ["finn-allowance", "account-security", "contact-support"],
     body: [
       { t: "p", text: `FinTrack Free has no time limit. FinTrack One adds forecasting and what-if scenarios, ${ONE.questionsPerWindow} Finn messages every ${ONE.windowHours} hours (up to ${ONE.questionsPerDay} a day) and charts in Finn's answers. Everything else, including analytics, exports and imports, is in Free.` },
       { t: "steps", items: ["Open [Plan and billing](/app/billing) and choose Choose a plan.", "Pick where you pay from: India (Razorpay: UPI, cards, net banking) or international (PayPal).", "Pick monthly or yearly. Yearly shows what it works out to per month.", `If you have never subscribed, choose to start with a ${TRIAL_DAYS}-day free trial (nothing charged today) or start now and pay today.`, "Complete payment on the provider's own checkout. Your plan switches on as soon as our servers confirm it."] },

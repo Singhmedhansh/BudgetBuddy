@@ -44,5 +44,17 @@ export function homeStructuredData() {
   };
 }
 
+/** Where a help article sits, as shown on the page: Help Centre, then the article. */
+export function helpBreadcrumbData(slug: string, title: string) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Help Centre", item: absoluteUrl("/help") },
+      { "@type": "ListItem", position: 2, name: title, item: absoluteUrl(`/help/${slug}`) },
+    ],
+  };
+}
+
 /** JSON for a <script type="application/ld+json"> tag. "<" is escaped so content can never close the tag early. */
 export const jsonLdString = (data: unknown) => JSON.stringify(data).replace(/</g, String.raw`\u003c`);

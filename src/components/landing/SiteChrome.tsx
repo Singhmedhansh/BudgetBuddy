@@ -22,7 +22,9 @@ const MENUS: Menu[] = [
     intro: "Everything you need to run your money.",
     items: [
       { href: "/#features", label: "All features", description: "Ledger, budgets, bills, imports, shared spaces." },
-      { href: "/help/create-a-budget", label: "Budgets", description: "Limits by category with clear alerts." },
+      { href: "/expense-tracker", label: "Expense tracker", description: "Record spending in plain words." },
+      { href: "/budget-planner", label: "Budgets", description: "Limits by category with clear alerts." },
+      { href: "/bank-statement-import", label: "Statement import", description: "CSV and PDF, reviewed before saving." },
       { href: "/help/savings-goals", label: "Savings goals", description: "Track progress towards a target." },
       { href: "/help/forecast-explained", label: "Forecasting", description: "Estimates, labelled as estimates." },
     ],
@@ -60,7 +62,10 @@ const FOOTER = [
       { href: "/#finn", label: `Meet ${BRAND.assistantName}` },
       { href: "/#showcase", label: "See it working" },
       { href: "/#features", label: "Features" },
-      { href: "/#pricing", label: "Pricing" },
+      { href: "/expense-tracker", label: "Expense tracker" },
+      { href: "/budget-planner", label: "Budget planner" },
+      { href: "/bank-statement-import", label: "Statement import" },
+      { href: "/pricing", label: "Pricing" },
       { href: "/#faq", label: "Questions" },
     ],
   },
@@ -76,6 +81,7 @@ const FOOTER = [
   {
     title: "Company",
     links: [
+      { href: "/about", label: "About" },
       { href: "/contact", label: "Contact us" },
       { href: "/login", label: "Log in" },
       { href: "/signup", label: "Create an account" },

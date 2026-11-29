@@ -33,7 +33,7 @@ function linksIn(file: string): string[] {
 
 describe("route integrity", () => {
   it("finds the pages it expects", () => {
-    for (const r of ["/", "/help", "/help/[slug]", "/contact", "/security", "/legal/[doc]", "/login", "/signup", "/app", "/app/budgets/new"]) {
+    for (const r of ["/", "/help", "/help/[slug]", "/pricing", "/about", "/expense-tracker", "/budget-planner", "/bank-statement-import", "/contact", "/security", "/legal/[doc]", "/login", "/signup", "/app", "/app/budgets/new"]) {
       expect(ROUTES, r).toContain(r);
     }
   });

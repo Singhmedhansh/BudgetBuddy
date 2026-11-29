@@ -5,6 +5,8 @@ import { notFound } from "next/navigation";
 import { ArticleBody } from "@/components/help/RichText";
 import { FeedbackForm } from "@/components/help/FeedbackForm";
 import { PublicPage } from "@/components/landing/PublicPage";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { helpBreadcrumbData } from "@/config/structured-data";
 import { ARTICLES, CATEGORIES, bySlug } from "@/content/help/articles";
 
 export function generateStaticParams() {
@@ -25,6 +27,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
 
   return (
     <PublicPage>
+      <JsonLd data={helpBreadcrumbData(article.slug, article.title)} />
       <nav aria-label="Breadcrumb" className="text-sm text-muted">
         <ol className="flex flex-wrap items-center gap-1.5">
           <li>

@@ -9,11 +9,46 @@ export const LOCALE = "en_IN";
 export const STATIC_PAGES = {
   home: {
     path: "/",
-    title: `${BRAND.name} — Your Finances. In Focus.`,
+    title: `${BRAND.name}: Expense Tracker & Budget App with an AI Assistant`,
     description:
-      "Take control of your money with FinTrack. Track expenses, manage budgets, monitor savings goals, organise bills and understand your financial health in one place.",
+      "Track expenses, plan budgets and import bank statements with FinTrack. Tell Finn what you spent and ask about your own money. Free to start.",
     priority: 1,
     changeFrequency: "weekly",
+  },
+  expenseTracker: {
+    path: "/expense-tracker",
+    title: "Expense Tracker with an AI Assistant",
+    description: "Record spending by typing it in plain words, import statements and see where your money went by category, merchant and month.",
+    priority: 0.8,
+    changeFrequency: "monthly",
+  },
+  budgetPlanner: {
+    path: "/budget-planner",
+    title: "Monthly Budget Planner",
+    description: "Set monthly limits by category, get a warning before you cross them, carry unspent money forward and track savings goals.",
+    priority: 0.8,
+    changeFrequency: "monthly",
+  },
+  statementImport: {
+    path: "/bank-statement-import",
+    title: "Bank Statement Import (CSV and PDF)",
+    description: "Bring a CSV or PDF bank statement into your expense tracker, including password-protected PDFs, and review every row first.",
+    priority: 0.8,
+    changeFrequency: "monthly",
+  },
+  pricing: {
+    path: "/pricing",
+    title: "Pricing",
+    description: "FinTrack Free costs nothing. See what FinTrack One adds, what it costs in India and elsewhere, and how the free trial works.",
+    priority: 0.8,
+    changeFrequency: "monthly",
+  },
+  about: {
+    path: "/about",
+    title: "About",
+    description: "What FinTrack is, who it is for, how its assistant Finn handles your numbers, and what it deliberately does not do.",
+    priority: 0.5,
+    changeFrequency: "monthly",
   },
   help: {
     path: "/help",
