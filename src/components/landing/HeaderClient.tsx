@@ -123,7 +123,7 @@ export function HeaderClient({ menus }: { menus: Menu[] }) {
               </div>
             );
           })}
-          <Link href="/#pricing" aria-current={section === "pricing" ? "location" : undefined} className={`rounded-md px-3 py-2 text-sm transition-colors ${section === "pricing" ? "text-fg" : "text-muted hover:text-fg"}`}>
+          <Link href="/pricing" aria-current={section === "pricing" ? "location" : undefined} className={`rounded-md px-3 py-2 text-sm transition-colors ${section === "pricing" ? "text-fg" : "text-muted hover:text-fg"}`}>
             Pricing
             {section === "pricing" ? <span aria-hidden className="mx-auto mt-0.5 block h-0.5 w-4 rounded bg-primary" /> : null}
           </Link>
@@ -178,7 +178,7 @@ export function HeaderClient({ menus }: { menus: Menu[] }) {
                 </ul>
               </details>
             ))}
-            <Link href="/#pricing" onClick={close} className="flex min-h-12 items-center border-b border-line text-base font-medium">
+            <Link href="/pricing" onClick={close} className="flex min-h-12 items-center border-b border-line text-base font-medium">
               Pricing
             </Link>
             {who ? (

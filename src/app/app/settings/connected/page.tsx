@@ -41,7 +41,7 @@ export default async function ConnectedPage({ searchParams }: { searchParams: Pr
         </h2>
         <p className="text-sm leading-relaxed text-muted">
           You are on {planName(plan.plan === "pro" ? "pro" : "free")}. Paid plans and checkout are not available yet, so nothing here can charge you. See{" "}
-          <Link href="/#pricing" className="text-primary hover:underline">
+          <Link href="/pricing" className="text-primary hover:underline">
             what is planned
           </Link>
           .
