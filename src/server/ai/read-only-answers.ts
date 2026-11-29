@@ -13,6 +13,19 @@ const movementPatterns = [
   { sign: 1, before: new RegExp(`^(?:receive|received|get|got) (.+?) (?:in |as )?(?:${credit})$`, "i"), after: new RegExp(`^(.+?) (?:${credit}) (?:received|aayi|aaya|mili|mila)$`, "i") },
 ];
 
+/** Arithmetic for a stated recurring monthly reduction; this does not assume current spending or an actual change. */
+export function monthlyCutAnswer(question: string, currency: string): string | null {
+  if (!/\b(?:if|suppose|what if)\b/i.test(question) || !/\b(?:cut|reduce|lower|decrease)\b/i.test(question) || !/\b(?:year|annually|annual)\b/i.test(question)) return null;
+  const m = /\bby\s*(?:₹|\$|rs\.?|inr|usd)?\s*(\d[\d,]*(?:\.\d{1,2})?)\s*(?:a|per|each|every)\s+month\b/i.exec(question);
+  if (!m) return null;
+  try {
+    const monthly = parseAmount(m[1].replace(/,/g, ""), currency);
+    const annual = monthly * 12;
+    if (monthly <= 0 || !Number.isSafeInteger(annual)) return null;
+    return `If you consistently reduce that expense by ${formatMoney(monthly, currency)} each month, you would save ${formatMoney(annual, currency)} more over 12 months, assuming everything else stays the same.`;
+  } catch { return null; }
+}
+
 /** Only compute a scenario when every amount has an explicit, recognized role. */
 export function hypotheticalCashFlow(question: string): string | null {
   const match = /^(?:(?:pure )?hypothetical[^:]*:|(?:what if|suppose|assume|maan lo)\s*:?)\s*(.+?)(?:[.!?]\s+|,\s+)(?:(?:what(?:'s| is| are)|calculate|show|batao?)\s+)?(?:(?:the|my)\s+)?(?:end|ending|closing|final) balance(?:\s+(?:aur|and)\s+(?:the\s+)?total (?:kharcha|spending|expenses))?\b/i.exec(question);
@@ -65,8 +78,8 @@ export function hinglishLedgerAnswer(question: string, facts: Facts): string | n
   const money = (decimal: string) => formatMoney(parseAmount(decimal, currency), currency);
 
   if (accountAndIncome.test(question) && facts.accounts.length > 0) {
-    const total = facts.accounts.reduce((sum, account) => sum + parseAmount(account.balance, currency), 0);
-    return `Listed accounts ka total ${formatMoney(total, currency)} hai. ${facts.thisMonth.label} mein ${money(facts.thisMonth.income)} ki income record hui.`;
+    const total = facts.accounts.filter((account) => !/credit|liabil|loan|debt/i.test(account.type)).reduce((sum, account) => sum + parseAmount(account.balance, currency), 0);
+    return `Listed asset accounts ka total ${formatMoney(total, currency)} hai (card aur loan debt alag hai). ${facts.thisMonth.label} mein ${money(facts.thisMonth.income)} ki income record hui.`;
   }
   if (!spending || !/^food aur travel ka alag breakdown do\b/i.test(spending[1])) return null;
   const categories = facts.categories ?? [];

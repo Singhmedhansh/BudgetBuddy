@@ -120,7 +120,9 @@ export async function demoReply(message: string, today: Day): Promise<TryReply |
   const config = readAiConfig();
   if (!aiStatus(config).available) return { kind: "unavailable" };
   try {
-    const out = await generate(config, { system: SYSTEM, messages: [{ role: "user", content: message.slice(0, 300) }], maxOutputTokens: 220, general: true, tier: "light" });
+    const out = await generate(config, { system: SYSTEM, messages: [{ role: "user", content: message.slice(0, 300) }], maxOutputTokens: 220, general: true, tier: "light" }, undefined, undefined, {
+      onFailure: ({ provider, kind }) => console.error("Finn demo provider failure", { provider, kind }),
+    });
     const text = out.text.replace(/[*#_`]+/g, "").trim();
     return text ? { kind: "text", text: text.slice(0, 600) } : { kind: "unavailable" };
   } catch {

@@ -146,6 +146,16 @@ describe("ask: the routing reaches the model with the right prompt", () => {
     expect(await x.done).toMatchObject({ ok: true, source: "figures", answer: expect.stringMatching(/597\.39.*1,000\.00/) });
     expect(x.seen).toHaveLength(0);
   });
+  it("keeps credit card and loan debts out of the account total", async () => {
+    const x = run("Upar jo accounts ke balances bataye, unka total kitna hai? Aur November mein kitni income aayi?", { ...FACTS, accounts: [{ name: "Bank", type: "savings", balance: "1000.00" }, { name: "Card", type: "credit_card", balance: "500.00" }, { name: "Loan", type: "other_liability", balance: "300.00" }] });
+    expect(await x.done).toMatchObject({ answer: expect.stringMatching(/total .*1,000\.00 hai/) });
+  });
+  it("answers the fixed monthly rent reduction without a target card", async () => {
+    const x = run("If I cut my rent by 3000 a month how much more would I save in a year?", { ...FACTS, monthlyNet: { amount: "1000.00", months: 3 } });
+    const answer = await x.done;
+    expect(answer).toMatchObject({ ok: true, answer: expect.stringContaining("36,000.00"), visuals: [] });
+    expect(x.seen).toHaveLength(0);
+  });
   it("kitne paise bache hain is mahine? loads the records and uses the records prompt, in the person's language", async () => {
     const x = run("kitne paise bache hain is mahine?");
     const r = await x.done;

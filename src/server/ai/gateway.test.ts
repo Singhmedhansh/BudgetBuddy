@@ -263,7 +263,7 @@ describe("gateway behaviour", () => {
     expect(gem.calls).toEqual([]);
   });
 
-  it("a bad request never falls back to another provider", async () => {
+  it("a rejected request tries the next provider without retrying sibling keys", async () => {
     const gem = scripted("gemini", [new ProviderError("bad_request")]);
     const gq = scripted("groq", [{ text: "should not be called" }]);
     const e = await generate(
@@ -271,9 +271,18 @@ describe("gateway behaviour", () => {
       req,
       { gemini: gem, groq: gq },
       freshPools(),
-    ).catch((x) => x);
-    expect(e.cause_).toBe("bad_request");
-    expect(gq.calls).toEqual([]);
+    );
+    expect(e.provider).toBe("groq");
+    expect(gem.calls).toHaveLength(1);
+    expect(gq.calls).toHaveLength(1);
+  });
+
+  it("reports only provider and error kind to the failure observer", async () => {
+    const observe = vi.fn();
+    await generate(cfg([g(), q()]), req,
+      { gemini: scripted("gemini", [new ProviderError("bad_request")]), groq: scripted("groq", [{ text: "ok" }]) },
+      freshPools(), { onFailure: observe });
+    expect(observe).toHaveBeenCalledWith({ provider: "gemini", kind: "bad_request" });
   });
 
   it("a malformed (empty) provider response fails over instead of returning nothing", async () => {

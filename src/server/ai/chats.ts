@@ -217,7 +217,7 @@ export async function markSavedCards(db: Db, turns: StoredTurn[]): Promise<void>
     const keys = new Set<string>();
     for (const t of turns)
       for (const v of t.visuals ?? [])
-        if (v.type === "action" && v.action.kind === "add_transaction") {
+        if (v.type === "action" && (v.action.kind === "add_transaction" || v.action.kind === "transfer")) {
           // A stored card is data, not trusted input: a key that is not a UUID never reaches the filter, and a savedId that
           // came with the stored copy is dropped (only the database's answer below may set it).
           delete v.action.savedId;
@@ -234,7 +234,7 @@ export async function markSavedCards(db: Db, turns: StoredTurn[]): Promise<void>
       if (r.external_id) saved.set(r.external_id.replace(/^(finn|ui):/, ""), r.id);
     for (const t of turns)
       for (const v of t.visuals ?? [])
-        if (v.type === "action" && v.action.kind === "add_transaction") {
+        if (v.type === "action" && (v.action.kind === "add_transaction" || v.action.kind === "transfer")) {
           const id = saved.get(v.action.clientKey);
           if (id) v.action.savedId = id;
         }

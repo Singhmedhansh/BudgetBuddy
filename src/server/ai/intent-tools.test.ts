@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resolveFinnIntent } from "./intent";
 import { draftForIntent, runFinnTool } from "./intent-tools";
-import { listAccounts, listBudgets, listCategories, postingsInRange } from "@/server/queries";
+import { listAccounts, listBudgets, listCategories, listTransactions, postingsInRange } from "@/server/queries";
 import { calendarEvents } from "@/server/planning";
 import { forecastBasis } from "@/server/forecast";
 import { ask } from "./assistant";
 import { readAiConfig } from "./config";
 import { parseReadOnlyIntent } from "./intent-fallback";
 
-vi.mock("@/server/queries", () => ({ listAccounts: vi.fn(), listBudgets: vi.fn(), listCategories: vi.fn(), postingsInRange: vi.fn() }));
+vi.mock("@/server/queries", () => ({ listAccounts: vi.fn(), listBudgets: vi.fn(), listCategories: vi.fn(), listTransactions: vi.fn(), postingsInRange: vi.fn() }));
 vi.mock("@/server/forecast", () => ({ forecastBasis: vi.fn() }));
 vi.mock("@/server/planning", () => ({ calendarEvents: vi.fn() }));
 
@@ -18,6 +18,26 @@ const now = new Date("2026-11-25T10:00:00Z");
 beforeEach(() => vi.resetAllMocks());
 
 describe("Finn's first ledger tools", () => {
+  it("dates recent transactions in the person's timezone on either side of UTC midnight", async () => {
+    vi.mocked(listTransactions).mockResolvedValue([{ type: "expense", amount: 100, currency: "INR", merchant: null, description: null, occurred_at: "2026-11-24T20:00:00Z", categoryName: null, accountNames: [] }] as never);
+    const intent = resolveFinnIntent("show my recent transactions");
+    expect((await runFinnTool(intent, ctx, "free", now))?.answer).toContain("2026-11-25");
+    const us = { ...ctx, profile: { timezone: "America/Los_Angeles" } } as typeof ctx;
+    vi.mocked(listTransactions).mockResolvedValue([{ type: "expense", amount: 100, currency: "INR", merchant: null, description: null, occurred_at: "2026-11-25T02:00:00Z", categoryName: null, accountNames: [] }] as never);
+    expect((await runFinnTool(intent, us, "free", now))?.answer).toContain("2026-11-24");
+  });
+  it("lists the actual merchant per recent entry without borrowing one from another row", async () => {
+    vi.mocked(listTransactions).mockResolvedValue([
+      { type: "expense", amount: 1240, currency: "INR", merchant: null, description: "Coffee", occurred_at: "2026-11-24T12:00:00Z", categoryName: "Dining", accountNames: ["Card"] },
+      { type: "expense", amount: 2000, currency: "INR", merchant: "Starbucks", description: null, occurred_at: "2026-11-23T12:00:00Z", categoryName: null, accountNames: ["Card"] },
+    ] as never);
+    const intent = resolveFinnIntent("show my recent transactions");
+    expect(intent.kind).toBe("get_transactions");
+    const result = await runFinnTool(intent, ctx, "free", now);
+    const lines = result!.answer.split("\n");
+    expect(lines.find((line) => line.includes("12.40"))).not.toMatch(/Starbucks/);
+    expect(lines.find((line) => line.includes("20.00"))).toMatch(/Starbucks/);
+  });
   it("classifies unfamiliar phrasing within one reservation and runs the scoped tool", async () => {
     const loadFacts = vi.fn();
     const reserve = vi.fn(async () => ({ allowed: true as const, id: 1 }));

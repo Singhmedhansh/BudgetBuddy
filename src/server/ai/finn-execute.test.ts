@@ -13,7 +13,8 @@ vi.mock("@/server/queries", () => ({
 }));
 
 import { executeFinnAction, FINN_WRITES_PER_DAY, FINN_WRITES_PER_HOUR, finnEditOptions, undoFinnTransaction } from "./finn-execute";
-import { proposeAction } from "./finn-actions";
+import { looksLikeAction, proposeAction } from "./finn-actions";
+import { resolveFinnIntent } from "./intent";
 
 const U = (n: number) => `00000000-0000-4000-8000-0000000000${String(n).padStart(2, "0")}`;
 const ACCT = U(1);
@@ -70,6 +71,16 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("executeFinnAction: the confirm step", () => {
+  it("posts a confirmed transfer as balanced account entries and refuses the same account", async () => {
+    const transfer = { kind: "transfer", amount: 100, fromAccountId: ACCT, toAccountId: U(6), date: "2026-11-24", clientKey: KEY };
+    const r = await executeFinnAction(ctxWith(), transfer);
+    expect(r.ok).toBe(true);
+    expect(fake.rpcCalls[0].args).toMatchObject({ p_type: "transfer", p_amount: 10000, p_external_id: `finn:${KEY}` });
+    expect(fake.rpcCalls[0].args.p_entries).toEqual(expect.arrayContaining([expect.objectContaining({ account_id: ACCT, amount: -10000 }), expect.objectContaining({ account_id: U(6), amount: 10000 })]));
+    fake.rpcCalls.length = 0;
+    expect((await executeFinnAction(ctxWith(), { ...transfer, toAccountId: ACCT })).ok).toBe(false);
+    expect(fake.rpcCalls).toHaveLength(0);
+  });
   it("a person who can only view the space cannot change anything, and nothing is read or written", async () => {
     for (const role of ["viewer", null, undefined]) {
       const r = await executeFinnAction(ctxWith({ role }), add());
@@ -316,6 +327,39 @@ describe("proposing is not doing: nothing is written until the person confirms",
     queries.expense = [{ id: CAT, name: "Food" }];
     queries.income = [{ id: U(4), name: "Salary" }];
     queries.budgets = [{ id: BUDGET, name: "Monthly", lines: [{ categoryId: CAT, carried: 0, status: { allocated: 500000 } }] }];
+  });
+
+  it.each([
+    "transfer 100 from HDFC Savings to SBI Savings",
+    "move 100 from HDFC Savings to SBI Savings",
+    "send 100 from HDFC Savings to SBI Savings",
+    "HDFC Savings se SBI Savings mein 100 transfer karo",
+    "paid 100 to my card from HDFC Savings",
+  ])("proposes a transfer without writing: %s", async (question) => {
+    queries.accounts = [acct, { id: U(6), name: "SBI Savings", type: "savings" }, { id: U(7), name: "Card", type: "credit_card" }];
+    const p = await proposeAction(question, ctxWith());
+    expect(p?.visuals[0]).toMatchObject({ type: "action", action: { kind: "transfer", amount: 100, fromAccountId: ACCT, toAccountId: question.includes("card") ? U(7) : U(6) } });
+    expect(fake.rpcCalls).toHaveLength(0);
+    expect(p?.quick).not.toBe(true);
+  });
+
+  it.each(["transfer 100", "transfer 100 from HDFC Savings to HDFC Savings", "transfer 100 from HDFC Savings to unknown"])("asks when transfer accounts are unclear: %s", async (question) => {
+    expect((await proposeAction(question, ctxWith()))?.visuals).toEqual([]);
+  });
+  it("routes an imperative transfer ending in a question mark to confirmation rather than the model", () => {
+    expect(resolveFinnIntent("Can you transfer 100 from HDFC Savings to SBI Savings?").kind).toBe("draft_transaction");
+  });
+
+  it.each(["paid 500 for lunch with my credit card", "spent 1200 on groceries, paid by card"])("treats card as the payment method for an expense: %s", async (question) => {
+    queries.accounts = [acct, { id: U(7), name: "Credit Card", type: "credit_card" }];
+    const p = await proposeAction(question, ctxWith());
+    expect(p?.visuals[0]).toMatchObject({ type: "action", action: { kind: "add_transaction", type: "expense", accountId: U(7) } });
+  });
+
+  it.each(["how much did I send to mom last month", "show money I sent to Rahul", "I want to move to a new flat, can I afford 20000 rent"])("does not draft a transfer for a question or plan: %s", async (question) => {
+    expect(looksLikeAction(question)).toBe(false);
+    expect(resolveFinnIntent(question).kind).not.toBe("draft_transaction");
+    expect(await proposeAction(question, ctxWith())).toBeNull();
   });
 
   it("a plain spending message becomes a card to confirm, and writes nothing", async () => {

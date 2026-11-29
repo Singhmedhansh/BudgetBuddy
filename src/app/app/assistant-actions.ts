@@ -15,6 +15,7 @@ import { loadFacts } from "@/server/ai/facts";
 import { usageStoreFor } from "@/server/ai/usage-store";
 import { coalesce, flightKey } from "@/server/ai/inflight";
 import type { Visual } from "@/server/ai/visuals";
+import { hashKey, hourWindow, withinLimit } from "@/server/rate-limit";
 
 export interface Turn {
   role: "user" | "assistant";
@@ -82,13 +83,14 @@ export async function askAssistantAction(
         source: refused ? ("general" as const) : ("figures" as const),
         visuals: proposal.visuals,
       };
-      const saved = await saveExchange(ctx.supabase, {
+      const persist = await withinLimit("finn_fixed_hour", hashKey("user", ctx.user.id), hourWindow(), 60);
+      const saved = persist ? await saveExchange(ctx.supabase, {
         userId: ctx.user.id,
         spaceId: ctx.space.id,
         chatId,
         question: question.trim(),
         answer: reply,
-      });
+      }) : null;
       return {
         turns: [
           ...turns,
@@ -99,7 +101,7 @@ export async function askAssistantAction(
       };
     }
   } catch {
-    /* if a proposal cannot be built, the question goes to Finn as usual */
+    if (intent.kind === "draft_transaction") return { turns, error: "I couldn't prepare that record. Nothing was saved; please try again.", question, chatId };
   }
 
   const usage: UsageStore = usageStoreFor(ctx.user.id);
@@ -143,13 +145,14 @@ export async function askAssistantAction(
     source: out.source,
     visuals: out.visuals,
   };
-  const saved = await saveExchange(ctx.supabase, {
+  const persist = out.source !== "figures" || await withinLimit("finn_fixed_hour", hashKey("user", ctx.user.id), hourWindow(), 60);
+  const saved = persist ? await saveExchange(ctx.supabase, {
     userId: ctx.user.id,
     spaceId: ctx.space.id,
     chatId,
     question: question.trim(),
     answer,
-  });
+  }) : null;
   const next: Turn[] = [
     ...turns,
     { role: "user", content: question.trim() },

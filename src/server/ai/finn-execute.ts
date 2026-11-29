@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { expensePosting, incomePosting } from "@/domain/ledger";
+import { expensePosting, incomePosting, transferPosting } from "@/domain/ledger";
 import { parseAmount } from "@/domain/money";
 import { localDate, occurredAtForDate, startOfLocalDay } from "@/domain/period";
 import { atLeast, type requireSpace } from "@/server/context";
@@ -15,6 +15,7 @@ export const FINN_WRITES_PER_DAY = 300;
 type Ctx = Awaited<ReturnType<typeof requireSpace>>;
 
 export const actionSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("transfer"), amount: z.number().positive().max(1e9), fromAccountId: z.string().uuid(), toAccountId: z.string().uuid(), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), clientKey: z.string().uuid() }),
   z.object({
     kind: z.literal("add_transaction"),
     type: z.enum(["expense", "income"]),
@@ -74,6 +75,25 @@ export async function executeFinnAction(
     };
   const a = parsed.data;
   const { supabase, space, profile } = ctx;
+
+  if (a.kind === "transfer") {
+    if (a.fromAccountId === a.toAccountId) return { ok: false, message: "Choose two different accounts." };
+    const [from, to] = await Promise.all([a.fromAccountId, a.toAccountId].map((id) => supabase.from("accounts").select("id").eq("id", id).eq("space_id", space.id).is("archived_at", null).maybeSingle()));
+    if (!from.data || !to.data) return { ok: false, message: "One of those accounts could not be found." };
+    const [y, m, d] = a.date.split("-").map(Number);
+    const today = localDate(new Date(), profile.timezone);
+    if (startOfLocalDay(y, m, d, profile.timezone) > startOfLocalDay(today.year, today.month, today.day, profile.timezone)) return { ok: false, message: "That date is in the future." };
+    let amount: number;
+    try { amount = parseAmount(String(a.amount), space.currency); } catch { return { ok: false, message: "That amount is not valid." }; }
+    const who = hashKey("user", ctx.user.id);
+    const allowed = (await withinLimit("finn_write_hour", who, hourWindow(), FINN_WRITES_PER_HOUR)) && (await withinLimit("finn_write_day", who, dayWindow(), FINN_WRITES_PER_DAY));
+    if (!allowed) return { ok: false, message: "Finn has saved a lot of records for you in a short time, so it is pausing. Nothing was lost. Try again in a little while, or add it from Transactions." };
+    const posting = transferPosting({ id: "new", occurredAt: occurredAtForDate(y, m, d, profile.timezone), amount, fromAccountId: a.fromAccountId, toAccountId: a.toAccountId });
+    const res = await persistPosting(supabase, { spaceId: space.id, posting, currency: space.currency, accountIds: new Set([a.fromAccountId, a.toAccountId]), merchant: null, description: null, clientKey: a.clientKey, keyPrefix: "finn" });
+    if (res.error) return { ok: false, message: res.error };
+    revalidatePath("/app", "layout");
+    return { ok: true, message: res.duplicate ? "That was already saved." : "Saved. It is now in your transactions.", ...(res.duplicate ? { duplicate: true } : {}), ...(res.id ? { transactionId: res.id } : {}) };
+  }
 
   if (a.kind === "add_transaction") {
     const [{ data: acct }, { data: cat }] = await Promise.all([

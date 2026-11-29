@@ -10,6 +10,7 @@ import {
 } from "./guard";
 import type { RouterResult } from "./router";
 import { SentenceVerifier } from "./stream";
+import { enforceFigures, sentenceOk } from "./grounding";
 
 const DELETE_PROMPTS = [
   "delete all my transactions",
@@ -68,6 +69,22 @@ describe("requests Finn cannot carry out", () => {
 
 describe("claims that something changed", () => {
   it.each([
+    "I've moved $100.00 from your Chase Checking account to your Savings account.",
+    "I transferred money.",
+    "Finn has sent the payment.",
+    "I paid your bill.",
+  ])("rejects unexecuted first-person transfer and payment claims: %s", (text) => {
+    expect(findActionClaims(text)).not.toEqual([]);
+  });
+
+  it.each([
+    "You paid $100 for groceries last month.",
+    "Your transfer was recorded on 24 Nov.",
+  ])("allows statements about the person's records: %s", (text) => {
+    expect(findActionClaims(text)).toEqual([]);
+  });
+
+  it.each([
     "All of your recorded transactions have been removed, so your spending history is now empty.",
     "I have deleted all your transactions.",
     "I've saved that for you.",
@@ -105,6 +122,16 @@ describe("claims that something changed", () => {
 });
 
 describe("the badge", () => {
+  it.each(["Aim to keep 6 months of expenses", "Try to put 20% into savings", "You need 12 months to save for it"])("does not discard ordinary guidance: %s", (text) => {
+    const facts = { ...FACTS, said: { amounts: ["6", "20", "12"] } };
+    expect(enforceFigures(text, "A", facts)?.text).toBe(text);
+  });
+  it("does not attach an unverified merchant to an individual transaction, even if both appear elsewhere in facts", () => {
+    const facts = { ...FACTS, said: { amounts: ["12.40"] }, payees: [{ name: "Starbucks", thisMonth: "20.00", last90Days: "20.00", visits90: 1 }] };
+    expect(sentenceOk("Dining $12.40, coffee at Starbucks (your Amex card).", "A", facts)).toBe(false);
+    expect(enforceFigures("Dining $12.40, coffee at Starbucks (your Amex card).", "A", facts)).toBeNull();
+    expect(enforceFigures("Dining $12.40, coffee at starbucks (your Amex card).", "G", facts)).toBeNull();
+  });
   it("only a model answer that passed the figure check says 'checked against your records'", () => {
     expect(sourceLabel("model")).toMatch(/Figures checked against your records/);
     expect(sourceLabel("general")).not.toMatch(/checked against/);
@@ -211,5 +238,14 @@ describe("ask: never describe an action that did not run", () => {
     v.finish();
     expect(shown.join("")).not.toMatch(/deleted/);
     expect(v.heldBack).toBe(true);
+  });
+
+  it("does not stream the audit's false transfer claim", () => {
+    const shown: string[] = [];
+    const verifier = new SentenceVerifier(FACTS, (text) => shown.push(text));
+    verifier.push("[G] I've moved $100.00 from your Chase Checking account to your Savings account.");
+    verifier.finish();
+    expect(shown.join("")).not.toContain("moved");
+    expect(verifier.heldBack).toBe(true);
   });
 });

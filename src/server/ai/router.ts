@@ -150,6 +150,7 @@ const TRANSIENT: ProviderErrorKind[] = ["server", "timeout", "network"];
 export interface GatewayHooks {
   sleep?: (ms: number) => Promise<void>;
   random?: () => number;
+  onFailure?: (failure: { provider: string; kind: ProviderErrorKind }) => void;
 }
 
 type Invoke = (
@@ -158,6 +159,8 @@ type Invoke = (
   model: string,
   call: CompletionRequest,
 ) => Promise<CompletionResult>;
+
+class StreamAlreadyStarted extends Error {}
 
 export async function generate(
   config: AiConfig,
@@ -204,7 +207,7 @@ export async function generateStream(
         return r;
       } catch (e) {
         // Half an answer cannot be retried elsewhere, so it must not look like a failover-worthy error.
-        if (started) throw new ProviderError("bad_request");
+        if (started) throw new StreamAlreadyStarted();
         throw e;
       }
     },
@@ -285,14 +288,21 @@ async function failover(
               rateLimited: trail.filter((t) => t.kind === "rate_limit").length,
             };
           } catch (e) {
+            if (e instanceof StreamAlreadyStarted) {
+              sawBadRequest = true;
+              throw fail();
+            }
             const err =
               e instanceof ProviderError ? e : new ProviderError("network");
             trail.push({ provider: p.id, model, kind: err.kind });
+            hooks.onFailure?.({ provider: p.id, kind: err.kind });
             keys.markFailed(key, err, !config.independentKeyQuota);
             // The same request will be refused the same way by the next key, so do not spend more calls on it.
             if (!err.failoverWorthy) {
               sawBadRequest = true;
-              throw fail();
+              providerRested = true;
+              blockedHere = true;
+              break;
             }
             if (err.kind === "model_unavailable") {
               keys.markModelUnavailable(model);

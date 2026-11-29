@@ -7,6 +7,7 @@ export type ScheduleChange = { name: string; delayDays: number | null };
 export type FinnIntent =
   | { kind: "get_spending"; period: Period; categories: string[]; breakdown: boolean; account?: string; compare?: Period }
   | { kind: "get_balances" }
+  | { kind: "get_transactions" }
   | { kind: "get_upcoming"; kinds: ("bill" | "subscription" | "income")[]; days: number }
   | { kind: "get_budgets" }
   | { kind: "simulate_cash_flow"; days: number; spendingChange: number; scheduleChanges?: ScheduleChange[] }
@@ -85,6 +86,7 @@ function scheduleIntent(text: string, previous?: Simulation): FinnIntent | null 
 
 export function resolveFinnIntent(question: string, history: { role: string; content: string }[] = []): FinnIntent {
   const text = question.trim().replace(/\s+/g, " ");
+  if (/^(?:show|list|display)(?: me)?(?: my)? (?:recent |latest |last )?(?:transactions|entries|purchases)[?!.]*$/i.test(text)) return { kind: "get_transactions" };
   const spending = spendingIntent(text);
   if (spending) return spending;
   const followUp = new RegExp(`^(?:and|aur) (?:for )?(${periodPattern})(?: ka| mein)?[?!.]*$`, "i").exec(text);

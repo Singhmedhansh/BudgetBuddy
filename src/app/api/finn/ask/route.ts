@@ -152,13 +152,14 @@ export async function POST(request: NextRequest) {
                 source: "figures",
                 visuals: proposal.visuals,
               };
-              const saved = await saveExchange(ctx.supabase, {
+              const persist = await withinLimit("finn_fixed_hour", hashKey("user", ctx.user.id), hourWindow(), FIXED_REPLIES_PER_HOUR);
+              const saved = persist ? await saveExchange(ctx.supabase, {
                 userId: ctx.user.id,
                 spaceId: ctx.space.id,
                 chatId,
                 question: saveAs,
                 answer: reply,
-              });
+              }) : null;
               send({
                 t: "done",
                 answer: reply.content,
@@ -177,7 +178,10 @@ export async function POST(request: NextRequest) {
               return;
             }
           } catch {
-            /* a proposal that cannot be built falls through to a normal question */
+            if (intent.kind === "draft_transaction") {
+              send({ t: "done", answer: "I couldn't prepare that record. Nothing was saved; please try again.", source: "general", visuals: [], proposal: true });
+              return;
+            }
           }
         }
 
@@ -247,13 +251,14 @@ export async function POST(request: NextRequest) {
           source: out.source,
           visuals: out.visuals,
         };
-        const saved = await saveExchange(ctx.supabase, {
+        const persist = out.source !== "figures" || await withinLimit("finn_fixed_hour", hashKey("user", ctx.user.id), hourWindow(), FIXED_REPLIES_PER_HOUR);
+        const saved = persist ? await saveExchange(ctx.supabase, {
           userId: ctx.user.id,
           spaceId: ctx.space.id,
           chatId,
           question: saveAs,
           answer,
-        });
+        }) : null;
         send({
           t: "done",
           answer: out.answer,

@@ -93,7 +93,7 @@ export function ActionCard({ action: initial }: { action: FinnAction }) {
   const [pending, start] = useTransition();
   // A card that was already saved (the chat was reopened or the page redrew) shows Saved, not a Confirm that would say "already saved".
   const [state, setState] = useState<State>(
-    initial.kind === "add_transaction" && initial.savedId
+    (initial.kind === "add_transaction" || initial.kind === "transfer") && initial.savedId
       ? {
           kind: "done",
           message: "Saved. It is now in your transactions.",
@@ -154,7 +154,9 @@ export function ActionCard({ action: initial }: { action: FinnAction }) {
             ? ([["Payee", action.merchant]] as [string, string][])
             : []),
         ]
-      : [
+      : action.kind === "transfer" ? [
+          ["What", "Transfer"], ["Amount", action.amountDisplay], ["From", action.fromAccountName], ["To", action.toAccountName], ["Date", dateLabel(action.date)],
+        ] : [
           ["What", "Budget limit"],
           ["Budget", action.budgetName],
           ["Category", action.categoryName],
@@ -165,16 +167,24 @@ export function ActionCard({ action: initial }: { action: FinnAction }) {
         ];
 
   const startEditing = () => {
-    if (action.kind !== "add_transaction") return;
+    if (action.kind === "set_budget_limit") return;
     setState({ kind: "editing" });
     if (!options)
-      start(async () => setOptions(await finnEditOptionsAction(action.type)));
+      start(async () => setOptions(await finnEditOptionsAction(action.kind === "transfer" ? "expense" : action.type)));
   };
 
   const applyEdits = (form: FormData) => {
-    if (action.kind !== "add_transaction" || !options) return;
+    if (action.kind === "set_budget_limit" || !options) return;
     const amount = Number(String(form.get("amount") ?? "").replace(/,/g, ""));
     const date = String(form.get("date") ?? action.date);
+    if (action.kind === "transfer") {
+      const from = options.accounts.find((a) => a.id === form.get("from"));
+      const to = options.accounts.find((a) => a.id === form.get("to"));
+      if (!Number.isFinite(amount) || amount <= 0 || !from || !to || from.id === to.id) { setState({ kind: "error", message: "Choose two different accounts and a valid amount." }); return; }
+      setAction({ ...action, amount, amountDisplay: new Intl.NumberFormat("en-IN", { style: "currency", currency: options.currency, maximumFractionDigits: 2 }).format(amount), date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : action.date, fromAccountId: from.id, fromAccountName: from.name, toAccountId: to.id, toAccountName: to.name });
+      setState({ kind: "idle" });
+      return;
+    }
     const acct = options.accounts.find((a) => a.id === form.get("account"));
     const cat = options.categories.find((c) => c.id === form.get("category"));
     if (!Number.isFinite(amount) || amount <= 0) return;
@@ -207,10 +217,18 @@ export function ActionCard({ action: initial }: { action: FinnAction }) {
               ? "Already recorded"
               : "Recorded"
             : "Add this transaction?"
-          : "Change this budget?"}
+          : action.kind === "transfer" ? "Record this transfer?" : "Change this budget?"}
       </p>
 
-      {state.kind === "editing" && action.kind === "add_transaction" ? (
+      {state.kind === "editing" && action.kind === "transfer" ? (
+        options ? <form action={applyEdits} className="grid grid-cols-[6.5rem_1fr] items-center gap-x-3 gap-y-2 text-sm">
+          <label htmlFor="transfer-amount">Amount</label><input id="transfer-amount" name="amount" inputMode="decimal" defaultValue={action.amount} className={field} required />
+          <label htmlFor="transfer-from">From</label><select id="transfer-from" name="from" defaultValue={action.fromAccountId} className={field}>{options.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+          <label htmlFor="transfer-to">To</label><select id="transfer-to" name="to" defaultValue={action.toAccountId} className={field}>{options.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+          <label htmlFor="transfer-date">Date</label><input id="transfer-date" name="date" type="date" max={todayIso()} defaultValue={action.date} className={field} />
+          <div className="col-span-2 mt-2 flex gap-2"><button type="submit" className="rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-fg">Done</button><button type="button" onClick={() => setState({ kind: "idle" })} className="rounded-full border border-line-strong px-5 py-2 text-sm">Back</button></div>
+        </form> : <p className="text-sm text-muted">Loading your accounts.</p>
+      ) : state.kind === "editing" && action.kind === "add_transaction" ? (
         options ? (
           <form
             action={applyEdits}
@@ -315,7 +333,7 @@ export function ActionCard({ action: initial }: { action: FinnAction }) {
             ) : null}
             {pending ? "Saving…" : "Confirm"}
           </button>
-          {action.kind === "add_transaction" ? (
+          {action.kind === "add_transaction" || action.kind === "transfer" ? (
             <button
               type="button"
               disabled={pending}
@@ -386,13 +404,13 @@ export function ActionCard({ action: initial }: { action: FinnAction }) {
           {state.message}
         </p>
       ) : state.kind === "error" ? (
-        <p
+        <div className="mt-4"><p
           role="alert"
-          className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-neg-text"
+          className="inline-flex items-center gap-2 text-sm font-medium text-neg-text"
         >
           <CircleAlert size={15} aria-hidden />
           {state.message}
-        </p>
+        </p>{action.kind === "transfer" ? <button type="button" onClick={() => setState({ kind: "editing" })} className="ml-3 rounded-full border border-line-strong px-3 py-1 text-sm">Edit transfer</button> : null}</div>
       ) : state.kind === "cancelled" ? (
         <p className="mt-4 text-sm text-muted">Cancelled. Nothing was saved.</p>
       ) : null}

@@ -124,7 +124,7 @@ const DEL_UPD = `${VERBS.delete}|${VERBS.update}`;
 const FILL = String.raw`(?:'ve|\s+have|\s+has|\s+had|\s+just|\s+now|\s+already|\s+successfully|\s+also|\s+then|\s+went ahead and|\s+go ahead and|\s+gone ahead and)*`;
 /** "I have deleted", "I've saved", "Finn has recorded". Never "you saved". "I added up your spending" is arithmetic, not an entry. */
 const I_DID = new RegExp(
-  String.raw`\b(?:I|Finn)${FILL}\s+(${ALL_VERBS})\b(?!\s+(?:up|together|you\b|my mind|the (?:amounts?|figures?|numbers?)))`,
+  String.raw`\b(?:I|Finn)${FILL}\s+(${ALL_VERBS}|moved|transferred|sent|paid)\b(?!\s+(?:up|together|you\b|my mind|the (?:amounts?|figures?|numbers?)))`,
   "gi",
 );
 /** The things a passive claim is about: their records, or a pronoun standing for them. */

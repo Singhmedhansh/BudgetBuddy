@@ -3,6 +3,7 @@ import { referenceFor } from "@/config/reference-data";
 import type { Facts } from "./grounding";
 import { insightsFrom } from "./insights";
 import { detectScenario } from "./scenario";
+import { monthlyCutAnswer } from "./read-only-answers";
 import { buildVisuals } from "./visuals";
 
 const base = {
@@ -150,4 +151,8 @@ describe("reference figures", () => {
   it("attaches nothing for an unrelated question", () => {
     expect(referenceFor("How much did I spend on food?")).toEqual([]);
   });
+});
+it("calculates a fixed monthly cut over a year without inventing a savings target", () => {
+  expect(monthlyCutAnswer("If I cut my rent by 3000 a month how much more would I save in a year?", "INR")).toMatch(/36,000/);
+  expect(monthlyCutAnswer("How much did I spend on rent?", "INR")).toBeNull();
 });

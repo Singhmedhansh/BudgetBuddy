@@ -43,6 +43,8 @@ describe("target amount in a question", () => {
   it("ignores questions with no target or small counts", () => {
     expect(targetAmount("What is my net worth right now?")).toBeNull();
     expect(targetAmount("how much did I save in 3 months")).toBeNull();
+    expect(targetAmount("If I cut rent by 3000 a month how much will I save in a year?")).toBeNull();
+    expect(targetAmount("transfer 100 from Chase Checking to Savings")).toBeNull();
   });
 });
 

@@ -13,6 +13,18 @@ import type { Facts } from "./grounding";
 /** Something Finn proposes to do. Nothing happens until the person taps Confirm; the server then checks everything again. */
 export type FinnAction =
   | {
+      kind: "transfer";
+      amount: number;
+      amountDisplay: string;
+      fromAccountId: string;
+      fromAccountName: string;
+      toAccountId: string;
+      toAccountName: string;
+      date: string;
+      clientKey: string;
+      savedId?: string;
+    }
+  | {
       kind: "add_transaction";
       type: "expense" | "income";
       amount: number;

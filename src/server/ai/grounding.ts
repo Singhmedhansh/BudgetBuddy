@@ -324,6 +324,7 @@ const SUFFIX: Record<string, number> = {
 
 /** The amount a question wants to save for ("a monitor which is 7K inr" gives 7000), or null when it names none. */
 export function targetAmount(question: string): number | null {
+  if (/\b(?:transfer|transferred|move|moved|send|sent)\b/i.test(question) || /\b(?:cut|reduce|lower|decrease)\b/i.test(question)) return null;
   if (
     !/\b(save|saving|savings|afford|buy|purchase|reach|how long|months?|khareed\w*|kharid\w*|bachat|bachana|le sakta|le sakti)\b/i.test(
       question,
@@ -439,6 +440,9 @@ const GENERAL_CUE =
  */
 /** Whether one sentence may be shown: clean of unverified figures, or a plain benchmark that does not address the person. */
 export function sentenceOk(p: string, tag: "A" | "G", facts: Facts): boolean {
+  // Aggregate payee totals do not establish which merchant belongs to an individual entry.
+  // Do not combine a transaction-sized figure with a named payee as if the association had been checked.
+  if (/\d/.test(p) && /\b(?:transaction|entry|expense|spent|paid|bought|purchase|merchant|payee|coffee|dining)\b/i.test(p) && /\bat\s+(?!(?:least|most|your|the|a|an|this|that|my|each|every)\b)[\p{L}][\p{L}\p{N}&'.-]*/iu.test(p) && (tag === "A" || FIRST_PERSON.test(p))) return false;
   if (unverifiedFigures(p, facts).length === 0) return true;
   const personal = FIRST_PERSON.test(p);
   if (tag === "G") return !personal;
@@ -452,7 +456,7 @@ export function enforceFigures(
   tag: "A" | "G",
   facts: Facts,
 ): { text: string; clean: boolean } | null {
-  if (tag === "A" && unverifiedFigures(body, facts).length === 0)
+  if (tag === "A" && unverifiedFigures(body, facts).length === 0 && splitUnits(body).every((part) => sentenceOk(part, tag, facts)))
     return { text: normalizeLists(body), clean: true };
   // A list item stays whole ("2. Save 10%."): if its figure fails the check the item goes, and no bare "2." is left behind.
   const parts = splitUnits(body);

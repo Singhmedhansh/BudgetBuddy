@@ -7,7 +7,7 @@ import { addDays } from "@/domain/recurrence";
 import type { requireSpace } from "@/server/context";
 import { forecastBasis } from "@/server/forecast";
 import { calendarEvents } from "@/server/planning";
-import { listAccounts, listBudgets, listCategories, postingsInRange } from "@/server/queries";
+import { listAccounts, listBudgets, listCategories, listTransactions, postingsInRange } from "@/server/queries";
 import { isLiability } from "@/server/types";
 import type { AssistantOutcome } from "./assistant";
 import { proposeAction, proposeFollowUp } from "./finn-actions";
@@ -52,6 +52,15 @@ function spendingRange(period: Period, timezone: string, now: Date) {
 
 export async function runFinnTool(intent: FinnIntent, ctx: Ctx, plan: PlanId, now = new Date()): Promise<Reply | null> {
   const currency = ctx.space.currency;
+  if (intent.kind === "get_transactions") {
+    const rows = await listTransactions(ctx, { limit: 10 });
+    const lines = rows.map((row) => {
+      const date = localDate(new Date(row.occurred_at), ctx.profile.timezone);
+      const day = `${date.year}-${String(date.month).padStart(2, "0")}-${String(date.day).padStart(2, "0")}`;
+      return `- ${day}: ${row.type}, ${formatMoney(row.amount, row.currency)}${row.categoryName ? `, ${row.categoryName}` : ""}${row.description ? `, ${row.description}` : ""}${row.merchant ? `, merchant: ${row.merchant}` : ""}${row.accountNames.length ? ` (${row.accountNames.join(", ")})` : ""}`;
+    });
+    return reply(lines.length ? ["Your 10 most recent recorded transactions (or fewer):", ...lines].join("\n") : "There are no recorded transactions in this space.");
+  }
   if (intent.kind === "get_spending") {
     const timezone = ctx.profile.timezone;
     const range = spendingRange(intent.period, timezone, now);

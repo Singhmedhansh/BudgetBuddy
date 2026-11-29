@@ -4,7 +4,7 @@ import { localDate } from "@/domain/period";
 import type { requireSpace } from "@/server/context";
 import { listAccounts, listBudgets, listCategories } from "@/server/queries";
 import { destructiveNotice } from "./guard";
-import { isReadOnlyPrompt, parseQuickLog } from "./quick-log";
+import { isReadOnlyPrompt, parseQuickLog, readDate } from "./quick-log";
 import type { FinnAction, Visual } from "./visuals";
 
 type Ctx = Awaited<ReturnType<typeof requireSpace>>;
@@ -108,7 +108,9 @@ export function pickCategory<T extends { id: string; name: string }>(
 /** True when a message reads as a request to change something (so it is handled as a proposal, not sent to the model). */
 export function looksLikeAction(question: string, now = new Date()): boolean {
   const q = question.trim();
-  if (q.endsWith("?") || isReadOnlyPrompt(q)) return false;
+  if (isReadOnlyPrompt(q) || isQuestionOrPlan(q)) return false;
+  if (isTransferRequest(q)) return true;
+  if (q.endsWith("?")) return false;
   const d = {
     year: now.getUTCFullYear(),
     month: now.getUTCMonth() + 1,
@@ -130,6 +132,70 @@ export interface Proposal {
 const SET_LIMIT =
   /\b(set|change|make|update|raise|lower|increase|reduce)\b[^?]*\b(budget|limit)\b/i;
 
+const isQuestionOrPlan = (q: string) =>
+  /^\s*(?:how|what|why|when|where|which|who|show|tell|explain|should|is it|do i|did i)\b/i.test(q) ||
+  /\b(?:i want to|i plan to|i am planning to|i'm planning to|i intend to|what if|suppose|if i)\b/i.test(q);
+
+/**
+ * Paying a credit card's bill moves money between the person's own accounts; paying WITH a card is spending. Only
+ * wording that names the card as what is being paid counts ("card bill", "to my card").
+ */
+const isCardRepayment = (q: string) =>
+  /\b(?:pay|paid|repay|repaid|payment|bhara|bhar diya)\b/i.test(q) &&
+  !/\b(?:need to|have to|going to|want to|will)\b/i.test(q) &&
+  !/\b(?:with|using|via|by|on|through)\s+(?:(?:my|the|a)\s+)?(?:[a-z]+\s+){0,2}card\b/i.test(q) &&
+  !/\b(?:gift|sim|debit|id|metro|greeting|memory)\s+card\b/i.test(q) &&
+  (/\bcard(?:\s+ka)?\s+(?:bill|dues?|payment|outstanding)\b/i.test(q) ||
+    /\b(?:to|towards)\s+(?:(?:my|the)\s+)?(?:[a-z]+\s+){0,2}card\b(?!\s+(?:fee|charges?|shop|store))/i.test(q));
+
+const isTransferRequest = (q: string) =>
+  !isQuestionOrPlan(q) && (/\b(?:transfer(?:red)?|move(?:d)?|send|sent|bhej(?:o|a|na)?)\b/i.test(q) || isCardRepayment(q));
+
+/** The one account a few words point to: by its full name, or by a word of the name that only it has. */
+function ownAccount(part: string, accounts: AccountRow[]): AccountRow | null {
+  const lower = part.toLowerCase();
+  const exact = accounts.filter((a) => lower.includes(a.name.toLowerCase()));
+  if (exact.length === 1) return exact[0];
+  if (exact.length > 1) return null;
+  const hits = accounts.filter((a) => a.name.toLowerCase().split(/\s+/).some((word) => word.length >= 3 && new RegExp(`\\b${literal(word)}\\b`, "i").test(lower)));
+  return hits.length === 1 ? hits[0] : null;
+}
+
+function transferParts(q: string): { from: string; to: string } {
+  const english = /\bfrom\s+(.+?)\s+to\s+(.+)/i.exec(q);
+  if (english) return { from: english[1], to: english[2] };
+  const reverse = /\bto\s+(.+?)\s+from\s+(.+)/i.exec(q);
+  if (reverse) return { from: reverse[2], to: reverse[1] };
+  const hinglish = /(.+?)\s+se\s+(.+?)\s+(?:mein|me|ko)\b/i.exec(q);
+  if (hinglish) return { from: hinglish[1], to: hinglish[2] };
+  return { from: "", to: /\bto\s+(.+)/i.exec(q)?.[1] ?? "" };
+}
+
+type Pair = { from: AccountRow; to: AccountRow };
+
+function transferAccounts(q: string, accounts: AccountRow[]): Pair | null {
+  const parts = transferParts(q);
+  const from = ownAccount(parts.from, accounts), to = ownAccount(parts.to, accounts);
+  return from && to && from.id !== to.id ? { from, to } : null;
+}
+
+/** Words before "card" that do not say which card. */
+const NOT_A_CARD_NAME = new Set(["my", "the", "a", "to", "towards", "credit", "paid", "pay", "repaid", "repay", "of", "ka", "se", "for"]);
+
+/** Both ends of a card repayment, or the question to ask. The card and the paying account are never guessed. */
+function repaymentAccounts(q: string, accounts: AccountRow[]): Pair | { ask: string } {
+  const cards = accounts.filter((a) => a.type === "credit_card");
+  const others = accounts.filter((a) => a.type !== "credit_card");
+  if (!cards.length) return { ask: "I can't find a credit card account. Add the card under Accounts first, then tell me again. Nothing was saved." };
+  const word = /\b([a-z]+)\s+(?:credit\s+)?card\b/i.exec(q)?.[1]?.toLowerCase();
+  const named = word && !NOT_A_CARD_NAME.has(word) ? cards.filter((c) => c.name.toLowerCase().includes(word)) : cards;
+  if (named.length !== 1) return { ask: `Which card did you pay? You have: ${cards.map((c) => c.name).join(", ")}. Say, for example: paid 5000 to ${cards[0].name} from ${others[0]?.name ?? "your bank account"}.` };
+  const source = /\bfrom\s+(.+)/i.exec(q)?.[1] ?? /^(.+?)\s+se\b/i.exec(q)?.[1] ?? "";
+  const from = ownAccount(source, others);
+  if (!from) return { ask: `Which account did you pay from? Say, for example: paid 5000 to ${named[0].name} from ${others[0]?.name ?? "your bank account"}.` };
+  return { from, to: named[0] };
+}
+
 /**
  * Turns a plain request ("add a 450 grocery expense", "set my Food budget to 6000") into a proposal for the person to
  * confirm, using their own accounts, categories and budgets. No model is involved, so nothing can be made up: if a
@@ -141,7 +207,7 @@ export async function proposeAction(
   now = new Date(),
 ): Promise<Proposal | null> {
   const q = question.trim();
-  if (q.endsWith("?") || isReadOnlyPrompt(q)) return null;
+  if (isReadOnlyPrompt(q) || isQuestionOrPlan(q) || (q.endsWith("?") && !isTransferRequest(q))) return null;
   // "delete the 120 chai" or "remove everything" is never a request to ADD an entry, here or on WhatsApp.
   if (destructiveNotice(q)) return null;
   if (/\b(?:lent|loaned|udhaar|udhar)\b/i.test(q) && /\b(?:lent|loaned|gave|diya|diye)\b/i.test(q) && actionAmount(q)) {
@@ -156,6 +222,22 @@ export async function proposeAction(
     currency: cur,
     maximumFractionDigits: 2,
   });
+
+  if (isTransferRequest(q)) {
+    const accounts = await listAccounts(ctx);
+    const repayment = isCardRepayment(q);
+    // "Sent 500 to mom" is money paid to someone, not a transfer: sending counts only towards an account of their own.
+    const paidSomeone = !repayment && !/\b(?:transfer(?:red)?|move(?:d)?)\b/i.test(q) && !ownAccount(transferParts(q).to, accounts);
+    if (!paidSomeone) {
+      const amount = actionAmount(q);
+      const found = repayment ? repaymentAccounts(q, accounts) : transferAccounts(q, accounts);
+      if (found && "ask" in found) return { text: found.ask, visuals: [] };
+      if (!amount || !found) return { text: "Tell me the amount and two different accounts, for example: transfer 100 from HDFC Savings to SBI Savings.", visuals: [] };
+      const date = localDate(now, ctx.profile.timezone);
+      const action: FinnAction = { kind: "transfer", amount, amountDisplay: fmt.format(amount), fromAccountId: found.from.id, fromAccountName: found.from.name, toAccountId: found.to.id, toAccountName: found.to.name, date: readDate(q, date).date, clientKey: randomUUID() };
+      return { text: "Here is the transfer to record. Nothing is saved until you confirm.", visuals: [{ type: "action", action }] };
+    }
+  }
 
   if (SET_LIMIT.test(q) && /\b(budget|limit)\b/i.test(q)) {
     const amount = actionAmount(q);

@@ -46,6 +46,7 @@ export function forWhatsApp(markdown: string, max = 1400): string {
 
 /** One plain sentence saying exactly what a proposed change will do, for the YES / NO message. */
 export function describeAction(a: FinnAction): string {
+  if (a.kind === "transfer") return `Record a transfer of ${a.amountDisplay} from ${a.fromAccountName} to ${a.toAccountName}, dated ${a.date}.`;
   if (a.kind === "add_transaction")
     return `${a.type === "income" ? "Add income" : "Add expense"} of ${a.amountDisplay} in ${a.categoryName}${a.merchant ? ` (${a.merchant})` : ""}, ${a.type === "income" ? "into" : "from"} ${a.accountName}, dated ${a.date}.`;
   return `Set the ${a.categoryName} limit in "${a.budgetName}" to ${a.amountDisplay}${a.previousDisplay ? ` (now ${a.previousDisplay})` : ""}.`;

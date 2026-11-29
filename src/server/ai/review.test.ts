@@ -65,6 +65,13 @@ async function post(question: string) {
 }
 
 describe("the route: fixed answers", () => {
+  it("does not save a records answer after the hourly history cap", async () => {
+    withinLimit.mockResolvedValue(false);
+    askMock.mockResolvedValue({ ok: true, source: "figures", answer: "Recorded total" });
+    const { events } = await post("Tell me about my finances");
+    expect(events.find((e) => e.t === "done")).toBeDefined();
+    expect(saveExchange).not.toHaveBeenCalled();
+  });
   it("a delete request is answered at once, with no model call, and saved to the chat", async () => {
     const { res, events } = await post("delete all my transactions");
     expect(res.status).toBe(200);

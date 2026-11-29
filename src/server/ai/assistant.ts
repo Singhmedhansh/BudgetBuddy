@@ -4,7 +4,7 @@ import { detectCalculation } from "./calculators";
 import { detectScenario } from "./scenario";
 import { isIntentFallbackCandidate, parseReadOnlyIntent, READ_ONLY_INTENT_PROMPT } from "./intent-fallback";
 import type { FinnIntent } from "./intent";
-import { hinglishLedgerAnswer, hypotheticalCashFlow } from "./read-only-answers";
+import { hinglishLedgerAnswer, hypotheticalCashFlow, monthlyCutAnswer } from "./read-only-answers";
 import { ONE_FEATURES } from "@/config/plans";
 import { buildVisuals, gateVisuals, type Visual } from "./visuals";
 import {
@@ -420,6 +420,9 @@ export async function ask(
       });
       return fail("unavailable");
     }
+
+    const monthlyCut = !deps.document ? monthlyCutAnswer(q, facts.space.currency) : null;
+    if (monthlyCut) { await settle("ok"); return { ok: true, answer: monthlyCut, verified: true, source: "general", visuals: [] }; }
 
     const ledgerAnswer = !general && !deps.document && finnFlag("FINN_HINGLISH_ROUTING")
       ? hinglishLedgerAnswer(q, facts)
