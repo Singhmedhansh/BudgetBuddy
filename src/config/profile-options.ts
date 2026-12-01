@@ -25,6 +25,11 @@ export const NUMBER_FORMATS = [
 ] as const;
 export type NumberFormat = (typeof NUMBER_FORMATS)[number]["value"];
 
+export function regionalFormats(country: string | null | undefined, currency: string) {
+  const us = country === "US" || (!country && currency === "USD");
+  return { dateFormat: us ? "mdy" : "dmy", numberLocale: (country === "IN" || (!country && currency === "INR")) ? "en-IN" : "en-US" } as const;
+}
+
 export const PERSONAS = [
   { value: "student", label: "Student" },
   { value: "professional", label: "Working professional" },

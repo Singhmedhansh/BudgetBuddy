@@ -12,7 +12,7 @@ const n = (v: string | number | undefined) => Number(v ?? 0);
 /** What Finn noticed in this person's records, worked out in code. At most four, most important first. Pure. */
 export function insightsFrom(f: Facts): Insight[] {
   const cur = f.space.currency;
-  const fmt = new Intl.NumberFormat("en-IN", {
+  const fmt = new Intl.NumberFormat(cur === "INR" ? "en-IN" : "en-US", {
     style: "currency",
     currency: cur,
     maximumFractionDigits: 0,

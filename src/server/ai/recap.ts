@@ -32,7 +32,7 @@ export function buildRecap(
 
   const cur = facts.space.currency;
   const money = (v: string | number) =>
-    new Intl.NumberFormat("en-IN", {
+    new Intl.NumberFormat(cur === "INR" ? "en-IN" : "en-US", {
       style: "currency",
       currency: cur,
       maximumFractionDigits: 0,

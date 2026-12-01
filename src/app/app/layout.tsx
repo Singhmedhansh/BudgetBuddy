@@ -13,6 +13,7 @@ import { ThemeSync } from "@/components/theme/ThemeSync";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { profileCompletion } from "@/domain/profile";
 import { setFormatPrefs } from "@/lib/format-prefs";
+import { regionalFormats } from "@/config/profile-options";
 import { avatarUrl } from "@/server/account";
 import { isSampleSpace } from "@/server/sample-data";
 import { getContext } from "@/server/context";
@@ -50,7 +51,8 @@ async function Shell({ children }: { children: React.ReactNode }) {
   const completion = profileCompletion(profile);
   const avatar = await avatarUrl(supabase, profile);
   // Number and date preferences apply to everything rendered below this point in the request.
-  setFormatPrefs({ numberLocale: profile.number_format ?? "en-IN", dateFormat: profile.date_format ?? null });
+  const formats = regionalFormats(profile.country, space?.currency ?? profile.currency);
+  setFormatPrefs({ numberLocale: profile.number_format ?? formats.numberLocale, dateFormat: profile.date_format ?? formats.dateFormat });
   return (
     <div className="min-h-screen md:grid md:grid-cols-[15.5rem_minmax(0,1fr)]">
       {/* Sidebar: deep ink in both themes, so navigation reads as a fixed frame around the work */}

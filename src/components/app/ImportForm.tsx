@@ -5,7 +5,7 @@ import { uploadStatementAction, type ImportState } from "@/app/app/import/action
 import { SelectField } from "@/components/app/controls";
 import { FormMessage, SubmitButton } from "@/components/auth/fields";
 
-export function ImportForm({ accounts }: { accounts: { id: string; name: string }[] }) {
+export function ImportForm({ accounts, dateOrder }: { accounts: { id: string; name: string }[]; dateOrder: "dmy" | "mdy" }) {
   const [s, action] = useActionState<ImportState | undefined, FormData>(uploadStatementAction, undefined);
   const fe = s?.fieldErrors ?? {};
   return (
@@ -37,7 +37,7 @@ export function ImportForm({ accounts }: { accounts: { id: string; name: string 
         />
         <p id="pw-help" className={`mt-1.5 text-sm ${fe.pdfPassword ? "text-neg-text" : "text-xs text-muted"}`}>
           {fe.pdfPassword ??
-            "Most Indian banks lock e-statements with a password, often part of your name with your date of birth, or your customer ID. It is used only to open the file on our server for this one import: it is never saved, never shown again and never sent to the AI."}
+            "If your bank locked the PDF, enter the password it provided. We use it only to open this import. We never save it or send it to AI."}
         </p>
       </div>
       <div>
@@ -49,7 +49,7 @@ export function ImportForm({ accounts }: { accounts: { id: string; name: string 
           {fe.useAi ?? "FinTrack first tries to read your PDF directly. If you opt in, extracted PDF text or transaction descriptions may be sent to an AI provider to read unsupported layouts or suggest categories. Review the rows before adding them to your ledger."}
         </p>
       </div>
-      <SelectField label="Dates in the file are written as" name="dateOrder" defaultValue="dmy" options={[{ value: "dmy", label: "Day first (31/12/2026)" }, { value: "mdy", label: "Month first (12/31/2026)" }]} />
+      <SelectField label="Dates in the file are written as" name="dateOrder" defaultValue={dateOrder} options={[{ value: "dmy", label: "Day first (31/12/2026)" }, { value: "mdy", label: "Month first (12/31/2026)" }]} />
       <SelectField label="In a single Amount column, a positive number means" name="positiveIs" defaultValue="in" options={[{ value: "in", label: "Money in (a deposit)" }, { value: "out", label: "Money out (a charge, as many card statements show)" }]} />
       <SubmitButton pendingLabel="Reading file">Review the import</SubmitButton>
       <p className="text-xs text-muted">Nothing is saved to your records until you review and confirm on the next screen.</p>

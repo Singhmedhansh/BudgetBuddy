@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
 import { parseCsv, CsvError } from "@/domain/csv";
-import { startOfLocalDay } from "@/domain/period";
+import { localDate, startOfLocalDay } from "@/domain/period";
 import { detectMapping, fingerprints, parseStatementRows, type DateOrder, type ParsedRow, type RowProblem } from "@/domain/statement";
 import { closingBalanceFromText } from "@/domain/statement-balance";
 import { positionHdfcRows, readHdfcStatement } from "@/domain/hdfc-statement";
@@ -30,6 +30,7 @@ export interface JobRow {
   line: number;
   occurred_at: string;
   date: string;
+  alternateDate?: string;
   description: string;
   amount: number;
   fingerprint: string;
@@ -121,7 +122,9 @@ export async function uploadStatementAction(_: ImportState | undefined, form: Fo
     }
     const detected = detectMapping(table);
     if (!detected) return { fieldErrors: { file: "We could not find the columns. The file needs a header row with Date, Description and Amount (or Debit and Credit)." } };
-    ({ rows, problems } = parseStatementRows(table, detected.headerRow, { ...detected.mapping, positiveIs: parsed.data.positiveIs }, { currency: ctx.space.currency, dateOrder: parsed.data.dateOrder as DateOrder }));
+    const { year, month, day } = localDate(new Date(), ctx.profile.timezone);
+    const latestDate = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    ({ rows, problems } = parseStatementRows(table, detected.headerRow, { ...detected.mapping, positiveIs: parsed.data.positiveIs }, { currency: ctx.space.currency, dateOrder: parsed.data.dateOrder, latestDate }));
   }
   if (rows.length > MAX_ROWS) return { fieldErrors: { file: `The file has more than ${MAX_ROWS} usable rows. Split it and import in parts.` } };
   if (rows.length === 0) return { fieldErrors: { file: problems.length ? "No row could be read. See the date and amount formats in Help." : "The file has no transactions." } };
@@ -189,6 +192,7 @@ export async function uploadStatementAction(_: ImportState | undefined, form: Fo
       line: r.line,
       occurred_at: occurred.toISOString(),
       date: r.date,
+      ...(r.alternateDate ? { alternateDate: r.alternateDate } : {}),
       description: r.description,
       amount: r.amount,
       fingerprint: fps[i],

@@ -51,10 +51,10 @@ export function EmptyState({ title, body, action, Icon = Inbox }: { title: strin
  * What a Free person sees where a FinTrack One feature would be. It is an invitation, not an error: it says what the feature is,
  * what One costs and that the trial is free, and leaves the way back open. The gate itself is on the server (planIncludes).
  */
-export function UpgradePrompt({ feature, Icon }: { feature: OneFeature; Icon?: LucideIcon }) {
+export function UpgradePrompt({ feature, Icon, billingCurrency = "INR" }: { feature: OneFeature; Icon?: LucideIcon; billingCurrency?: "INR" | "USD" }) {
   const f = ONE_FEATURES[feature];
   const one = planById("pro");
-  const monthly = priceFor(one, "month", "INR");
+  const monthly = priceFor(one, "month", billingCurrency);
   return (
     <div role="region" aria-label={f.upgradeTitle} className="rounded-xl border border-line-strong bg-surface px-6 py-12 text-center">
       <span aria-hidden className="mx-auto mb-4 grid h-11 w-11 place-items-center rounded-full bg-sage text-primary">

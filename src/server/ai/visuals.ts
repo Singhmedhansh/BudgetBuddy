@@ -157,17 +157,17 @@ const n = (v: string | number | undefined | null) =>
   v === undefined || v === null ? 0 : Number(v);
 
 function formatter(currency: string) {
-  const full = new Intl.NumberFormat("en-IN", {
+  const full = new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
     style: "currency",
     currency,
     maximumFractionDigits: 0,
   });
-  const compact = new Intl.NumberFormat("en-IN", {
+  const compact = new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
     notation: "compact",
     maximumFractionDigits: 1,
   });
   // Whole rupees are shown whole; an amount with paise keeps them, so the card says exactly what the sentence above it says.
-  const exact = new Intl.NumberFormat("en-IN", {
+  const exact = new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
     style: "currency",
     currency,
     minimumFractionDigits: 2,

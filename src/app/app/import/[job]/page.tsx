@@ -123,7 +123,10 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
                     <td className="py-3 pr-2">
                       <input type="checkbox" name={`include_${i}`} defaultChecked={r.include} aria-label={`Import row ${r.line}: ${r.description}`} className="accent-[var(--primary)]" />
                     </td>
-                    <td className="num whitespace-nowrap py-3 pr-3">{r.date}</td>
+                    <td className="num whitespace-nowrap py-3 pr-3">
+                      {r.date}
+                      {r.alternateDate ? <span className="block text-xs text-warn-text">Other date order: {r.alternateDate}</span> : null}
+                    </td>
                     <td className="py-3 pr-3">
                       {r.description}
                       {r.flag !== "new" ? <span className={`block text-xs ${f.tone}`}>{f.label}</span> : null}

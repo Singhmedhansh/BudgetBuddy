@@ -1,8 +1,9 @@
 import { expect, it, vi } from "vitest";
 
-const { insert, persistPosting } = vi.hoisted(() => ({
+const { insert, persistPosting, profileContext } = vi.hoisted(() => ({
   insert: vi.fn(),
   persistPosting: vi.fn(),
+  profileContext: vi.fn(),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -10,7 +11,7 @@ vi.mock("next/navigation", () => ({
   redirect: (url: string) => { throw new Error(url); },
 }));
 vi.mock("@/server/context", () => ({
-  getContext: async () => ({
+  getContext: async () => profileContext() ?? ({
     space: { id: "space", currency: "INR" },
     profile: { timezone: "Asia/Kolkata" },
     supabase: { from: () => ({ insert }) },
@@ -18,7 +19,27 @@ vi.mock("@/server/context", () => ({
 }));
 vi.mock("@/server/ledger-write", () => ({ persistPosting, friendlyDbError: (message: string) => message }));
 
-import { createAccountAction } from "./actions";
+import { createAccountAction, saveProfileStep } from "./actions";
+
+it("creates a fresh US financial space and persists US profile defaults", async () => {
+  const rpc = vi.fn().mockResolvedValue({ data: { id: "us-space" }, error: null });
+  const update = vi.fn().mockReturnValue({ eq: vi.fn().mockResolvedValue({ error: null }) });
+  profileContext.mockReturnValueOnce({
+    user: { id: "user", email: "qa@example.com" },
+    profile: { country: null, date_format: null, number_format: "en-IN" },
+    space: null,
+    supabase: { rpc, from: () => ({ insert: vi.fn().mockResolvedValue({ error: null }), update }) },
+  });
+  const form = new FormData();
+  for (const [key, value] of Object.entries({ country: "US", currency: "USD", timezone: "America/Phoenix", persona: "professional" })) {
+    form.set(key, value);
+  }
+  await expect(saveProfileStep(undefined, form)).rejects.toThrow("/app/onboarding");
+  expect(rpc).toHaveBeenCalledWith("create_space", expect.objectContaining({ p_currency: "USD" }));
+  expect(update).toHaveBeenCalledWith(expect.objectContaining({
+    country: "US", currency: "USD", timezone: "America/Phoenix", date_format: "mdy", number_format: "en-US",
+  }));
+});
 
 it("anchors an explicitly entered zero balance at the start of the user's local day", async () => {
   vi.useFakeTimers();

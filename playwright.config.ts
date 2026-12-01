@@ -41,6 +41,7 @@ export default defineConfig({
   projects: [
     ...browserMatrix,
     { name: "setup", testMatch: /auth\.setup\.ts/ },
+    { name: "us-onboarding", testMatch: /us-onboarding\.spec\.ts/, use: { ...devices["Desktop Chrome"], ...base } },
     // Real viewport sizes, not iframes.
     { name: "desktop-1440", testMatch: /(flows|journeys|auth|security|responsive|settings|brand|controls|modules|concurrency|statements|ai-live)\.spec\.ts/, use: { ...devices["Desktop Chrome"], ...base, viewport: { width: 1440, height: 900 }, storageState: "e2e/.auth/user.json" }, dependencies: ["setup"] },
     { name: "laptop-1280", testMatch: /responsive\.spec\.ts/, use: { ...devices["Desktop Chrome"], ...base, viewport: { width: 1280, height: 800 }, storageState: "e2e/.auth/user.json" }, dependencies: ["setup"] },

@@ -189,7 +189,8 @@ export async function POST(request: NextRequest) {
         // Start reading their records now: the plan lookup below and the records load run side by side.
         // A general question needs none of their records, so nothing is loaded for it.
         const general = !doc && isGeneralQuestion(question, earlierText(past));
-        const tripBudget = !doc && ctx.space.currency === "INR" ? tripBudgetFromQuestion(question) : undefined;
+        const tripCurrency = ctx.space.currency;
+        const tripBudget = !doc && (tripCurrency === "INR" || tripCurrency === "USD") ? tripBudgetFromQuestion(question, tripCurrency) : undefined;
         const usesTool = intent && intent.kind !== "answer" && intent.kind !== "draft_transaction";
         const classify = intent?.kind === "answer" && isIntentFallbackCandidate(question);
         const factsNow = general || tripBudget || usesTool || classify ? null : loadFacts(ctx);

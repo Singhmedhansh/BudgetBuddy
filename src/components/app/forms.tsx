@@ -5,7 +5,7 @@ import { LARGE_TRANSACTION_AMOUNT } from "@/domain/money";
 import { DateField } from "@/components/ui/DateField";
 import { Select } from "@/components/ui/Select";
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useState, useSyncExternalStore } from "react";
 import {
   createAccountAction,
   createBudgetAction,
@@ -16,15 +16,26 @@ import {
 } from "@/app/app/actions";
 import { renameAccountAction, updateBudgetAction } from "@/app/app/manage-actions";
 import { Field, FormMessage, SubmitButton } from "@/components/auth/fields";
-import { CURRENCIES, COMMON_TIMEZONES } from "@/config/categories";
+import { CURRENCIES, COMMON_TIMEZONES, suggestedTimezone } from "@/config/categories";
+import { COUNTRIES } from "@/config/profile-options";
 import { ACCOUNT_TYPE_LABEL, type AccountType } from "@/server/types";
 import { ChoiceGroup, SelectField } from "./controls";
 
 type Act = (prev: ActionState | undefined, form: FormData) => Promise<ActionState>;
 const useAct = (a: Act) => useActionState<ActionState | undefined, FormData>(a, undefined);
 
-export function ProfileStepForm({ defaults }: { defaults: { currency: string; timezone: string } }) {
+const subscribeToBrowserDefaults = () => () => {};
+const browserLocale = () => navigator.language;
+const browserTimezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+const noBrowserDefault = () => "";
+
+export function ProfileStepForm({ defaults }: { defaults: { currency: string; timezone: string; country?: string | null } }) {
   const [s, action] = useAct(saveProfileStep);
+  const locale = useSyncExternalStore(subscribeToBrowserDefaults, browserLocale, noBrowserDefault);
+  const timezone = useSyncExternalStore(subscribeToBrowserDefaults, browserTimezone, noBrowserDefault);
+  const browserCountry = locale.split("-").slice(1).find((part) => /^[A-Z]{2}$/.test(part));
+  const detectedTimezone = suggestedTimezone(timezone);
+  const country = defaults.country ?? (detectedTimezone === "Asia/Kolkata" ? "IN" : COUNTRIES.find((entry) => entry.code === browserCountry)?.code ?? "IN");
   const fe = s?.fieldErrors ?? {};
   return (
     <form action={action} className="space-y-6" noValidate>
@@ -36,14 +47,15 @@ export function ProfileStepForm({ defaults }: { defaults: { currency: string; ti
         error={fe.persona}
         options={[
           { value: "student", label: "Student", description: "An allowance or stipend, food, transport and college costs." },
-          { value: "professional", label: "Working professional", description: "Salary, rent, EMIs, cards and subscriptions." },
+          { value: "professional", label: "Working professional", description: "Salary, rent, loan payments, cards and subscriptions." },
           { value: "household", label: "Couple or family", description: "Shared bills and goals for a household." },
           { value: "other", label: "Something else", description: "Start with general categories." },
         ]}
       />
       <p className="-mt-3 text-xs text-muted">This only picks your starting categories. You can change them any time and nothing is locked.</p>
-      <SelectField label="Currency" name="currency" defaultValue={s?.values?.currency ?? defaults.currency} options={CURRENCIES.map((c) => ({ value: c.code, label: c.label }))} error={fe.currency} />
-      <SelectField label="Timezone" name="timezone" defaultValue={s?.values?.timezone ?? defaults.timezone} options={COMMON_TIMEZONES.map((z) => ({ value: z, label: z.replace("_", " ") }))} error={fe.timezone} />
+      <SelectField label="Country" name="country" defaultValue={s?.values?.country ?? country} options={COUNTRIES.map((entry) => ({ value: entry.code, label: entry.name }))} error={fe.country} />
+      <SelectField label="Currency" name="currency" defaultValue={s?.values?.currency ?? (country === "US" ? "USD" : defaults.currency)} options={CURRENCIES.map((c) => ({ value: c.code, label: c.label }))} error={fe.currency} />
+      <SelectField label="Timezone" name="timezone" defaultValue={s?.values?.timezone ?? detectedTimezone ?? defaults.timezone} options={COMMON_TIMEZONES.map((z) => ({ value: z, label: z.replaceAll("_", " ") }))} error={fe.timezone} />
       <SubmitButton pendingLabel="Saving">Continue</SubmitButton>
     </form>
   );
@@ -60,7 +72,7 @@ export function AccountForm({ mode, currency, cancelHref }: { mode: "onboarding"
   return (
     <form action={action} className="space-y-5" noValidate>
       <FormMessage error={s?.error} />
-      <Field label="Account name" name="name" defaultValue={s?.values?.name} error={fe.name} hint="For example, HDFC Savings Account or ICICI Spending Account." />
+      <Field label="Account name" name="name" defaultValue={s?.values?.name} error={fe.name} hint="For example, Everyday checking or Emergency savings." />
       {mode === "page" ? <div>
         <label className="mb-1.5 block text-sm font-medium" htmlFor="acct-type">
           Account type

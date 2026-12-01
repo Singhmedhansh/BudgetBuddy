@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { FinnWorkspace } from "@/components/app/FinnWorkspace";
+import { formatInstant } from "@/lib/format-prefs";
 import { PageHeader } from "@/components/app/ui";
 import { BRAND } from "@/config/brand";
 import type { PlanId } from "@/config/plans";
@@ -20,7 +21,7 @@ import {
 export const metadata: Metadata = { title: "Finn" };
 
 const money = (v: string, cur: string) =>
-  new Intl.NumberFormat("en-IN", {
+  new Intl.NumberFormat(cur === "INR" ? "en-IN" : "en-US", {
     style: "currency",
     currency: cur,
     maximumFractionDigits: 0,
@@ -77,7 +78,7 @@ export default async function AssistantPage({
           nextBill
             ? {
                 label: `Next: ${nextBill.name}`,
-                value: `${money(nextBill.amount, cur)} on ${new Date(nextBill.due).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`,
+                value: `${money(nextBill.amount, cur)} on ${formatInstant(new Date(`${nextBill.due}T00:00:00Z`), "UTC")}`,
               }
             : { label: "Net worth", value: money(facts.netWorth, cur) },
         ]
@@ -103,7 +104,7 @@ export default async function AssistantPage({
         available={status.available}
         unavailableMessage={MESSAGES.disabled}
         name={name}
-        starters={starters(facts)}
+        starters={starters(facts, cur)}
         snapshot={snapshot}
         insights={facts ? insightsFrom(facts) : []}
         settings={settings}

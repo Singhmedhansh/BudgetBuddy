@@ -23,8 +23,23 @@ export function starterCategories(persona: Persona): { name: string; kind: "expe
 
 export const COMMON_TIMEZONES = [
   "Asia/Kolkata", "Asia/Dubai", "Asia/Singapore", "Asia/Tokyo", "Europe/London", "Europe/Berlin",
-  "America/New_York", "America/Chicago", "America/Los_Angeles", "Australia/Sydney", "UTC",
+  "America/New_York", "America/Chicago", "America/Denver", "America/Phoenix", "America/Los_Angeles",
+  "America/Anchorage", "Pacific/Honolulu", "Australia/Sydney", "UTC",
 ];
+
+const TIMEZONE_ALIASES: Record<string, string> = {
+  "Asia/Calcutta": "Asia/Kolkata",
+  "America/Detroit": "America/New_York",
+  "America/Indiana/Indianapolis": "America/New_York",
+  "America/Indianapolis": "America/New_York",
+  "America/Boise": "America/Denver",
+  "America/Juneau": "America/Anchorage",
+};
+
+export function suggestedTimezone(timezone: string): string | undefined {
+  const canonical = TIMEZONE_ALIASES[timezone] ?? timezone;
+  return COMMON_TIMEZONES.includes(canonical) ? canonical : undefined;
+}
 
 export const CURRENCIES = [
   { code: "INR", label: "Indian rupee (INR)" },

@@ -9,7 +9,7 @@ export default async function TripPlannerPage({ searchParams }: { searchParams: 
   return (
     <div className="max-w-xl">
       <PageHeader back={{ href: "/app/assistant" }} title="Trip budget" />
-      {space.currency === "INR" ? <TripBudget initialTotal={(typeof budget === "string" ? tripBudgetAmount(budget) : undefined) ?? 5000} /> : <p>The trip planner is available in INR spaces.</p>}
+      <TripBudget currency={space.currency} initialTotal={(typeof budget === "string" ? tripBudgetAmount(budget) : undefined) ?? (space.currency === "INR" ? 5000 : 500)} />
     </div>
   );
 }

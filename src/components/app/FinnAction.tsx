@@ -181,7 +181,7 @@ export function ActionCard({ action: initial }: { action: FinnAction }) {
       const from = options.accounts.find((a) => a.id === form.get("from"));
       const to = options.accounts.find((a) => a.id === form.get("to"));
       if (!Number.isFinite(amount) || amount <= 0 || !from || !to || from.id === to.id) { setState({ kind: "error", message: "Choose two different accounts and a valid amount." }); return; }
-      setAction({ ...action, amount, amountDisplay: new Intl.NumberFormat("en-IN", { style: "currency", currency: options.currency, maximumFractionDigits: 2 }).format(amount), date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : action.date, fromAccountId: from.id, fromAccountName: from.name, toAccountId: to.id, toAccountName: to.name });
+      setAction({ ...action, amount, amountDisplay: new Intl.NumberFormat(options.currency === "INR" ? "en-IN" : "en-US", { style: "currency", currency: options.currency, maximumFractionDigits: 2 }).format(amount), date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : action.date, fromAccountId: from.id, fromAccountName: from.name, toAccountId: to.id, toAccountName: to.name });
       setState({ kind: "idle" });
       return;
     }
@@ -191,7 +191,7 @@ export function ActionCard({ action: initial }: { action: FinnAction }) {
     setAction({
       ...action,
       amount: Math.round(amount * 100) / 100,
-      amountDisplay: new Intl.NumberFormat("en-IN", {
+      amountDisplay: new Intl.NumberFormat(options.currency === "INR" ? "en-IN" : "en-US", {
         style: "currency",
         currency: options.currency,
         maximumFractionDigits: 2,

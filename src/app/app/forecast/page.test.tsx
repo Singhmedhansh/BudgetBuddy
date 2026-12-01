@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 let entitlementRow: Record<string, unknown> | null = null;
+let country = "IN";
 const forecastBasis = vi.fn(async () => {
   throw new Error("SENTINEL: the forecast was computed");
 });
@@ -9,6 +10,7 @@ vi.mock("@/server/forecast", () => ({ forecastBasis: (...a: unknown[]) => (forec
 vi.mock("@/server/context", () => ({
   requireSpace: async () => ({
     space: { id: "s1", currency: "INR" },
+    profile: { country },
     supabase: { from: () => ({ select: () => ({ maybeSingle: async () => ({ data: entitlementRow }) }) }) },
   }),
 }));
@@ -23,6 +25,7 @@ describe("the forecast is a FinTrack One feature, decided on the server", () => 
   beforeEach(() => {
     forecastBasis.mockClear();
     entitlementRow = null;
+    country = "IN";
   });
 
   it("a Free person gets an invitation to upgrade (not an error), and none of their figures are read", async () => {
@@ -33,6 +36,11 @@ describe("the forecast is a FinTrack One feature, decided on the server", () => 
     expect(html).toContain('href="/app"'); // the way back stays open
     expect(html).not.toMatch(/error|something went wrong|forbidden|not allowed/i);
     expect(forecastBasis).not.toHaveBeenCalled();
+  });
+
+  it("shows the US subscription price based on billing country", async () => {
+    country = "US";
+    expect(await render()).toContain("$2.99 a month");
   });
 
   it.each([

@@ -180,7 +180,7 @@ export function CheckoutPanel({ razorpay, paypal, paypalTrial, defaultProvider, 
   }
 
   if (available.length === 0) return <p className="text-sm text-muted">Payments are not switched on yet. Your Free plan keeps working in the meantime.</p>;
-  const firstCharge = new Date(openedAt + days * 86_400_000).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  const firstCharge = new Date(openedAt + days * 86_400_000).toLocaleDateString(provider === "razorpay" ? "en-IN" : "en-US", { day: "numeric", month: "short", year: "numeric" });
   const dueToday = trialHere ? "Free" : price;
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">

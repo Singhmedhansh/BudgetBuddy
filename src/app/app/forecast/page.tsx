@@ -27,7 +27,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
     return (
       <>
         <PageHeader title="Forecast" description="An estimate of your cash balance for the next 30 to 90 days." />
-        <UpgradePrompt feature="forecast" Icon={LineChart} />
+        <UpgradePrompt feature="forecast" Icon={LineChart} billingCurrency={(ctx.profile?.country ? ctx.profile.country === "IN" : ctx.space.currency === "INR") ? "INR" : "USD"} />
       </>
     );
   }

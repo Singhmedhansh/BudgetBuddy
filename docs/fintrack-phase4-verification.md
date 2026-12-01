@@ -74,3 +74,8 @@ An explicit zero was treated like an omitted opening balance, so the account was
 | Monitoring | Mocked Finn demo alert checks passed | Verify Sentry event and notification delivery in a configured test environment |
 
 Production deployment remains with Claude Code. The connected Supabase account exposes the production FinTrack project and a separate unrelated project. The latter was not used for FinTrack testing. No isolated FinTrack project or provider sandbox was confirmed.
+
+### Owner update
+
+- Email: the owner confirmed that FinTrack emails are being delivered to their inbox. Which flows were exercised (signup, recovery, magic link, contact) and whether each link was redeemed has not been recorded.
+- Payments: the owner will test these. Pending.

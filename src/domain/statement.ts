@@ -22,6 +22,7 @@ export interface Mapping {
 export interface ParsedRow {
   line: number;
   date: string; // YYYY-MM-DD
+  alternateDate?: string;
   description: string;
   /** Minor units; positive = money in, negative = money out. */
   amount: number;
@@ -121,7 +122,7 @@ export function parseStatementRows(
   rows: string[][],
   headerRow: number,
   mapping: Mapping,
-  opts: { currency: string; dateOrder: DateOrder },
+  opts: { currency: string; dateOrder: DateOrder; latestDate?: string },
 ): { rows: ParsedRow[]; problems: RowProblem[] } {
   const out: ParsedRow[] = [];
   const problems: RowProblem[] = [];
@@ -131,6 +132,10 @@ export function parseStatementRows(
     const date = parseStatementDate(r[mapping.date] ?? "", opts.dateOrder);
     if (!date) {
       problems.push({ line, reason: `Could not read the date "${(r[mapping.date] ?? "").slice(0, 30)}".` });
+      continue;
+    }
+    if (opts.latestDate && date > opts.latestDate) {
+      problems.push({ line, reason: "The date is in the future. Check the selected date order." });
       continue;
     }
     let amount: number | null;
@@ -160,7 +165,8 @@ export function parseStatementRows(
       problems.push({ line, reason: "The description is empty." });
       continue;
     }
-    out.push({ line, date, description: description.slice(0, 200), amount });
+    const alternateDate = parseStatementDate(r[mapping.date] ?? "", opts.dateOrder === "dmy" ? "mdy" : "dmy");
+    out.push({ line, date, description: description.slice(0, 200), amount, ...(alternateDate && alternateDate !== date ? { alternateDate } : {}) });
   }
   return { rows: out, problems };
 }

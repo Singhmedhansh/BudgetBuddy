@@ -2,6 +2,16 @@ import { describe, expect, it } from "vitest";
 import { CsvError, parseCsv, safeCell, toCsv } from "./csv";
 import { detectMapping, fingerprints, parseStatementAmount, parseStatementDate, parseStatementRows } from "./statement";
 
+it("flags a second interpretation for ambiguous CSV dates and excludes future rows", () => {
+  const table = [["Date", "Description", "Amount"], ["11/05/2026", "Coffee", "-5"], ["12/01/2026", "Future row", "-5"]];
+  const detected = detectMapping(table)!;
+  const result = parseStatementRows(table, detected.headerRow, detected.mapping, {
+    currency: "USD", dateOrder: "mdy", latestDate: "2026-11-30",
+  });
+  expect(result.rows).toMatchObject([{ date: "2026-11-05", alternateDate: "2026-05-11" }]);
+  expect(result.problems).toMatchObject([{ line: 3, reason: expect.stringContaining("future") }]);
+});
+
 describe("parseCsv", () => {
   it("handles quotes, escaped quotes, embedded commas and newlines, CRLF and BOM", () => {
     const text = '﻿Date,Description,Amount\r\n01/11/2026,"Cafe, Bandra",-250.00\r\n02/11/2026,"He said ""hi""\nthere",100\r\n';

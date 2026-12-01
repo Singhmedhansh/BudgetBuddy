@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ImportForm } from "@/components/app/ImportForm";
+import { regionalFormats } from "@/config/profile-options";
 import { EmptyState, formatDate, PageHeader } from "@/components/app/ui";
 import { requireSpace } from "@/server/context";
 import { listAccounts } from "@/server/queries";
@@ -9,6 +10,7 @@ export const metadata: Metadata = { title: "Import and export" };
 
 export default async function ImportPage() {
   const ctx = await requireSpace();
+  const dateFormat = ctx.profile.date_format ?? regionalFormats(ctx.profile.country, ctx.space.currency).dateFormat;
   const [accounts, { data: jobs }] = await Promise.all([
     listAccounts(ctx),
     ctx.supabase.from("import_jobs").select("id,filename,status,created_at,summary").eq("space_id", ctx.space.id).order("created_at", { ascending: false }).limit(8),
@@ -24,7 +26,7 @@ export default async function ImportPage() {
           {accounts.length === 0 ? (
             <EmptyState title="Add an account first" body="A statement is imported into one of your accounts." action={{ href: "/app/accounts/new", label: "Add an account" }} />
           ) : (
-            <ImportForm accounts={accounts} />
+            <ImportForm accounts={accounts} dateOrder={dateFormat === "mdy" ? "mdy" : "dmy"} />
           )}
         </section>
 

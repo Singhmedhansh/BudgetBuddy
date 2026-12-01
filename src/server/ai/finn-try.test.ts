@@ -30,6 +30,12 @@ describe("Try Finn on the home page", () => {
     expect(writeTryCookie({ used: 1, claimed: 0, id })!.value.split(".")[2]).toBe(id);
   });
 
+  it("uses US dollars and Western grouping for US demo visitors", async () => {
+    expect(await demoReply("123456 on groceries", TODAY, "US")).toMatchObject({
+      kind: "record", rows: [{ amount: "$123,456" }],
+    });
+  });
+
   it("adds unclaimed tries to the account once, then marks them claimed", async () => {
     const calls: string[] = [];
     const args: Record<string, unknown>[] = [];

@@ -30,9 +30,9 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
       {step === 1 ? (
         <>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight">Welcome to FinTrack</h1>
-          <p className="mt-2 text-sm leading-relaxed text-muted">Choose your account currency and timezone. We’ll also set up categories based on how you use FinTrack.</p>
+          <p className="mt-2 text-sm leading-relaxed text-muted">Choose your country, account currency, and timezone. Your starting categories depend on how you use FinTrack.</p>
           <div className="mt-8">
-            <ProfileStepForm defaults={{ currency: profile.currency, timezone: profile.timezone }} />
+            <ProfileStepForm defaults={{ currency: profile.currency, timezone: profile.timezone, country: profile.country }} />
           </div>
         </>
       ) : null}

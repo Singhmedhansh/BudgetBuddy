@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { COMMON_TIMEZONES, starterCategories, type Persona } from "@/config/categories";
+import { COUNTRIES, regionalFormats } from "@/config/profile-options";
 import { adjustmentPosting, expensePosting, incomePosting, transferPosting } from "@/domain/ledger";
 import { MAX_TRANSACTION_AMOUNT, MoneyError, isSupportedCurrency, minorUnitExponent, parseAmount } from "@/domain/money";
 import { localDate, startOfLocalDay, occurredAtForDate } from "@/domain/period";
@@ -53,11 +54,14 @@ async function saveProfileStepImpl(_: ActionState | undefined, form: FormData): 
     .object({
       persona: z.enum(["student", "professional", "household", "other"], { message: "Choose the option that fits you best." }),
       currency: z.string().refine(isSupportedCurrency, "Choose a currency from the list."),
+      country: z.string().refine((code) => COUNTRIES.some((entry) => entry.code === code), "Choose a country from the list.").optional(),
       timezone: z.string().refine((tz) => COMMON_TIMEZONES.includes(tz) && validTimezone(tz), "Choose a timezone from the list."),
     })
     .safeParse(Object.fromEntries(form));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
   const { persona, currency, timezone } = parsed.data;
+  const country = parsed.data.country ?? profile.country;
+  const formats = regionalFormats(country, currency);
 
   let spaceId = space?.id;
   if (!spaceId) {
@@ -74,7 +78,12 @@ async function saveProfileStepImpl(_: ActionState | undefined, form: FormData): 
       .insert(starterCategories(persona as Persona).map((c) => ({ ...c, space_id: spaceId })));
     if (catErr) return { error: friendlyDbError(catErr.message) };
   }
-  const { error } = await supabase.from("profiles").update({ persona, currency, timezone, updated_at: new Date().toISOString() }).eq("user_id", user.id);
+  const { error } = await supabase.from("profiles").update({
+    persona, currency, timezone, country,
+    date_format: profile.date_format ?? formats.dateFormat,
+    number_format: profile.country ? profile.number_format ?? formats.numberLocale : formats.numberLocale,
+    updated_at: new Date().toISOString(),
+  }).eq("user_id", user.id);
   if (error) return { error: friendlyDbError(error.message) };
   redirect("/app/onboarding");
 }

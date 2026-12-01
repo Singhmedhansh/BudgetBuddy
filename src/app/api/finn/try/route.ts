@@ -3,6 +3,7 @@ import { z } from "zod";
 import { allowTry, demoReply, FINN_TRIES, newTryId, readTryCookie, TRY_COOKIE, writeTryCookie } from "@/server/ai/finn-try";
 import { sameOrigin } from "@/server/payments/http";
 import { createClient } from "@/lib/supabase/server";
+import { localDate } from "@/domain/period";
 
 /**
  * Try Finn from the home page, without an account: FINN_TRIES messages per browser, then the visitor is asked to sign up.
@@ -24,9 +25,9 @@ export async function POST(request: NextRequest) {
   // Counted in the database (per address, per cookie, whole site), so a restart or a second server cannot reset it. Fails closed.
   if (!(await allowTry(ip, cookieId))) return NextResponse.json({ limit: true, left: 0 });
 
-  const now = new Date();
-  const ist = new Date(now.getTime() + 330 * 60_000); // the home page speaks to India first; the date only labels "Today"
-  const reply = await demoReply(body.data.message, { year: ist.getUTCFullYear(), month: ist.getUTCMonth() + 1, day: ist.getUTCDate() });
+  const region = request.headers.get("x-vercel-ip-country") === "US" ? "US" : "IN";
+  const today = localDate(new Date(), region === "US" ? "America/New_York" : "Asia/Kolkata");
+  const reply = await demoReply(body.data.message, today, region);
   if (reply.kind === "unavailable") {
     if (process.env.SENTRY_DSN?.trim()) {
       after(async () => {

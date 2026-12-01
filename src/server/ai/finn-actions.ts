@@ -217,7 +217,7 @@ export async function proposeAction(
     };
   }
   const cur = ctx.space.currency;
-  const fmt = new Intl.NumberFormat("en-IN", {
+  const fmt = new Intl.NumberFormat(cur === "INR" ? "en-IN" : "en-US", {
     style: "currency",
     currency: cur,
     maximumFractionDigits: 2,
@@ -232,7 +232,7 @@ export async function proposeAction(
       const amount = actionAmount(q);
       const found = repayment ? repaymentAccounts(q, accounts) : transferAccounts(q, accounts);
       if (found && "ask" in found) return { text: found.ask, visuals: [] };
-      if (!amount || !found) return { text: "Tell me the amount and two different accounts, for example: transfer 100 from HDFC Savings to SBI Savings.", visuals: [] };
+      if (!amount || !found) return { text: "Tell me the amount and two different accounts, for example: transfer 100 from Everyday Checking to Emergency Savings.", visuals: [] };
       const date = localDate(now, ctx.profile.timezone);
       const action: FinnAction = { kind: "transfer", amount, amountDisplay: fmt.format(amount), fromAccountId: found.from.id, fromAccountName: found.from.name, toAccountId: found.to.id, toAccountName: found.to.name, date: readDate(q, date).date, clientKey: randomUUID() };
       return { text: "Here is the transfer to record. Nothing is saved until you confirm.", visuals: [{ type: "action", action }] };

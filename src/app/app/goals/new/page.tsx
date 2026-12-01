@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Create goal" };
 export default async function NewGoalPage({ searchParams }: { searchParams: Promise<{ trip?: string; target?: string }> }) {
   const ctx = await requireSpace();
   const { trip, target } = await searchParams;
-  const amount = ctx.space.currency === "INR" && typeof target === "string" ? tripBudgetAmount(target) : undefined;
+  const amount = typeof target === "string" ? tripBudgetAmount(target) : undefined;
   const preset = amount && typeof trip === "string" ? { name: trip.trim().slice(0, 60) || "Trip", target: String(amount) } : undefined;
   return (
     <div className="max-w-lg">

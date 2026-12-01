@@ -17,7 +17,7 @@ export interface Starter {
 }
 
 /** Questions worth asking right now, chosen from what the person actually has recorded. Pure, so it is tested. */
-export function starters(f: Facts | null): Starter[] {
+export function starters(f: Facts | null, currency = f?.space.currency ?? "INR"): Starter[] {
   const out: Starter[] = [
     { text: "How much did I spend this month?", kind: "spend" },
   ];
@@ -61,7 +61,7 @@ export function starters(f: Facts | null): Starter[] {
   });
   out.push({ text: "How big should my emergency fund be?", kind: "learn" });
   out.push({
-    text: "What would the EMI be on a 5 lakh loan at 10% for 3 years?",
+    text: currency === "INR" ? "What would the EMI be on a 5 lakh loan at 10% for 3 years?" : "What is the monthly payment on a 5,000 loan at 10% for 3 years?",
     kind: "learn",
   });
   out.push({ text: "What is my net worth right now?", kind: "worth" });
