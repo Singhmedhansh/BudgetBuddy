@@ -1,12 +1,17 @@
 "use client";
 
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useAnchoredPosition, useDismiss } from "./popover";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const SundayFirstCalendar = createContext(false);
+
+export function CalendarWeekStart({ sundayFirst, children }: { sundayFirst: boolean; children: ReactNode }) {
+  return <SundayFirstCalendar.Provider value={sundayFirst}>{children}</SundayFirstCalendar.Provider>;
+}
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -57,6 +62,8 @@ export function DateField({
   size?: "md" | "sm";
   className?: string;
 }) {
+  const sundayFirst = useContext(SundayFirstCalendar);
+  const weekOffset = sundayFirst ? 0 : 6;
   const auto = useId();
   const triggerId = id ?? auto;
   const [value, setValue] = useState(parse(defaultValue) ? (defaultValue as string) : "");
@@ -130,8 +137,8 @@ export function DateField({
     else if (key === "ArrowRight") next = addDays(cur, 1);
     else if (key === "ArrowUp") next = addDays(cur, -7);
     else if (key === "ArrowDown") next = addDays(cur, 7);
-    else if (key === "Home") next = addDays(cur, -((cur.getDay() + 6) % 7));
-    else if (key === "End") next = addDays(cur, 6 - ((cur.getDay() + 6) % 7));
+    else if (key === "Home") next = addDays(cur, -((cur.getDay() + weekOffset) % 7));
+    else if (key === "End") next = addDays(cur, 6 - ((cur.getDay() + weekOffset) % 7));
     else if (key === "PageUp") next = new Date(cur.getFullYear(), cur.getMonth() - (e.shiftKey ? 12 : 1), cur.getDate());
     else if (key === "PageDown") next = new Date(cur.getFullYear(), cur.getMonth() + (e.shiftKey ? 12 : 1), cur.getDate());
     if (next) {
@@ -155,7 +162,7 @@ export function DateField({
 
   const y = view.getFullYear();
   const m = view.getMonth();
-  const lead = (new Date(y, m, 1).getDay() + 6) % 7;
+  const lead = (new Date(y, m, 1).getDay() + weekOffset) % 7;
   const cells = Array.from({ length: 42 }, (_, i) => new Date(y, m, 1 - lead + i));
   const monthStart = iso(new Date(y, m, 1));
   const monthEnd = iso(new Date(y, m + 1, 0));
@@ -200,7 +207,7 @@ export function DateField({
               {mode === "days" ? (
                 <div role="grid" aria-label={`${MONTHS[m]} ${y}`} onKeyDown={onGridKey} className="mt-2">
                   <div role="row" className="grid grid-cols-7 text-center text-xs text-muted">
-                    {WEEK.map((w) => (
+                    {(sundayFirst ? ["Sun", ...WEEK.slice(0, 6)] : WEEK).map((w) => (
                       <span key={w} role="columnheader" aria-label={w} className="py-1.5 font-medium">
                         {w.slice(0, 2)}
                       </span>

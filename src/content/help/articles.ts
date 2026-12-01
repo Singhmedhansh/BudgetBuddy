@@ -194,12 +194,12 @@ export const ARTICLES: Article[] = [
     destination: { label: "Add an account", href: "/app/accounts/new" },
     related: ["balances-explained", "transfers-and-card-repayments", "debt-payoff"],
     body: [
-      { t: "steps", items: ["Open [Accounts](/app/accounts) and choose Add account.", "Name it the way you think of it (\"HDFC salary\", \"Paytm wallet\").", "Choose a type: Savings, Current, Cash, Wallet, Credit card or Other liability.", "Enter the balance as it is today. For a credit card or loan, enter the amount you owe as a positive number."] },
+      { t: "steps", items: ["Open [Accounts](/app/accounts) and choose Add account.", "Name it the way you think of it (\"HDFC salary\", \"Paytm wallet\").", "Choose a type such as Savings, Checking / current account, Cash, Wallet, Credit card or Loan.", "Enter the balance as it is today. For a credit card or loan, enter the amount you owe as a positive number."] },
       {
         t: "list",
         items: [
           "Savings, Current, Cash and Wallet are money you hold. They add to your net worth and to the cash the forecast starts from.",
-          "Credit card and Other liability are money you owe. They reduce your net worth and appear in the debt payoff planner.",
+          "Credit cards, loans and other liabilities are money you owe. They reduce your net worth and appear in the debt payoff planner.",
           "The type matters for totals: paying a card from your bank is a transfer, not spending, only if the card is set up as a Credit card account.",
         ],
       },
@@ -269,7 +269,7 @@ export const ARTICLES: Article[] = [
     related: ["record-a-transaction", "balances-explained"],
     body: [
       { t: "p", text: "FinTrack is a ledger: like an accountant's books, a recorded entry is never erased or changed. A mistake is corrected with a reversal, so every past report can always be explained." },
-      { t: "steps", items: ["Open [Transactions](/app/transactions).", "Choose Reverse next to the transaction, then confirm.", "Record the correct transaction, if there is one."] },
+      { t: "steps", items: ["Open [Transactions](/app/transactions). Search by merchant, note, or exact amount. For example, searching 250.50 can find a 250.50 payment.", "Choose Reverse next to the transaction, then confirm.", "Record the correct transaction, if there is one. The reversal shows the original merchant or note so you can find the pair."] },
       { t: "list", items: ["The original stays in the list marked Reversed, and a reversal entry with the same date offsets it exactly, so the month it was recorded in is the one corrected.", "Balances, budgets, analytics and the forecast are corrected straight away.", "A transaction can be reversed once. Undo on a card Finn added does the same thing.", "To fix a wrong amount, date, account or category, choose Edit. FinTrack reverses the entry and adds the corrected one together."] },
     ],
   },
@@ -391,16 +391,17 @@ export const ARTICLES: Article[] = [
     slug: "bills-and-subscriptions",
     title: "Bills and subscriptions",
     category: "planning",
-    summary: "Track what falls due, mark it paid in one tap, and see what your subscriptions cost each month and year.",
+    summary: "Track what falls due, record what you paid and when, and see what your subscriptions cost each month and year.",
     keywords: ["bill", "bills", "rent", "subscription", "subscriptions", "netflix", "renewal", "recurring", "due date", "reminder", "paid", "overdue", "cancel subscription"],
     destination: { label: "Add a bill", href: "/app/bills/new" },
     related: ["financial-calendar", "expected-income", "forecast-explained"],
     body: [
-      { t: "steps", items: ["Open [Bills](/app/bills) or [Subscriptions](/app/subscriptions). On an empty list, pick a starter such as Rent or Netflix to fill in the form, or add your own.", "Set the amount, how often it repeats, the first due date, the account it is paid from and a category.", "When you pay it, choose Mark paid. FinTrack records the expense from that account and ticks off that due date."] },
+      { t: "steps", items: ["Open [Bills](/app/bills) or [Subscriptions](/app/subscriptions). On an empty list, pick a starter such as Rent or Netflix to fill in the form, or add your own.", "Set the amount, how often it repeats, the first due date, the account it is paid from and a category.", "Choose Mark paid, enter the payment date and actual amount, then choose Record payment. FinTrack posts the expense and marks that due date as paid."] },
       {
         t: "list",
         items: [
           "Each due date can be marked paid once, so a payment cannot be recorded twice.",
+          "If you scheduled 1,200 for electricity and paid 1,150 on the 4th, record 1,150 and the 4th. The next scheduled bill still uses 1,200.",
           "A monthly item due on the 31st falls on the last day of shorter months.",
           "Overdue: the due date has passed without being marked paid. Due soon: within your reminder days.",
           "Everything due in the next 30 days, and anything overdue, appears under Coming up on your dashboard and on the [calendar](/app/calendar).",
@@ -446,7 +447,7 @@ export const ARTICLES: Article[] = [
     destination: { label: "Open Loans and debt", href: "/app/debt" },
     related: ["transfers-and-card-repayments", "add-an-account"],
     body: [
-      { t: "steps", items: ["Add each credit card or loan as an account of type Credit card or Other liability, with the amount you owe.", "Open [Loans and debt](/app/debt) and enter each one's yearly interest rate, minimum payment and due day.", "Enter how much you can pay in total each month to compare the plans."] },
+      { t: "steps", items: ["Add a Credit card or Loan account and enter the amount you owe.", "Open [Loans and debt](/app/debt) and enter each one's yearly interest rate, minimum payment and due day.", "Enter how much you can pay in total each month to compare the plans."] },
       {
         t: "list",
         items: [

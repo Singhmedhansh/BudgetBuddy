@@ -126,6 +126,7 @@ test.describe.serial("Subscriptions, expected income and debt terms", () => {
     await addRecurring(page, "subscriptions", sub, "199");
 
     await page.getByRole("button", { name: `Mark paid: ${sub}` }).click();
+    await page.getByRole("button", { name: "Record payment", exact: true }).click();
     await expect(page).toHaveURL(/settled=1/);
     expect(await raw(acct)).toBe(before - 19_900);
 

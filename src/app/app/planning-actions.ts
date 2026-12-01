@@ -206,15 +206,25 @@ export async function createRecurringAction(_: PlanState | undefined, form: Form
 
 /** Mark one due date paid (bill/subscription) or received (income): posts the real transaction. */
 export async function settleItemAction(form: FormData) {
-  const { supabase, profile } = await requireSpace();
-  const p = z.object({ id: z.string().uuid(), due: dateStr, kind: z.enum(["bill", "subscription", "income"]) }).safeParse(Object.fromEntries(form));
-  if (!p.success) redirect("/app/bills");
-  const [y, m, d] = todayFor({ profile }).split("-").map(Number);
-  const paidOn = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  const { supabase, profile, space } = await requireSpace();
+  const kind = z.enum(["bill", "subscription", "income"]).safeParse(form.get("kind"));
+  if (!kind.success) redirect("/app/bills");
+  const base = KIND_PATH[kind.data];
+  const p = z.object({ id: z.string().uuid(), due: dateStr, paidOn: dateStr.optional(), amount: z.string().optional() }).safeParse(Object.fromEntries(form));
+  if (!p.success) redirect(`${base}?error=${encodeURIComponent("Enter a valid payment date and amount.")}`);
+  const today = todayFor({ profile });
+  const paidOn = p.data.paidOn ?? today;
+  if (paidOn > today) redirect(`${base}?error=${encodeURIComponent("Choose today or an earlier payment date.")}`);
+  if (p.data.amount !== undefined) {
+    const { data: item } = await supabase.from("recurring_items").select("id").eq("id", p.data.id).eq("space_id", space.id).eq("kind", kind.data).maybeSingle();
+    if (!item) redirect(`${base}?error=${encodeURIComponent("That payment was not found in this space.")}`);
+  }
+  const paid = p.data.amount === undefined ? undefined : money(p.data.amount, space.currency, "amount");
+  if (paid && paid.value === undefined) redirect(`${base}?error=${encodeURIComponent(paid.errors?.amount ?? "Enter a valid amount.")}`);
+  const [y, m, d] = paidOn.split("-").map(Number);
   const occurredAt = occurredAtForDate(y, m, d, profile.timezone);
-  const { error } = await supabase.rpc("settle_recurring_item", { p_item: p.data.id, p_due: p.data.due, p_paid_on: paidOn, p_occurred_at: occurredAt.toISOString() });
+  const { error } = await supabase.rpc("settle_recurring_item", { p_item: p.data.id, p_due: p.data.due, p_paid_on: paidOn, p_occurred_at: occurredAt.toISOString(), ...(paid?.value === undefined ? {} : { p_amount: paid.value }) });
   revalidatePath("/app", "layout");
-  const base = KIND_PATH[p.data.kind];
   const msg = error
     ? error.message.includes("already_settled")
       ? "That one was already marked done."

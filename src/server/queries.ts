@@ -2,6 +2,7 @@ import type { Posting } from "@/domain/ledger";
 import type { MerchantTxn } from "@/domain/analytics";
 import { budgetStatus, alertLevel, carriedIn, type BudgetStatus, type AlertLevel } from "@/domain/budget";
 import { localDate, monthRange } from "@/domain/period";
+import { parseAmount } from "@/domain/money";
 import { nameMatches } from "@/lib/text";
 import { requireSpace } from "./context";
 import { fetchAll } from "./paging";
@@ -63,6 +64,7 @@ export async function listCategories(ctx: Ctx, kind?: "expense" | "income"): Pro
 }
 
 export interface TxnListItem extends TransactionRow {
+  reversalLabel?: string;
   categoryName: string | null;
   accountNames: string[];
   reversed: boolean;
@@ -90,7 +92,7 @@ export async function pageTransactions(ctx: Ctx, opts: TxnQuery = {}): Promise<{
   const matchingCats = opts.category ? (categories.data ?? []).filter((c) => nameMatches(c.name as string, opts.category!)).map((c) => c.id as string) : null;
   if (matchingCats && matchingCats.length === 0) return { rows: [], total: 0 };
 
-  let sel = "*, ledger_entries(account_id, category_id, amount)";
+  let sel = "*, ledger_entries(account_id, category_id, amount), original:reversal_of(merchant, description)";
   if (opts.accountId) sel += ", fa:ledger_entries!inner(account_id)";
   if (matchingCats) sel += ", fc:ledger_entries!inner(category_id)";
   let q = ctx.supabase.from("transactions").select(sel, { count: "exact" }).eq("space_id", ctx.space.id);
@@ -101,7 +103,16 @@ export async function pageTransactions(ctx: Ctx, opts: TxnQuery = {}): Promise<{
   if (opts.to) q = q.lt("occurred_at", opts.to.toISOString());
   if (opts.q) {
     const t = opts.q.replace(/[%,()]/g, " ");
-    q = q.or(`merchant.ilike.%${t}%,description.ilike.%${t}%`);
+    const terms = [`merchant.ilike.%${t}%`, `description.ilike.%${t}%`];
+    if (/^[+-]?\s*\p{Sc}?\s*\d[\d,]*(?:\.\d+)?$/u.test(opts.q.trim())) {
+      try {
+        const minor = parseAmount(opts.q.replace(/\p{Sc}/gu, "").trim(), ctx.space.currency);
+        terms.push(`amount.eq.${Math.abs(minor)}`);
+      } catch {
+        // An invalid monetary search can still match merchant names or notes.
+      }
+    }
+    q = q.or(terms.join(","));
   }
   const sort = opts.sort ?? "date_desc";
   q = sort.startsWith("amount") ? q.order("amount", { ascending: sort === "amount_asc" }).order("occurred_at", { ascending: false }).order("recorded_at", { ascending: false }) : q.order("occurred_at", { ascending: sort === "date_asc" }).order("recorded_at", { ascending: sort === "date_asc" });
@@ -110,7 +121,10 @@ export async function pageTransactions(ctx: Ctx, opts: TxnQuery = {}): Promise<{
   const { data, count } = await q;
   // A page past the end makes PostgREST error without a count; ask page 1 for the total so callers can redirect.
   if (!data?.length && page > 1) return { rows: [], total: (await pageTransactions(ctx, { ...opts, page: 1, pageSize: 1 })).total };
-  const rows = (data ?? []) as unknown as (TransactionRow & { ledger_entries: { account_id: string | null; category_id: string | null; amount: number }[] })[];
+  const rows = (data ?? []) as unknown as (TransactionRow & {
+    ledger_entries: { account_id: string | null; category_id: string | null; amount: number }[];
+    original: { merchant: string | null; description: string | null } | null;
+  })[];
 
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
   const categoryName = new Map((categories.data ?? []).map((c) => [c.id as string, c.name as string]));
@@ -121,6 +135,7 @@ export async function pageTransactions(ctx: Ctx, opts: TxnQuery = {}): Promise<{
     total: count ?? rows.length,
     rows: rows.map((r) => ({
       ...r,
+      reversalLabel: r.original?.merchant || r.original?.description || undefined,
       categoryName: r.ledger_entries.map((e) => (e.category_id ? categoryName.get(e.category_id) : undefined)).find(Boolean) ?? null,
       accountNames: r.ledger_entries.map((e) => (e.account_id ? accountName.get(e.account_id) : undefined)).filter((n): n is string => !!n),
       reversed: reversedIds.has(r.id),

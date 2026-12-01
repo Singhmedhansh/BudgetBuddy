@@ -31,7 +31,7 @@ function withEcho(res: ActionState, form: FormData): ActionState {
   return res.error || res.fieldErrors ? { ...res, values: echo(form) } : res;
 }
 
-const ACCOUNT_TYPES = ["savings", "current", "cash", "credit_card", "wallet", "investment", "other_asset", "other_liability"] as const;
+const ACCOUNT_TYPES = ["savings", "current", "cash", "credit_card", "wallet", "investment", "other_asset", "loan", "other_liability"] as const;
 
 function validTimezone(tz: string): boolean {
   try {

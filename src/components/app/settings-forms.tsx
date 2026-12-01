@@ -412,7 +412,7 @@ export function DeleteAccountForm({ needsPassword, blocked }: { needsPassword: b
       ) : null}
       {needsPassword ? <PasswordField label="Your password" name="password" autoComplete="current-password" error={fe.password} /> : null}
       <Field label="Type DELETE to confirm" name="confirm" autoComplete="off" error={fe.confirm} />
-      <button type="submit" disabled={blocked} className="rounded-full bg-neg px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">
+      <button type="submit" disabled={blocked} className="min-h-11 rounded-full border border-neg bg-surface px-5 text-sm font-semibold text-neg-text hover:bg-neg/10 disabled:cursor-not-allowed disabled:opacity-50">
         Permanently delete my account data
       </button>
       {blocked ? <p className="text-sm text-muted">Resolve the shared spaces above first.</p> : null}

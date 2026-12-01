@@ -55,9 +55,10 @@ beforeAll(async () => {
 });
 
 describe("rollback and recovery of migrations 11 to 22", () => {
-  it("applies the expected migration sequence from 11 to 26", () => {
+  it("applies the expected migration sequence from 11 to 29", () => {
     expect(MIGRATIONS.slice(10)).toEqual([M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M21, M22,
-      "20261126000023_finn_chat_quota_exemptions.sql", "20261126000024_finn_chat_quota_self_read.sql", "20261129000025_reversal_dates_and_balance_from.sql", "20261130000026_replace_transaction.sql"]);
+      "20261126000023_finn_chat_quota_exemptions.sql", "20261126000024_finn_chat_quota_self_read.sql", "20261129000025_reversal_dates_and_balance_from.sql", "20261130000026_replace_transaction.sql",
+      "20261201000027_system_theme_default.sql", "20261201000028_recurring_payment_amount.sql", "20261201000029_loan_account_type.sql"]);
   });
 
   it("rolls back 12, then 11, leaving the earlier schema as it was", async () => {

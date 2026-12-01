@@ -118,8 +118,9 @@ export default function Home() {
   return (
     <>
       <JsonLd data={homeStructuredData()} />
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface focus:p-3 focus:text-fg">Skip to content</a>
       <SiteHeader />
-      <main id="main" className="flex-1">
+      <main id="main" tabIndex={-1} className="flex-1">
         {/* Hero */}
         <section className="relative -mt-16 overflow-hidden pt-16">
           <div aria-hidden className="ledger-grid absolute inset-0 -z-10" />

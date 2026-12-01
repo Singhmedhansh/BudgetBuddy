@@ -79,6 +79,17 @@ describe("expected income and bills settle through the ledger", () => {
     expect(t[0]).toEqual({ type: "expense", merchant: "Item" });
   });
 
+  it("posts the actual bill amount and date without changing the scheduled amount", async () => {
+    const c = await setup();
+    const id = await item(c, "bill", 120_000);
+    await as(ALICE, () => db.query("select budgetbuddy.settle_recurring_item($1, $2, $3, $4, $5)", [
+      id, "2026-11-01", "2026-11-04", "2026-11-04T06:30:00Z", 115_000,
+    ]));
+    expect(await balance(ALICE, c.bank)).toBe(-115_000);
+    expect(await q(ALICE, `select paid_on::text from budgetbuddy.recurring_payments where item_id='${id}'`)).toEqual([{ paid_on: "2026-11-04" }]);
+    expect(await q(ALICE, `select amount::integer from budgetbuddy.recurring_items where id='${id}'`)).toEqual([{ amount: 120_000 }]);
+  });
+
   it("a due date can be settled only once (no double payment)", async () => {
     const c = await setup();
     const id = await item(c, "bill", 100_000);
@@ -168,6 +179,10 @@ describe("debt terms", () => {
   it("apply only to liability accounts in the same space", async () => {
     const c = await setup();
     await as(ALICE, () => db.exec(`insert into budgetbuddy.debt_terms (account_id,space_id,interest_rate_bps,min_payment) values ('${c.card}','${c.space}',3600,5000)`));
+    const [loan] = await q<{ id: string }>(ALICE, `insert into budgetbuddy.accounts (space_id,name,type,currency)
+      values ('${c.space}','Loan','loan','INR') returning id`);
+    await as(ALICE, () => db.exec(`insert into budgetbuddy.debt_terms (account_id,space_id,interest_rate_bps,min_payment)
+      values ('${loan.id}','${c.space}',1200,5000)`));
     expect(await denied(as(ALICE, () => db.exec(`insert into budgetbuddy.debt_terms (account_id,space_id,interest_rate_bps,min_payment) values ('${c.bank}','${c.space}',500,0)`)))).toBe(true);
     const other = await setup(BOB);
     expect(await denied(as(ALICE, () => db.exec(`insert into budgetbuddy.debt_terms (account_id,space_id,interest_rate_bps,min_payment) values ('${other.card}','${c.space}',500,0)`)))).toBe(true);

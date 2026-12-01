@@ -23,9 +23,9 @@ const OPTIONS: { value: ThemePreference; label: string; Icon: typeof Sun }[] = [
 
 /** `onChoose` lets the signed-in app save the choice to the profile so it follows the person to other devices. */
 export function ThemeToggle({ onChoose }: { onChoose?: (theme: ThemePreference) => void | Promise<unknown> }) {
-  // Light is the server snapshot (the default); the stored preference is read
+  // System is the server snapshot; the stored preference is read
   // on the client without a hydration mismatch.
-  const pref = useSyncExternalStore<ThemePreference>(subscribe, readStoredTheme, () => "light");
+  const pref = useSyncExternalStore<ThemePreference>(subscribe, readStoredTheme, () => "system");
 
   useEffect(() => {
     if (pref !== "system") return;

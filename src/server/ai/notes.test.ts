@@ -51,6 +51,11 @@ describe("noteFrom: the person's own words for an entry", () => {
 });
 
 describe("Add 120 for chai and 80 for auto yesterday", () => {
+  it("keeps a funding account out of the payee and note", async () => {
+    const p = await proposeAction("paid 320 for lunch from Bank", ctx, NOW);
+    expect(p?.visuals[0]).toMatchObject({ action: { accountId: "a1", merchant: null, note: "Lunch" } });
+  });
+
   it("drafts two entries that keep the words chai and auto, with the right categories and date", async () => {
     const p = await proposeAction("Add 120 for chai and 80 for auto yesterday", ctx, NOW);
     expect(p).not.toBeNull();

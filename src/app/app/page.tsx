@@ -144,7 +144,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             account={selectedAccount?.id ?? ""}
             options={[{ value: "", label: "All accounts" }, ...accounts.map(({ id, name }) => ({ value: id, label: name }))]}
           />
-          <p className="mt-3 text-xs text-white/70">{selectedAccount ? "Recorded balance for this account." : "Combined balance of accounts that hold your money."}</p>
+          <p className="mt-3 text-xs text-white/70">{selectedAccount ? "Based on what you recorded in this account." : "Total in your cash, bank, wallet and other asset accounts. Card and loan balances are separate."}</p>
           <Link href={transactionHref} className="mt-4 inline-block text-sm text-mint underline underline-offset-4">View transactions</Link>
         </section>
 

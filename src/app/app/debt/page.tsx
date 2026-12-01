@@ -46,7 +46,7 @@ export default async function DebtPage({ searchParams }: { searchParams: Promise
       {sp.error ? <Notice kind="error">{sp.error}</Notice> : null}
 
       {debts.length === 0 ? (
-        <EmptyState title="No loans or cards yet" body="Add an account of type Credit card or Other liability, then come back to enter its interest rate and minimum payment." action={{ href: "/app/accounts/new", label: "Add an account" }} />
+        <EmptyState title="No loans or cards yet" body="Add a Loan or Credit card account, then come back to enter its interest rate and minimum payment." action={{ href: "/app/accounts/new", label: "Add an account" }} />
       ) : (
         <>
           <ul className="divide-y divide-line border-y border-line">

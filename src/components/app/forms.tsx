@@ -18,7 +18,7 @@ import { renameAccountAction, updateBudgetAction } from "@/app/app/manage-action
 import { Field, FormMessage, SubmitButton } from "@/components/auth/fields";
 import { CURRENCIES, COMMON_TIMEZONES, suggestedTimezone } from "@/config/categories";
 import { COUNTRIES } from "@/config/profile-options";
-import { ACCOUNT_TYPE_LABEL, type AccountType } from "@/server/types";
+import { ACCOUNT_TYPE_LABEL, LIABILITY_TYPES, type AccountType } from "@/server/types";
 import { ChoiceGroup, SelectField } from "./controls";
 
 type Act = (prev: ActionState | undefined, form: FormData) => Promise<ActionState>;
@@ -62,13 +62,12 @@ export function ProfileStepForm({ defaults }: { defaults: { currency: string; ti
 }
 
 const ASSET_TYPES: AccountType[] = ["savings", "current", "cash", "wallet", "investment", "other_asset"];
-const LIABILITY_TYPES_UI: AccountType[] = ["credit_card", "other_liability"];
 
 export function AccountForm({ mode, currency, cancelHref }: { mode: "onboarding" | "page"; currency: string; cancelHref?: string }) {
   const [s, action] = useAct(mode === "onboarding" ? createFirstAccountAction : createAccountAction);
   const [type, setType] = useState<string>("");
   const fe = s?.fieldErrors ?? {};
-  const owed = LIABILITY_TYPES_UI.includes(type as AccountType);
+  const owed = LIABILITY_TYPES.includes(type as AccountType);
   return (
     <form action={action} className="space-y-5" noValidate>
       <FormMessage error={s?.error} />
@@ -87,7 +86,7 @@ export function AccountForm({ mode, currency, cancelHref }: { mode: "onboarding"
           placeholder="Choose a type"
           options={[
             ...ASSET_TYPES.map((t) => ({ value: t, label: ACCOUNT_TYPE_LABEL[t], group: "Money you hold" })),
-            ...LIABILITY_TYPES_UI.map((t) => ({ value: t, label: ACCOUNT_TYPE_LABEL[t], group: "Money you owe" })),
+            ...LIABILITY_TYPES.map((t) => ({ value: t, label: ACCOUNT_TYPE_LABEL[t], group: "Money you owe" })),
           ]}
         />
         {fe.type ? <p className="mt-1.5 text-sm text-neg-text">{fe.type}</p> : null}

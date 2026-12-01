@@ -65,7 +65,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   }
   const dates = Array.from({ length: daysInMonth(y, m) }, (_, index) => `${key(y, m)}-${String(index + 1).padStart(2, "0")}`);
   const selected = dates.find((date) => date === params.day) ?? (dates.includes(today) ? today : dates[0]);
-  const offset = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
+  const sundayFirst = ctx.profile.country === "US";
+  const week = sundayFirst ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const offset = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + (sundayFirst ? 0 : 6)) % 7;
   const dayRows = recorded.get(selected) ?? [];
   const daySpending = spendingSummary(dayRows);
   const prev = shift(y, m, -1);
@@ -90,7 +92,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 
       <div aria-label={`Calendar for ${label}`} className="overflow-hidden rounded-2xl border border-line bg-surface">
         <div className="grid grid-cols-7 bg-sunken text-center text-xs font-semibold text-muted">
-          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => <div key={day} className="py-2">{day}</div>)}
+          {week.map((day) => <div key={day} className="py-2">{day}</div>)}
         </div>
         <div className="grid grid-cols-7 gap-px bg-line">
           {Array.from({ length: offset }, (_, index) => <div key={index} className="bg-sunken" />)}

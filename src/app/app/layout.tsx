@@ -11,6 +11,7 @@ import { BackToTop } from "@/components/motion/BackToTop";
 import { saveThemeAction } from "@/app/app/settings-actions";
 import { ThemeSync } from "@/components/theme/ThemeSync";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { CalendarWeekStart } from "@/components/ui/DateField";
 import { profileCompletion } from "@/domain/profile";
 import { setFormatPrefs } from "@/lib/format-prefs";
 import { regionalFormats } from "@/config/profile-options";
@@ -55,6 +56,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
   setFormatPrefs({ numberLocale: profile.number_format ?? formats.numberLocale, dateFormat: profile.date_format ?? formats.dateFormat });
   return (
     <div className="min-h-screen md:grid md:grid-cols-[15.5rem_minmax(0,1fr)]">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface focus:p-3 focus:text-fg">Skip to content</a>
       {/* Sidebar: deep ink in both themes, so navigation reads as a fixed frame around the work */}
       <aside className="hidden bg-ink text-white md:sticky md:top-0 md:flex md:h-screen md:flex-col md:p-4">
         <Link href="/app" aria-label="FinTrack dashboard" className="rounded-md px-2 py-2 [&_span]:!text-white">
@@ -94,8 +96,8 @@ async function Shell({ children }: { children: React.ReactNode }) {
             </AccountMenu>
           </div>
         </header>
-        <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-5 py-8 md:px-8 md:py-10">
-          {children}
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 scroll-mt-16 px-5 py-8 md:px-8 md:py-10">
+          <CalendarWeekStart sundayFirst={profile.country === "US"}>{children}</CalendarWeekStart>
         </main>
       </div>
       <ThemeSync theme={profile.theme} />

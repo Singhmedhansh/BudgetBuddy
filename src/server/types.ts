@@ -1,7 +1,7 @@
 /** Row shapes for the `budgetbuddy` schema (kept in step with the migrations). */
 export type SpaceRole = "owner" | "admin" | "editor" | "viewer";
 export type AccountType =
-  | "savings" | "current" | "cash" | "credit_card" | "wallet" | "investment" | "other_asset" | "other_liability";
+  | "savings" | "current" | "cash" | "credit_card" | "wallet" | "investment" | "other_asset" | "loan" | "other_liability";
 
 export interface Profile {
   user_id: string;
@@ -64,16 +64,17 @@ export interface TransactionRow {
   source: "manual" | "import" | "integration";
 }
 
-export const LIABILITY_TYPES: AccountType[] = ["credit_card", "other_liability"];
+export const LIABILITY_TYPES: AccountType[] = ["credit_card", "loan", "other_liability"];
 export const isLiability = (t: AccountType) => LIABILITY_TYPES.includes(t);
 
 export const ACCOUNT_TYPE_LABEL: Record<AccountType, string> = {
   savings: "Savings account",
-  current: "Current account",
+  current: "Checking / current account",
   cash: "Cash",
   credit_card: "Credit card",
   wallet: "Digital wallet",
   investment: "Investment (tracking only)",
   other_asset: "Other asset",
   other_liability: "Other liability",
+  loan: "Loan",
 };

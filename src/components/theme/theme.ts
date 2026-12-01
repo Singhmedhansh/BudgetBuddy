@@ -8,7 +8,7 @@ export function readStoredTheme(): ThemePreference {
   } catch {
     /* storage unavailable */
   }
-  return "light";
+  return "system";
 }
 
 export function resolveTheme(pref: ThemePreference): "light" | "dark" {
@@ -25,4 +25,4 @@ export function applyTheme(pref: ThemePreference): void {
  * flash. Kept dependency-free and wrapped in try/catch: on any failure the page
  * simply stays on the light default.
  */
-export const THEME_INIT_SCRIPT = `(function(){try{var k='${THEME_KEY}',v=localStorage.getItem(k),t='light';if(v==='dark')t='dark';else if(v==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches)t='dark';document.documentElement.dataset.theme=t;}catch(e){}})();`;
+export const THEME_INIT_SCRIPT = `(function(){var v;try{v=localStorage.getItem('${THEME_KEY}');}catch(e){}var t=v==='dark'||(v!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';document.documentElement.dataset.theme=t;})();`;

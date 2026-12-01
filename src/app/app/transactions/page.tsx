@@ -74,7 +74,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
       <form className="mb-6 flex flex-wrap items-end gap-3 rounded-xl border border-line bg-surface p-4" role="search">
         <div>
           <label htmlFor="q" className="mb-1 block text-xs text-muted">Search</label>
-          <input id="q" name="q" defaultValue={sp.q} placeholder="Merchant or note" className="w-52 rounded-md border border-line-strong bg-surface px-3 py-2 text-sm" />
+          <input id="q" name="q" defaultValue={sp.q} placeholder="Merchant, note or amount" className="min-h-11 w-56 max-w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-sm" />
         </div>
         <div>
           <label htmlFor="type" className="mb-1 block text-xs text-muted">Type</label>
@@ -109,12 +109,12 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
           {rows.map((t) => {
             const isReversal = Boolean(t.reversal_of);
             return (
-              <li key={t.id} className="flex items-center justify-between gap-4 px-4 py-3.5 transition-colors hover:bg-sunken/60">
-                <div className="flex min-w-0 items-center gap-3.5">
+              <li key={t.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3.5 transition-colors hover:bg-sunken/60 sm:flex-nowrap">
+                <div className="flex min-w-0 flex-1 items-center gap-3.5">
                 <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sage text-xs font-semibold text-primary">{(isReversal ? "R" : (t.merchant || t.description || t.categoryName || (t.type === "transfer" ? "T" : "?"))).trim()[0]?.toUpperCase()}</span>
                 <div className="min-w-0">
-                  <p className={`truncate text-sm font-medium ${t.reversed ? "text-muted line-through" : ""}`}>
-                    {isReversal ? "Reversal" : t.merchant || t.description || t.categoryName || (t.type === "transfer" ? "Transfer" : "Transaction")}
+                  <p className={`break-words text-sm font-medium ${t.reversed ? "text-muted line-through" : ""}`}>
+                    {isReversal ? (t.reversalLabel ? `Reversal of ${t.reversalLabel}` : "Reversal") : t.merchant || t.description || t.categoryName || (t.type === "transfer" ? "Transfer" : "Transaction")}
                   </p>
                   <p className="truncate text-xs text-muted">
                     {formatDate(t.occurred_at, ctx.profile.timezone)} · {t.type === "transfer" ? t.accountNames.join(" to ") : `${t.categoryName ?? ""} · ${t.accountNames[0] ?? ""}`}
@@ -123,12 +123,12 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
                   </p>
                 </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-4">
+                <div className="flex w-full shrink-0 flex-wrap items-center justify-between gap-x-4 sm:w-auto">
                   <Money minor={displayAmount({ type: t.type, amount: t.amount, isReversal })} currency={t.currency} signed={t.type !== "transfer" && t.type !== "adjustment"} className={`text-sm font-medium ${displayAmount({ type: t.type, amount: t.amount, isReversal }) > 0 && t.type !== "transfer" && t.type !== "adjustment" ? "text-pos-text" : ""}`} />
                   {canEdit && !t.reversed && !isReversal && t.status === "posted" ? (
                     <div className="flex items-center gap-3 text-xs">
-                      {t.type === "expense" ? <Link href={`/app/transactions/${t.id}/refund`} className="text-muted underline hover:text-fg" aria-label={`Refund ${t.merchant ?? t.description ?? "expense"}`}>Refund</Link> : null}
-                      <Link href={`/app/transactions/${t.id}/edit`} className="text-muted underline hover:text-fg" aria-label={`Edit details of ${t.merchant ?? t.description ?? "transaction"}`}>Edit</Link>
+                      {t.type === "expense" ? <Link href={`/app/transactions/${t.id}/refund`} className="inline-flex min-h-11 items-center text-muted underline hover:text-fg sm:min-h-0" aria-label={`Refund ${t.merchant ?? t.description ?? "expense"}`}>Refund</Link> : null}
+                      <Link href={`/app/transactions/${t.id}/edit`} className="inline-flex min-h-11 items-center text-muted underline hover:text-fg sm:min-h-0" aria-label={`Edit details of ${t.merchant ?? t.description ?? "transaction"}`}>Edit</Link>
                       <ReverseButton
                         id={t.id}
                         name={t.merchant ?? t.description ?? t.categoryName ?? (t.type === "transfer" ? "Transfer" : "Transaction")}

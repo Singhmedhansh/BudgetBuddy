@@ -316,11 +316,14 @@ export async function proposeAction(
     };
   }
   const visuals: Visual[] = resolved.map(({ item, cat }) => {
-    const account = accountFor(`${item.text} ${q}`, accounts);
+    const source = /\b(?:from|using|with|via)\s+(?:my\s+)?(.+)$/i.exec(item.text);
+    const fundingAccount = source && ownAccount(source[1], accounts);
+    const account = fundingAccount || accountFor(`${item.text} ${q}`, accounts);
+    const detail = source && fundingAccount ? item.text.slice(0, source.index).trimEnd() : item.text;
     const merchant =
       /\b(?:at|from|to)\s+([A-Z][\w&'.-]*(?:\s+[A-Z][\w&'.-]*){0,2})/.exec(
-        item.text,
-      )?.[1] ?? knownMerchant(item.text);
+        detail,
+      )?.[1] ?? knownMerchant(detail);
     const action: FinnAction = {
       kind: "add_transaction",
       type: item.type,
@@ -332,7 +335,7 @@ export async function proposeAction(
       categoryName: cat!.name,
       date: log.date,
       merchant,
-      note: noteFrom(item.text, merchant),
+      note: noteFrom(detail, merchant),
       clientKey: randomUUID(),
     };
     return { type: "action", action };
@@ -409,7 +412,7 @@ const NOTE_FILLER = new Set(
   (
     "add log record note enter spent spend spending paid pay bought buy gave received got earned credited debited " +
     "transferred sent for on at in to from of the a an my i me and with via by as expense expenses income transaction " +
-    "entry rs inr rupee rupees bucks today yesterday " +
+    "entry rs inr rupee rupees rupaye bucks today yesterday " +
     "pe par ka ki ke ko se mein me ne hai tha kharch kharcha kharche kiye kiya diye diya liya liye bhara bhare mila mile mili " +
     "aaya aayi aaye kamaya kamaye jama aaj kal parso aur"
   ).split(" "),

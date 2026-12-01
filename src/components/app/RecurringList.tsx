@@ -3,13 +3,14 @@ import Link from "next/link";
 import { settleItemAction, setItemStatusAction } from "@/app/app/planning-actions";
 import { STARTERS, starterHref } from "@/components/app/recurring-starters";
 import { formatDay, Money, Notice, PageHeader } from "@/components/app/ui";
+import { toDecimalString } from "@/domain/money";
 
 const KIND_ICON = { income: Wallet, bill: ReceiptText, subscription: Repeat } as const;
 
 /** What adding the first item gets you, in plain words. Only things the app does today. */
 const WHY = {
   income: ["See what is coming in this month, next to what is going out.", "Mark it received in one tap, which records it in the right account.", "Forecasts and Finn plan around the income you expect."],
-  bill: ["See what falls due this month before it does.", "Mark it paid in one tap, which records the expense.", "Overdue bills stand out, so nothing slips."],
+  bill: ["See what falls due this month before it does.", "Record the date and amount you actually paid.", "Overdue bills stand out, so nothing slips."],
   subscription: ["See what your services cost each month and each year.", "Know when each one renews, before it does.", "Spot the ones you no longer use."],
 } as const;
 import type { RecurringView } from "@/server/planning";
@@ -28,11 +29,13 @@ export function RecurringList({
   kind,
   items,
   currency,
+  today,
   flags,
 }: {
   kind: "bill" | "subscription" | "income";
   items: RecurringView[];
   currency: string;
+  today: string;
   flags: { added?: string; settled?: string; error?: string };
 }) {
   const c = COPY[kind];
@@ -129,7 +132,7 @@ export function RecurringList({
                   {i.due && i.status === "active" ? (
                     unconfigured(i) ? (
                       <span className="text-xs text-muted">Add an account and category to mark it done</span>
-                    ) : (
+                    ) : kind === "income" ? (
                       <form action={settleItemAction}>
                         <input type="hidden" name="id" value={i.id} />
                         <input type="hidden" name="due" value={i.due.date} />
@@ -138,16 +141,34 @@ export function RecurringList({
                           {c.done}
                         </button>
                       </form>
+                    ) : (
+                      <details className="max-w-full">
+                        <summary role="button" className="flex min-h-11 cursor-pointer items-center rounded-md border border-line-strong bg-surface px-3 text-sm font-medium hover:border-primary" aria-label={`${c.done}: ${i.name}`}>
+                          {c.done}
+                        </summary>
+                        <form action={settleItemAction} className="mt-3 grid gap-2 text-sm">
+                          <input type="hidden" name="id" value={i.id} />
+                          <input type="hidden" name="due" value={i.due.date} />
+                          <input type="hidden" name="kind" value={kind} />
+                          <label className="grid gap-1">Payment date
+                            <input name="paidOn" type="date" defaultValue={today} max={today} required className="min-h-11 rounded-md border border-line-strong bg-surface px-2" />
+                          </label>
+                          <label className="grid gap-1">Amount paid ({currency})
+                            <input name="amount" inputMode="decimal" defaultValue={toDecimalString(i.amount, currency)} required className="min-h-11 min-w-0 rounded-md border border-line-strong bg-surface px-2" />
+                          </label>
+                          <button type="submit" className="min-h-11 rounded-md bg-primary px-3 font-medium text-primary-fg">Record payment</button>
+                        </form>
+                      </details>
                     )
                   ) : null}
                   {i.status !== "cancelled" ? (
                     <form action={setItemStatusAction} className="flex gap-3 text-xs">
                       <input type="hidden" name="id" value={i.id} />
                       <input type="hidden" name="kind" value={kind} />
-                      <button type="submit" name="status" value={i.status === "active" ? "paused" : "active"} className="text-muted underline hover:text-fg">
+                      <button type="submit" name="status" value={i.status === "active" ? "paused" : "active"} className="min-h-11 text-muted underline hover:text-fg sm:min-h-0">
                         {i.status === "active" ? "Pause" : "Resume"}
                       </button>
-                      <button type="submit" name="status" value="cancelled" className="text-muted underline hover:text-fg">
+                      <button type="submit" name="status" value="cancelled" className="min-h-11 text-muted underline hover:text-fg sm:min-h-0">
                         {kind === "subscription" ? "Mark cancelled" : "Stop"}
                       </button>
                     </form>

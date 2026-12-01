@@ -49,7 +49,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
                   <form action={setAccountArchivedAction}>
                     <input type="hidden" name="id" value={a.id} />
                     <input type="hidden" name="archive" value="no" />
-                    <button type="submit" className="text-primary underline hover:no-underline" aria-label={`Restore ${a.name}`}>Restore</button>
+                  <button type="submit" className="min-h-11 text-primary underline hover:no-underline sm:min-h-0" aria-label={`Restore ${a.name}`}>Restore</button>
                   </form>
                 ) : null}
               </li>
@@ -80,11 +80,11 @@ function AccountGroup({ title, rows, currency, owed, canEdit }: { title: string;
             <div className="flex items-center gap-5">
             {canEdit ? (
               <div className="flex items-center gap-3 text-xs">
-                <Link href={`/app/accounts/${a.id}/edit`} className="text-muted underline hover:text-fg" aria-label={`Rename ${a.name}`}>Rename</Link>
+                <Link href={`/app/accounts/${a.id}/edit`} className="inline-flex min-h-11 items-center text-muted underline hover:text-fg sm:min-h-0" aria-label={`Rename ${a.name}`}>Rename</Link>
                 <form action={setAccountArchivedAction}>
                   <input type="hidden" name="id" value={a.id} />
                   <input type="hidden" name="archive" value="yes" />
-                  <button type="submit" className="text-muted underline hover:text-fg" aria-label={`Archive ${a.name}`}>Archive</button>
+                  <button type="submit" className="min-h-11 text-muted underline hover:text-fg sm:min-h-0" aria-label={`Archive ${a.name}`}>Archive</button>
                 </form>
               </div>
             ) : null}

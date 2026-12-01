@@ -201,6 +201,8 @@ export function ActionCard({ action: initial }: { action: FinnAction }) {
       accountName: acct?.name ?? action.accountName,
       categoryId: cat?.id ?? action.categoryId,
       categoryName: cat?.name ?? action.categoryName,
+      merchant: String(form.get("merchant") ?? "").trim() || null,
+      note: String(form.get("note") ?? "").trim() || null,
     });
     setState({ kind: "idle" });
   };
@@ -286,6 +288,10 @@ export function ActionCard({ action: initial }: { action: FinnAction }) {
               defaultValue={action.date}
               className={field}
             />
+            <label htmlFor="finn-merchant" className="text-muted">Payee</label>
+            <input id="finn-merchant" name="merchant" maxLength={80} defaultValue={action.merchant ?? ""} className={field} />
+            <label htmlFor="finn-note" className="text-muted">Note</label>
+            <input id="finn-note" name="note" maxLength={120} defaultValue={action.note ?? ""} className={field} />
             <div className="col-span-2 mt-2 flex flex-wrap gap-2">
               <button
                 type="submit"

@@ -234,6 +234,7 @@ test.describe.serial("Journey F: bills", () => {
 
     await page.goto("/app/bills");
     await page.getByRole("button", { name: /Mark paid: E2E Rent/ }).click();
+    await page.getByRole("button", { name: "Record payment", exact: true }).click();
     await expect(page.getByText(/marked paid/i).first()).toBeVisible();
     expect((await ledgerBalances(sb, spaceId)).get("Main")!.raw).toBe(before - 220_000);
     // this month's bill is settled; the next button (if any) is for next month's occurrence, never the same due date
