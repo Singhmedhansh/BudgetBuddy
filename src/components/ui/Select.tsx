@@ -65,14 +65,29 @@ export function Select({
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, [btnRef, popRef], close);
 
-  // A form reset puts the hidden select back to its default; follow it.
+  // React resets a form after every submit, and the hidden select only knows the default it was first drawn with, so
+  // after a refused save the choice sent back would be lost. The latest default is applied both when it arrives and after
+  // a reset, because the two can happen in either order.
+  const latestDefault = useRef(defaultValue);
+  const applyDefault = useCallback(() => {
+    const el = nativeRef.current;
+    if (!el) return;
+    const want = latestDefault.current;
+    if (want !== undefined && [...el.options].some((o) => o.value === want)) el.value = want;
+    setInner(el.value);
+  }, []);
+  useEffect(() => {
+    if (latestDefault.current === defaultValue) return;
+    latestDefault.current = defaultValue;
+    applyDefault();
+  }, [defaultValue, applyDefault]);
   useEffect(() => {
     const form = nativeRef.current?.form;
     if (!form) return;
-    const reset = () => setTimeout(() => setInner(nativeRef.current?.value ?? ""), 0);
+    const reset = () => setTimeout(applyDefault, 0);
     form.addEventListener("reset", reset);
     return () => form.removeEventListener("reset", reset);
-  }, []);
+  }, [applyDefault]);
 
   useEffect(() => {
     if (open) popRef.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });

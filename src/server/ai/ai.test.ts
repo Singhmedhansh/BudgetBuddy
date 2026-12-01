@@ -761,3 +761,9 @@ describe("assistant", () => {
     expect(req.maxOutputTokens).toBe(enabled.limits.maxOutputTokens);
   });
 });
+
+it("does not ask Groq for its retired light model by default, and still honours an override", () => {
+  const groq = (env: Record<string, string>) => readAiConfig({ GROQ_API_KEYS: "k", ...env }).providers.find((p) => p.id === "groq")!;
+  expect(groq({}).lightModels).not.toContain("llama-3.1-8b-instant");
+  expect(groq({ GROQ_LIGHT_MODEL: "x" }).lightModels).toEqual(["x"]);
+});

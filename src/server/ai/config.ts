@@ -82,7 +82,7 @@ const MODEL_DEFAULT: Record<ProviderId, string[]> = {
 /** Smaller models for simple, general questions. Their free allowances are much larger than the big models'. */
 const LIGHT_DEFAULT: Record<ProviderId, string[]> = {
   gemini: [],
-  groq: ["llama-3.1-8b-instant"],
+  groq: [],
   openrouter: [],
   cloudflare: [],
   mistral: [],
