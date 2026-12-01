@@ -266,7 +266,7 @@ describe("isolation, shared-database safety and retention", () => {
     expect(await denied(usr(b.uid, `update budgetbuddy.billing_payments set status='refunded'`))).toBe(true);
     expect(await denied(usr(b.uid, `delete from budgetbuddy.billing_subscriptions`))).toBe(true);
   });
-  it("admin access is restricted to the platform_admins list, which people cannot edit", async () => {
+  it("billing rows stay personal, even for the verified owner", async () => {
     const a = await person();
     const admin = randomUUID();
     await db.exec(`insert into auth.users values ('${admin}')`);
@@ -274,8 +274,13 @@ describe("isolation, shared-database safety and retention", () => {
     expect(await usr(admin, `select * from budgetbuddy.billing_subscriptions`)).toEqual([]); // not an admin yet
     expect(await denied(usr(admin, `insert into budgetbuddy.platform_admins values ('${admin}')`))).toBe(true);
     await db.exec(`insert into budgetbuddy.platform_admins values ('${admin}')`); // the owner does this by hand
-    expect((await usr(admin, `select * from budgetbuddy.billing_subscriptions`)).length).toBeGreaterThan(0);
-    expect(await denied(usr(admin, `delete from budgetbuddy.billing_payments`))).toBe(true); // admins read; they do not write
+    expect(await usr(admin, `select * from budgetbuddy.billing_subscriptions`)).toEqual([]);
+    await db.exec(`alter table auth.users add column email text, add column email_confirmed_at timestamptz;
+      update auth.users set email='singhmedhansh07@gmail.com' where id='${admin}';`);
+    expect(await usr(admin, `select * from budgetbuddy.billing_subscriptions`)).toEqual([]);
+    await db.exec(`update auth.users set email_confirmed_at=now() where id='${admin}';`);
+    expect(await usr(admin, `select * from budgetbuddy.billing_subscriptions`)).toEqual([]); // the console uses admin_customer_lookup
+    expect(await denied(usr(admin, `delete from budgetbuddy.billing_payments`))).toBe(true);
   });
   it("every new object lives in the budgetbuddy schema only", async () => {
     const rows = await db.query<{ nspname: string; relname: string }>(`select n.nspname, c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where c.relname in ('billing_subscriptions','billing_payments','billing_audit','platform_admins')`);

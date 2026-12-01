@@ -108,12 +108,13 @@ export async function signUp(_: FormState | undefined, form: FormData): Promise<
   const rawName = String(form.get("name") ?? "");
   const parsed = schema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { fieldErrors: flatten(parsed.error), email: raw, name: rawName };
+  const campaign = z.string().uuid().safeParse(form.get("campaign"));
 
   const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
-      data: { full_name: parsed.data.name },
+      data: { full_name: parsed.data.name, ...(campaign.success ? { fintrack_campaign: campaign.data } : {}) },
       emailRedirectTo: `${await siteUrl()}/auth/confirm?next=/app`,
     },
   });

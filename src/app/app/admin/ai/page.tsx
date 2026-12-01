@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import Link from "next/link";
 import { PageHeader } from "@/components/app/ui";
 import { readAiConfig } from "@/server/ai/config";
 import { gatewayHealth } from "@/server/ai/router";
-import { getContext } from "@/server/context";
+import { requirePlatformOwner } from "@/server/admin-context";
 
 export const metadata: Metadata = { title: "AI usage" };
 
@@ -34,10 +33,7 @@ const ERROR_LABEL: Record<string, string> = {
 
 export default async function AiUsagePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
-  const { supabase, profile } = await getContext();
-  // The database function refuses anyone who is not a platform admin; this page then looks like it does not exist.
-  const { data: isAdmin } = await supabase.rpc("is_platform_admin");
-  if (isAdmin !== true) notFound();
+  const { supabase, profile } = await requirePlatformOwner();
   const days = RANGES.find((d) => String(d) === sp.days) ?? 7;
   const { data } = await supabase.rpc("ai_usage_summary", { p_days: days });
   const s = data as Summary | null;
@@ -59,7 +55,7 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Prom
 
       {!s ? (
         <p role="alert" className="rounded-md border border-neg/50 bg-neg/10 px-3 py-2.5 text-sm text-neg-text">
-          The usage summary is not available. Migration 11 may not be applied yet.
+          The usage summary is not available.
         </p>
       ) : (
         <div className="space-y-10">
@@ -85,7 +81,7 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Prom
               ))}
             </dl>
             <p className="mt-3 text-sm text-muted">
-              Last success: {when(s.last_success)}. Last failure: {when(s.last_failure)}. Token counts are what each provider reports; some report none.
+              Last success: {when(s.last_success)}. Last failure: {when(s.last_failure)}. Some providers omit token counts. Cost estimates are unavailable without provider pricing and usage data.
             </p>
           </section>
 

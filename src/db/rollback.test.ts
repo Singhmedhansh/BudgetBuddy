@@ -55,13 +55,18 @@ beforeAll(async () => {
 });
 
 describe("rollback and recovery of migrations 11 to 22", () => {
-  it("applies the expected migration sequence from 11 to 29", () => {
+  it("applies the expected migration sequence from 11 to 33", () => {
     expect(MIGRATIONS.slice(10)).toEqual([M11, M12, M13, M14, M15, M16, M17, M18, M19, M20, M21, M22,
       "20261126000023_finn_chat_quota_exemptions.sql", "20261126000024_finn_chat_quota_self_read.sql", "20261129000025_reversal_dates_and_balance_from.sql", "20261130000026_replace_transaction.sql",
-      "20261201000027_system_theme_default.sql", "20261201000028_recurring_payment_amount.sql", "20261201000029_loan_account_type.sql"]);
+      "20261201000027_system_theme_default.sql", "20261201000028_recurring_payment_amount.sql", "20261201000029_loan_account_type.sql",
+      "20261201000030_owner_admin_and_growth.sql", "20261201000031_owner_support_queue.sql", "20261201000032_admin_operations.sql", "20261201000033_billing_rows_stay_personal.sql"]);
   });
 
   it("rolls back 12, then 11, leaving the earlier schema as it was", async () => {
+    await db.exec(read("supabase/rollback/20261201000033_billing_rows_stay_personal_down.sql"));
+    await db.exec(read("supabase/rollback/20261201000032_admin_operations_down.sql"));
+    await db.exec(read("supabase/rollback/20261201000031_owner_support_queue_down.sql"));
+    await db.exec(read("supabase/rollback/20261201000030_owner_admin_and_growth_down.sql"));
     await db.exec(`insert into budgetbuddy.billing_subscriptions (user_id, provider, provider_subscription_id, interval, amount_minor, currency) values ('${USER}','razorpay','sub_rb','month',14900,'INR')`);
     await db.exec(read("supabase/rollback/20261126000024_finn_chat_quota_self_read_down.sql"));
     await db.exec(read("supabase/rollback/20261126000023_finn_chat_quota_exemptions_down.sql"));

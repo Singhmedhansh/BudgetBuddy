@@ -140,16 +140,23 @@ those means deploying the previous build.
 Vercel runtime logs (search for `finn.routing.unrecognised`). Both genuine general questions ("SIP kya hai?") and missed
 records questions land here, so the number alone is not a miss rate: use it to see whether it rises after a keyword change.
 
-### Usage dashboard (admins)
+### Owner admin console
 
-`/app/admin/ai` shows requests by provider and model, success, failure, rate-limited and fallback counts, average
-latency, tokens, error categories and per-instance provider health. It is visible only to platform admins and appears as
-a 404 to everyone else. **Nobody is an admin until you add yourself** (the table starts empty and cannot be written from
-the app). In the Supabase SQL editor:
+After applying migration 30, sign in with the verified owner address and open **Admin console** in the account menu.
+The app and database both require that account. The legacy admin roster grants no access under migration 30.
 
-```sql
-insert into budgetbuddy.platform_admins (user_id) values ('<your auth.users id>');
-```
+- **Growth overview** shows signed-in activity by India Standard Time, verified FinTrack profiles, activation and collections by currency.
+- **Finn usage** shows provider and model requests, errors, fallbacks, latency, and reported tokens.
+- **Social content** keeps drafts, approvals, published URLs and manually entered platform metrics. Campaign links attribute verified email signups and completed onboarding.
+- **Support tickets** displays contact requests, including older submissions. Migration 31 enables owner-only status changes and private attachment downloads.
+- **Customers and billing** looks up FinTrack profiles by exact email and shows recent subscriptions and payments. Payment provider dashboards handle refunds, disputes and payouts.
+- **Audit log** records changes to ticket statuses, social posts and Finn reviews after migration 32. Entries contain identifiers and statuses. Messages, captions and credentials stay out of the log.
+- **Growth CSV** exports aggregate daily signup and active-user figures. Dates before activity tracking began have blank active-user counts.
+
+The console is single-owner. Customer impersonation and staff permissions are outside this access model. The owner uses provider dashboards for sensitive billing mutations.
+
+Activity starts when the app begins recording it. Google and phone signups have no post attribution. Provider costs,
+fees, incomplete refund totals and trial conversion are shown as unavailable where the source records cannot establish them.
 
 ## Statement import with AI (CSV and PDF)
 

@@ -6,6 +6,7 @@ import { Logo } from "@/components/brand/Logo";
 import { BottomNav, SidebarNav } from "@/components/app/AppNav";
 import { SpaceSwitcher } from "@/components/app/SpaceSwitcher";
 import { AccountMenu } from "@/components/app/AccountMenu";
+import { ProductActivity } from "@/components/app/ProductActivity";
 import { FinnWidget } from "@/components/app/FinnWidget";
 import { BackToTop } from "@/components/motion/BackToTop";
 import { saveThemeAction } from "@/app/app/settings-actions";
@@ -20,6 +21,7 @@ import { isSampleSpace } from "@/server/sample-data";
 import { getContext } from "@/server/context";
 import { loadTrialStatus, trialCountdown } from "@/server/payments/trial-status";
 import { privatePageMetadata } from "@/config/seo";
+import { isPlatformOwner } from "@/server/platform-owner";
 
 /** The whole signed-in app is private: never indexed, whatever a page inside sets for its title. */
 export const metadata: Metadata = { robots: privatePageMetadata("").robots };
@@ -89,7 +91,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
           </Suspense>
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <ThemeToggle onChoose={saveThemeAction} />
-            <AccountMenu name={name} email={user.email ?? ""} avatarUrl={avatar} profile={{ percent: completion.percent, status: completion.status }}>
+            <AccountMenu name={name} email={user.email ?? ""} avatarUrl={avatar} isPlatformOwner={isPlatformOwner(user)} profile={{ percent: completion.percent, status: completion.status }}>
               <div className="md:hidden">
                 <SpaceSwitcher spaces={spaces} activeId={space?.id ?? null} role={role} />
               </div>
@@ -101,6 +103,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
       <ThemeSync theme={profile.theme} />
+      {profile.onboarding_completed_at ? <ProductActivity key={user.id} /> : null}
       <BottomNav />
       <BackToTop />
       <FinnWidget />

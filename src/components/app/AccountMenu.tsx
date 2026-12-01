@@ -9,6 +9,7 @@ export interface AccountMenuProps {
   name: string;
   email: string;
   avatarUrl: string | null;
+  isPlatformOwner?: boolean;
   /** Required-field completion, so the menu can show Pending until the profile is done. */
   profile: { percent: number; status: "pending" | "complete" };
   /** Rendered above the links on small screens, where the sidebar space switcher is hidden. */
@@ -37,7 +38,7 @@ export function Avatar({ name, url, size = 28 }: { name: string; url: string | n
 }
 
 /** Profile button and dropdown: keyboard navigable, closes on Escape, outside click and navigation. */
-export function AccountMenu({ name, email, avatarUrl, profile, children }: AccountMenuProps) {
+export function AccountMenu({ name, email, avatarUrl, isPlatformOwner, profile, children }: AccountMenuProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -124,6 +125,11 @@ export function AccountMenu({ name, email, avatarUrl, profile, children }: Accou
               {label === "My profile" && pending ? <span className="rounded-full bg-warn/15 px-2 py-0.5 text-xs font-medium text-warn-text">Pending · {profile.percent}%</span> : null}
             </Link>
           ))}
+          {isPlatformOwner ? (
+            <Link href="/app/admin" role="menuitem" tabIndex={-1} onClick={() => close()} className="flex items-center gap-3 rounded-lg px-2 py-2 text-sm outline-none hover:bg-sage focus-visible:bg-sage">
+              <ShieldCheck size={16} aria-hidden className="text-muted" /> Admin console
+            </Link>
+          ) : null}
           <div className="my-1 border-t border-line" />
           <form action={signOut}>
             <button type="submit" role="menuitem" tabIndex={-1} className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-sm outline-none transition-colors hover:bg-sage focus-visible:bg-sage">

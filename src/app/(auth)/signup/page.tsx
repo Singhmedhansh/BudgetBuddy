@@ -8,7 +8,7 @@ import { getEnabledProviders } from "@/lib/auth/providers";
 
 export const metadata: Metadata = privatePageMetadata("Create your account");
 
-export default function SignupPage() {
+export default function SignupPage({ searchParams }: { searchParams: Promise<{ utm_content?: string }> }) {
   return (
     <AuthShell
       title="Create your account"
@@ -23,14 +23,14 @@ export default function SignupPage() {
       }
     >
       <Suspense fallback={<FormSkeleton />}>
-        <SignupContent />
+        <SignupContent searchParams={searchParams} />
       </Suspense>
     </AuthShell>
   );
 }
 
-async function SignupContent() {
-  const { social, phone } = await getEnabledProviders();
+async function SignupContent({ searchParams }: { searchParams: Promise<{ utm_content?: string }> }) {
+  const [{ social, phone }, { utm_content: campaign }] = await Promise.all([getEnabledProviders(), searchParams]);
   return (
     <div className="space-y-5">
       {social.length > 0 || phone ? (
@@ -42,7 +42,7 @@ async function SignupContent() {
           <AuthDivider>or sign up with your email</AuthDivider>
         </>
       ) : null}
-      <SignupForm />
+      <SignupForm campaign={typeof campaign === "string" && /^[a-f0-9-]{36}$/i.test(campaign) ? campaign : undefined} />
     </div>
   );
 }

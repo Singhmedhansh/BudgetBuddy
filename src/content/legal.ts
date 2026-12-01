@@ -16,7 +16,7 @@ const ONE_AI = AI_ALLOWANCE.pro;
  * feature changes what is collected, stored, sent or charged, update this file in the same change. Prices, the trial and
  * Finn's allowances are read from the plan configuration so the policies cannot disagree with what is offered.
  */
-export const LEGAL_UPDATED = "25 November 2026";
+export const LEGAL_UPDATED = "1 December 2026";
 
 export interface LegalDoc {
   slug: string;
@@ -42,7 +42,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
             "You decide what goes into FinTrack. It never connects to your bank, never asks for your bank password and never sees your card number.",
             "Your records live in a database in Mumbai, India, behind access rules enforced by the database itself, so no other user can read them.",
             `When you ask ${FINN} about your own money, only the figures that question needs, with the names you gave things in your records (for example your accounts, categories, merchants, bills and goals), are sent to an AI provider to write the answer. Your own name, email, phone number, password and payment details are never sent.`,
-            "We do not sell your data, run ads, or use advertising or behavioural analytics trackers.",
+            "We do not sell your data, run ads, or use advertising or third-party analytics trackers.",
             "You can download everything or delete your account yourself, at any time, on any plan, from Settings, Data and privacy.",
           ),
         ],
@@ -59,6 +59,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
             "Files you upload: receipts attached to transactions, your profile photo, and files attached to a support request. They are kept in private storage.",
             "Billing records, if you subscribe: the plan, the payment provider's subscription and payment references, the amount, currency, date and status, and invoice details. Never your card number, UPI PIN or bank login.",
             "Support messages you send us, and the Yes/No feedback you give on help articles.",
+            "Activity days and sign-up source: after you finish setting up, we note each day you open the app (the date only, not what you looked at or did). If you signed up through a link in one of our social posts, we note which post. We use both only to count active users and sign-ups. The dates are deleted with your data; the post reference stays with your login until the login is deleted.",
             "Technical records: the essential cookies listed in the Cookie Policy, and standard server logs (time, page requested, response code, approximate network address) kept by our hosting provider for security and troubleshooting.",
             `Usage counters for ${FINN}: for each message, when it was sent, which AI provider and model answered, how many tokens it used and how long it took. These counters do not contain the text of your messages; they exist to enforce fair-use limits and to find faults.`,
           ),

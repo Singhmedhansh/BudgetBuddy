@@ -9,7 +9,7 @@ import { listChats, loadChat, loadQuota } from "@/server/ai/chats";
 import { aiStatus } from "@/server/ai/config";
 import { loadFacts } from "@/server/ai/facts";
 import { loadFinnSettings } from "@/server/ai/finn-settings";
-import { isReviewer } from "@/server/ai/reviewers";
+import { isPlatformOwner } from "@/server/platform-owner";
 import { insightsFrom } from "@/server/ai/insights";
 import { starters } from "@/server/ai/suggestions";
 import { requireSpace } from "@/server/context";
@@ -90,7 +90,7 @@ export default async function AssistantPage({
         title={`Ask ${BRAND.assistantName}`}
         description="Track spending, plan ahead, and understand your money."
         action={
-          isReviewer(ctx.user.email)
+          isPlatformOwner(ctx.user)
             ? { href: "/app/finn-review", label: "Review queue" }
             : undefined
         }

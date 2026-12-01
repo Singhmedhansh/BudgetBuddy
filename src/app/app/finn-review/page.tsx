@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { markReviewedAction } from "@/app/app/finn-review-actions";
 import { PageHeader } from "@/components/app/ui";
 import { BRAND } from "@/config/brand";
 import { referenceReviewStatus } from "@/config/reference-data";
 import { createAdminClient } from "@/server/admin";
-import { isReviewer } from "@/server/ai/reviewers";
+import { requirePlatformOwner } from "@/server/admin-context";
 import { loadModelUsage } from "@/server/ai/usage-panel";
-import { requireSpace } from "@/server/context";
 
 export const metadata: Metadata = { title: "Finn review queue" };
 
@@ -21,12 +19,11 @@ interface Row {
 
 /**
  * Answers people marked thumbs-down, with the question that led to each, so the prompt and the checks can be improved.
- * Open only to the addresses in FINN_REVIEWERS. A conversation appears here only because the person marked one of its
+ * Open only to the verified platform owner. A conversation appears here only because the person marked one of its
  * answers down; the thumbs control says so, and nothing else from anyone's chats is shown.
  */
 export default async function FinnReviewPage() {
-  const ctx = await requireSpace();
-  if (!isReviewer(ctx.user.email)) notFound();
+  const ctx = await requirePlatformOwner();
   const admin = createAdminClient();
   const ref = referenceReviewStatus();
 

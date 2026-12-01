@@ -49,23 +49,54 @@ beforeAll(async () => {
   const dir = join(process.cwd(), "supabase/migrations");
   for (const f of readdirSync(dir).sort()) await db.exec(readFileSync(join(dir, f), "utf8"));
   await db.exec(`grant usage on schema budgetbuddy to service_role;`);
+  await db.exec(`alter table auth.users add column email text, add column email_confirmed_at timestamptz;
+    update auth.users set email='singhmedhansh07@gmail.com', email_confirmed_at=now() where id='${ADMIN}';`);
   await db.exec(`insert into budgetbuddy.platform_admins values ('${ADMIN}')`);
 });
 
 describe("access", () => {
+  it("records distinct active days and exposes campaign and growth figures only to the verified owner", async () => {
+    await db.exec(`alter table auth.users add column raw_user_meta_data jsonb;
+      update auth.users set email='qa@example.test', email_confirmed_at=now() where id='${ALICE}';
+      insert into budgetbuddy.profiles (user_id, onboarding_completed_at) values ('${ALICE}', now());`);
+    await asUser(ALICE, "select budgetbuddy.record_product_activity()");
+    await asUser(ALICE, "select budgetbuddy.record_product_activity()");
+    await expect(asUser(ALICE, "select budgetbuddy.admin_growth_summary(7)")).rejects.toThrow("Not allowed");
+    await expect(asUser(ALICE, "select * from budgetbuddy.admin_campaign_counts('{}'::uuid[])")).rejects.toThrow("Not allowed");
+    await expect(asUser(ALICE, "insert into budgetbuddy.social_posts (channel, title) values ('x', 'Denied')")).rejects.toThrow();
+    const [post] = await asUser<{ id: string }>(ADMIN, "insert into budgetbuddy.social_posts (channel, title, created_at) values ('instagram', 'Launch', now() - interval '1 minute') returning id");
+    expect(await asUser(ALICE, "select id from budgetbuddy.admin_audit_events")).toEqual([]);
+    expect(await asUser(ADMIN, "select action, actor_id, resource_id from budgetbuddy.admin_audit_events")).toEqual([
+      { action: "social.created", actor_id: ADMIN, resource_id: post.id },
+    ]);
+    expect(await denied(asUser(ADMIN, "delete from budgetbuddy.admin_audit_events"))).toBe(true);
+    expect(await denied(asUser(ALICE, "select budgetbuddy.admin_customer_lookup('qa@example.test')"))).toBe(true);
+    const [customer] = await asUser<{ result: unknown }>(ADMIN, "select budgetbuddy.admin_customer_lookup('QA@example.test') as result");
+    expect(customer.result).toMatchObject({ email: "qa@example.test", verified: true, plan: "free", subscriptions: [], payments: [] });
+    const [unrelated] = await asUser<{ result: unknown }>(ADMIN, "select budgetbuddy.admin_customer_lookup('singhmedhansh07@gmail.com') as result");
+    expect(unrelated.result).toBeNull();
+    await db.exec(`update auth.users set raw_user_meta_data = '{"fintrack_campaign":"${post.id}"}' where id='${ALICE}'`);
+    const [counts] = await asUser<{ signups: number; activated: number }>(ADMIN, `select * from budgetbuddy.admin_campaign_counts(array['${post.id}']::uuid[])`);
+    expect(Number(counts.signups)).toBe(1);
+    expect(Number(counts.activated)).toBe(1);
+    const [overview] = await asUser<{ s: { daily: { active: number }[]; signups: number; onboarded: number } }>(ADMIN, "select budgetbuddy.admin_growth_summary(7) as s");
+    expect(overview.s).toMatchObject({ signups: 1, onboarded: 1 });
+    expect(overview.s.daily.at(-1)?.active).toBe(1);
+  });
+
   it("people cannot write billing tables or call the apply function", async () => {
     expect(await denied(asUser(ALICE, `insert into budgetbuddy.billing_subscriptions (user_id, provider, provider_subscription_id, interval, amount_minor, currency, status) values ('${ALICE}','razorpay','sub_x','month',14900,'INR','active')`))).toBe(true);
     expect(await denied(asUser(ALICE, `insert into budgetbuddy.billing_payments (user_id, provider, provider_payment_id, amount_minor, currency, status) values ('${ALICE}','razorpay','pay_x',14900,'INR','captured')`))).toBe(true);
     expect(await denied(asUser(ALICE, `insert into budgetbuddy.entitlements (user_id, plan, status, current_period_end) values ('${ALICE}','pro','active', now() + interval '30 days')`))).toBe(true);
     expect(await denied(asUser(ALICE, `select budgetbuddy.billing_apply_event('razorpay','e1','x', now(), '${ALICE}', null, null)`))).toBe(true);
   });
-  it("people read only their own billing rows; admins read all", async () => {
+  it("billing rows are personal, for the admin too", async () => {
     await pending(ALICE, "sub_alice");
     await pending(BOB, "sub_bob");
     await apply({ id: "ev_a_pay", type: "payment.captured", at: "2026-11-01T00:00:00Z", user: ALICE, sub: null, pay: { provider_payment_id: "pay_alice", provider_subscription_id: "sub_alice", amount_minor: 14900, currency: "INR", status: "captured" } });
     expect((await asUser<{ provider_subscription_id: string }>(ALICE, `select provider_subscription_id from budgetbuddy.billing_subscriptions`)).map((r) => r.provider_subscription_id)).toEqual(["sub_alice"]);
     expect(await asUser(BOB, `select * from budgetbuddy.billing_payments`)).toEqual([]);
-    expect((await asUser(ADMIN, `select * from budgetbuddy.billing_subscriptions`)).length).toBe(2);
+    expect(await asUser(ADMIN, `select * from budgetbuddy.billing_subscriptions`)).toEqual([]);
     expect(await asUser(ALICE, `select * from budgetbuddy.billing_audit where user_id = '${BOB}'`)).toEqual([]);
   });
   it("only one open checkout per person, provider and interval", async () => {

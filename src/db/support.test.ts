@@ -97,3 +97,29 @@ describe("help feedback", () => {
     expect(await denied(as("anon", "", () => db.exec(`insert into budgetbuddy.help_feedback (slug, helpful) values ('x', true)`)))).toBe(true);
   });
 });
+
+it("lets only the verified owner see all tickets, change status and read attachments", async () => {
+  await db.exec(`alter table auth.users add column email text, add column email_confirmed_at timestamptz;
+    update auth.users set email='singhmedhansh07@gmail.com' where id='${BOB}';`);
+  const ref = await submit("anon", "", "queue-visitor@example.com");
+  const read = (user: string) => as("authenticated", user, async () =>
+    (await db.query<{ status: string }>("select status from budgetbuddy.support_requests where reference=$1", [ref])).rows);
+  expect(await read(BOB)).toEqual([]);
+  await db.exec(`update auth.users set email_confirmed_at=now() where id='${BOB}'`);
+  expect(await read(ALICE)).toEqual([]);
+  expect(await read(BOB)).toEqual([{ status: "open" }]);
+  const ownedRef = await submit("authenticated", ALICE, "queue-member@example.com");
+  const update = (user: string, reference: string) => as("authenticated", user, async () =>
+    (await db.query("update budgetbuddy.support_requests set status='resolved' where reference=$1 returning id", [reference])).rows);
+  expect(await update(ALICE, ownedRef)).toEqual([]);
+  expect(await update(BOB, ref)).toHaveLength(1);
+  expect(await read(BOB)).toEqual([{ status: "resolved" }]);
+  expect(await as("authenticated", BOB, async () => (await db.query(
+    "select action, actor_id, previous_status, new_status from budgetbuddy.admin_audit_events",
+  )).rows)).toEqual([{ action: "support.status_changed", actor_id: BOB, previous_status: "open", new_status: "resolved" }]);
+  expect(await denied(as("authenticated", BOB, () => db.exec("update budgetbuddy.support_requests set message='Altered message'")))).toBe(true);
+  const attachments = (user: string) => as("authenticated", user, async () =>
+    (await db.query("select name from storage.objects where bucket_id='budgetbuddy-support'")).rows);
+  expect(await attachments(ALICE)).toEqual([]);
+  expect(await attachments(BOB)).toEqual([{ name: `${ALICE}/t1/a.png` }]);
+});

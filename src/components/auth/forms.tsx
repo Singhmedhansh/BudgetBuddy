@@ -49,13 +49,14 @@ export function LoginForm({ next, notice }: { next?: string; notice?: string }) 
   );
 }
 
-export function SignupForm() {
+export function SignupForm({ campaign }: { campaign?: string }) {
   const [state, action] = useActionState<FormState | undefined, FormData>(signUp, undefined);
   if (state?.notice) {
     return <FormMessage notice={state.notice} />;
   }
   return (
     <form action={action} className="space-y-4" noValidate>
+      {campaign ? <input type="hidden" name="campaign" value={campaign} /> : null}
       <FormMessage error={state?.error} />
       <Field label="Name" name="name" autoComplete="name" defaultValue={state?.name} error={state?.fieldErrors?.name} />
       <Field label="Email" name="email" type="email" autoComplete="email" defaultValue={state?.email} error={state?.fieldErrors?.email} />

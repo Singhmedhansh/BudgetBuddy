@@ -38,6 +38,8 @@ beforeAll(async () => {
   for (const f of readdirSync(dir).sort()) await db.exec(readFileSync(join(dir, f), "utf8"));
   await db.exec(`grant usage on schema budgetbuddy to service_role;`);
   await db.exec(`insert into budgetbuddy.platform_admins values ('${ADMIN}')`);
+  await db.exec(`alter table auth.users add column email text, add column email_confirmed_at timestamptz;
+    update auth.users set email='singhmedhansh07@gmail.com', email_confirmed_at=now() where id='${ADMIN}';`);
   await db.exec(`insert into budgetbuddy.billing_coupons (code, campaign, kind, trial_days, paypal_plan_ids, max_redemptions) values ('INSTA30', 'instagram', 'trial_days', 30, '{"month":"P-M30"}', 2)`);
 });
 
