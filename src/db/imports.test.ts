@@ -64,6 +64,23 @@ beforeAll(async () => {
 });
 
 describe("commit_import", () => {
+  it("keeps historical imports in the ledger without changing an anchored zero balance", async () => {
+    const c = await setup();
+    await as(ALICE, () => db.query(
+      "update budgetbuddy.accounts set balance_from = $1 where id = $2",
+      ["2026-11-30T18:30:00Z", c.bank],
+    ));
+    const statement = await job(c, rows(c));
+    expect(await count(ALICE, c.space)).toBe(0);
+    expect(await commit(statement)).toMatchObject({ imported: 2 });
+    expect(await count(ALICE, c.space)).toBe(2);
+    expect(await balance(ALICE, c.bank)).toBe(0);
+
+    const current = { ...rows(c)[0], occurred_at: "2026-11-30T18:30:00Z", fingerprint: "current" };
+    expect(await commit(await job(c, [current]))).toMatchObject({ imported: 1 });
+    expect(await balance(ALICE, c.bank)).toBe(current.amount);
+  });
+
   it("posts only the included rows, as income or expense by sign, and updates the balance", async () => {
     const c = await setup();
     const res = await commit(await job(c, rows(c)));

@@ -224,7 +224,7 @@ export function CheckoutPanel({ razorpay, paypal, paypalTrial, defaultProvider, 
             <div className="grid gap-3 sm:grid-cols-2">
               {(
                 [
-                  { id: "trial", title: `Try free for ${days} days`, body: <>Nothing to pay today. {price} on <span suppressHydrationWarning>{firstCharge}</span>, unless you cancel before then.</> },
+                  { id: "trial", title: `Try free for ${days} days`, body: <>{provider === "razorpay" ? `₹${AUTH_CHARGE_INR} refundable authorisation today.` : "Nothing to pay today."} {price} on <span suppressHydrationWarning>{firstCharge}</span>, unless you cancel before then.</> },
                   { id: "now", title: "Start now and pay today", body: <>Pay {price} today. {planName} is active straight away and renews every {per}.</> },
                 ] as const
               ).map((o) => (
@@ -346,7 +346,7 @@ export function CheckoutPanel({ razorpay, paypal, paypalTrial, defaultProvider, 
         </div>
         {trialHere ? (
           <p className="text-sm text-muted">
-            Then {price} on <span suppressHydrationWarning>{firstCharge}</span>, and every {per} after that. Cancel before then and you pay nothing.
+            Then {price} on <span suppressHydrationWarning>{firstCharge}</span>, and every {per} after that. Cancel before then to avoid the subscription charge.
           </p>
         ) : null}
         <button type="button" onClick={pay} disabled={busy} className="w-full rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-primary-fg transition-all hover:-translate-y-px hover:bg-primary-hover disabled:opacity-60">

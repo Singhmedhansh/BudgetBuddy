@@ -85,7 +85,7 @@ export function AccountForm({ mode, currency, cancelHref }: { mode: "onboarding"
         name="opening"
         defaultValue={s?.values?.opening}
         error={fe.opening}
-        hint="Enter the balance you see today. Then tell Finn when money moves."
+        hint="Enter today’s amount, including zero, or leave it blank to start from transaction history."
       />
       <p className="rounded-xl border border-line bg-sunken px-4 py-3 text-xs leading-relaxed text-muted">Your account name and balance are stored in Supabase, where the database is encrypted at rest.</p>
       <div className="flex items-center gap-3">

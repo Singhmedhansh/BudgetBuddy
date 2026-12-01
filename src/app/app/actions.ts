@@ -101,7 +101,7 @@ export async function completeOnboarding(form?: FormData) {
 const accountSchema = z.object({
   name: z.string().trim().min(1, "Give the account a name.").max(80, "Use 80 characters or fewer."),
   type: z.enum(ACCOUNT_TYPES, { message: "Choose an account type." }),
-  opening: z.string().trim().default("0"),
+  opening: z.string().trim().default(""),
 });
 
 async function createAccount(form: FormData): Promise<ActionState> {
@@ -120,12 +120,12 @@ async function createAccount(form: FormData): Promise<ActionState> {
   const liability = isLiability(type as AccountType);
   if (liability && openingMinor < 0) return { fieldErrors: { opening: "Enter the amount you owe as a positive number." } };
 
-  // The opening balance is today's figure, so entries dated before today must not move it again (migration 25).
+  // A supplied balance, including zero, is today's figure. A blank field starts from transaction history.
   const row = { space_id: space.id, name, type, currency: space.currency };
   const openedAt = new Date();
   const today = localDate(openedAt, profile.timezone);
   const insert = (values: typeof row & { balance_from?: string }) => supabase.from("accounts").insert(values).select("id").single();
-  let { data: acct, error } = await insert(openingMinor === 0 ? row : { ...row, balance_from: startOfLocalDay(today.year, today.month, today.day, profile.timezone).toISOString() });
+  let { data: acct, error } = await insert(opening === "" ? row : { ...row, balance_from: startOfLocalDay(today.year, today.month, today.day, profile.timezone).toISOString() });
   // A database that has not had migration 25 yet has no such column: create the account as before.
   if (error && /balance_from/.test(error.message)) ({ data: acct, error } = await insert(row));
   if (error || !acct) return { error: friendlyDbError(error?.message ?? "") };
