@@ -39,6 +39,8 @@ export class ProviderError extends Error {
   constructor(
     public readonly kind: ProviderErrorKind,
     public readonly retryAfterMs?: number,
+    /** The HTTP status, when there was one. Safe to log: it carries nothing from the request or the reply. */
+    public readonly status?: number,
   ) {
     super(`AI provider error: ${kind}`);
   }

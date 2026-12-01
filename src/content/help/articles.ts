@@ -270,7 +270,7 @@ export const ARTICLES: Article[] = [
     body: [
       { t: "p", text: "FinTrack is a ledger: like an accountant's books, a recorded entry is never erased or changed. A mistake is corrected with a reversal, so every past report can always be explained." },
       { t: "steps", items: ["Open [Transactions](/app/transactions).", "Choose Reverse next to the transaction, then confirm.", "Record the correct transaction, if there is one."] },
-      { t: "list", items: ["The original stays in the list marked Reversed, and a reversal entry with the same date offsets it exactly, so the month it was recorded in is the one corrected.", "Balances, budgets, analytics and the forecast are corrected straight away.", "A transaction can be reversed once. Undo on a card Finn added does the same thing."] },
+      { t: "list", items: ["The original stays in the list marked Reversed, and a reversal entry with the same date offsets it exactly, so the month it was recorded in is the one corrected.", "Balances, budgets, analytics and the forecast are corrected straight away.", "A transaction can be reversed once. Undo on a card Finn added does the same thing.", "To fix a wrong amount, date, account or category, choose Edit. FinTrack reverses the entry and adds the corrected one together."] },
     ],
   },
   {

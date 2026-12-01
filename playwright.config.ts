@@ -17,6 +17,10 @@ const prod = process.env.E2E_PROD === "1";
 const remote = process.env.E2E_BASE_URL;
 
 const base = { channel: "chrome" as const };
+const browserMatrix = process.env.E2E_BROWSER_MATRIX === "1" ? [
+  { name: "firefox-desktop", testMatch: /responsive\.spec\.ts/, use: { ...devices["Desktop Firefox"], channel: undefined, storageState: "e2e/.auth/user.json" }, dependencies: ["setup"] },
+  { name: "webkit-iphone", testMatch: /responsive\.spec\.ts/, use: { ...devices["iPhone 13"], channel: undefined, storageState: "e2e/.auth/user.json" }, dependencies: ["setup"] },
+] : [];
 export default defineConfig({
   testDir: "./e2e",
   // Refuses to run unless the target database is local or an allow-listed non-production project (scripts/lib/write-guard.mjs).
@@ -35,6 +39,7 @@ export default defineConfig({
     timeout: 120_000,
   },
   projects: [
+    ...browserMatrix,
     { name: "setup", testMatch: /auth\.setup\.ts/ },
     // Real viewport sizes, not iframes.
     { name: "desktop-1440", testMatch: /(flows|journeys|auth|security|responsive|settings|brand|controls|modules|concurrency|statements|ai-live)\.spec\.ts/, use: { ...devices["Desktop Chrome"], ...base, viewport: { width: 1440, height: 900 }, storageState: "e2e/.auth/user.json" }, dependencies: ["setup"] },

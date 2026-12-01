@@ -22,6 +22,9 @@ const EXPONENTS: Record<string, number> = {
 
 export type CurrencyCode = string;
 
+export const LARGE_TRANSACTION_AMOUNT = 1_000_000;
+export const MAX_TRANSACTION_AMOUNT = 1_000_000_000;
+
 export class MoneyError extends Error {}
 
 export function minorUnitExponent(currency: CurrencyCode): number {

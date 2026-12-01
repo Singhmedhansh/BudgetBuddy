@@ -150,7 +150,7 @@ const TRANSIENT: ProviderErrorKind[] = ["server", "timeout", "network"];
 export interface GatewayHooks {
   sleep?: (ms: number) => Promise<void>;
   random?: () => number;
-  onFailure?: (failure: { provider: string; kind: ProviderErrorKind }) => void;
+  onFailure?: (failure: { provider: string; model: string; kind: ProviderErrorKind; status?: number }) => void;
 }
 
 type Invoke = (
@@ -295,7 +295,7 @@ async function failover(
             const err =
               e instanceof ProviderError ? e : new ProviderError("network");
             trail.push({ provider: p.id, model, kind: err.kind });
-            hooks.onFailure?.({ provider: p.id, kind: err.kind });
+            hooks.onFailure?.({ provider: p.id, model, kind: err.kind, status: err.status });
             keys.markFailed(key, err, !config.independentKeyQuota);
             // The same request will be refused the same way by the next key, so do not spend more calls on it.
             if (!err.failoverWorthy) {

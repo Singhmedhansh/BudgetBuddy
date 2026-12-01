@@ -6,6 +6,8 @@ import { hasPassword } from "@/server/account";
 import { getContext } from "@/server/context";
 import { isSampleSpace } from "@/server/sample-data";
 
+import { createAdminClient, deleteAuthUserEnabled } from "@/server/admin";
+
 export const metadata: Metadata = { title: "Data and privacy" };
 
 export default async function PrivacyPage() {
@@ -25,6 +27,7 @@ export default async function PrivacyPage() {
   const txns = new Map(counts);
   const blockedIds = new Set(blocking.map((b) => b.space_id));
   const willDelete = owned.filter((s) => !blockedIds.has(s.id));
+  const removesIdentity = deleteAuthUserEnabled() && Boolean(createAdminClient());
   const sample = spaces.find((s) => isSampleSpace(s));
 
   return (
@@ -110,7 +113,7 @@ export default async function PrivacyPage() {
           <div>
             <h3 className="font-medium">What happens to your sign-in</h3>
             <p className="mt-1.5 text-muted">
-              Your data is removed and you are signed out. Your sign-in identity belongs to the shared account system, which other products may also use, so it is removed only if this project is set up to do that. If it is not, contact support and we will remove it.
+              Your FinTrack data is deleted and you are signed out. {removesIdentity ? "FinTrack will also try to remove your sign-in identity. Contact support if it remains." : "Your sign-in is kept. Contact support if you want it removed."}
             </p>
           </div>
         </div>

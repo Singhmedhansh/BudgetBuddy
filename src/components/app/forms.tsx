@@ -1,5 +1,7 @@
 "use client";
 
+import { LARGE_TRANSACTION_AMOUNT } from "@/domain/money";
+
 import { DateField } from "@/components/ui/DateField";
 import { Select } from "@/components/ui/Select";
 import Link from "next/link";
@@ -105,26 +107,32 @@ export function TransactionForm({
   expenseCategories,
   incomeCategories,
   today,
+  correction,
 }: {
   accounts: { id: string; name: string }[];
   expenseCategories: { id: string; name: string }[];
   incomeCategories: { id: string; name: string }[];
   today: string;
+  correction?: { id: string; type: "expense" | "income" | "transfer"; values: Record<string, string> };
 }) {
   const [s, action] = useAct(createTransactionAction);
-  const [type, setType] = useState<"expense" | "income" | "transfer">("expense");
+  const [type, setType] = useState<"expense" | "income" | "transfer">(correction?.type ?? "expense");
   // One key per opened form: submitting twice (double click, retry) saves the transaction once.
   const [clientKey] = useState(() => crypto.randomUUID());
   const fe = s?.fieldErrors ?? {};
   const cats = type === "income" ? incomeCategories : expenseCategories;
+  const value = (key: string) => s?.values?.[key] ?? correction?.values[key];
+  const [enteredAmount, setEnteredAmount] = useState(correction?.values.amount ?? "");
+  const largeAmount = Number(enteredAmount.replace(/,/g, "")) >= LARGE_TRANSACTION_AMOUNT;
   return (
     <form action={action} className="space-y-5" noValidate>
       <input type="hidden" name="clientKey" value={clientKey} suppressHydrationWarning readOnly />
+      {correction && <input type="hidden" name="replaceId" value={correction.id} />}
       <FormMessage error={s?.error} />
       <fieldset>
         <legend className="mb-2 text-sm font-medium">Type</legend>
         <div className="inline-flex rounded-md border border-line-strong bg-surface p-0.5">
-          {(["expense", "income", "transfer"] as const).map((t) => (
+          {(correction ? [correction.type] : (["expense", "income", "transfer"] as const)).map((t) => (
             <label key={t} className={`cursor-pointer rounded-[5px] px-4 py-1.5 text-sm capitalize has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--focus)] ${type === t ? "bg-sage font-semibold" : "text-muted"}`}>
               <input type="radio" name="type" value={t} checked={type === t} onChange={() => setType(t)} className="sr-only" />
               {t}
@@ -133,26 +141,27 @@ export function TransactionForm({
         </div>
         {fe.type ? <p className="mt-1.5 text-sm text-neg-text">{fe.type}</p> : null}
       </fieldset>
-      <Field label="Amount" name="amount" defaultValue={s?.values?.amount} error={fe.amount} autoComplete="off" />
-      <SelectField label={type === "transfer" ? "From account" : "Account"} name="accountId" defaultValue={s?.values?.accountId} placeholder="Choose an account" options={accounts.map((a) => ({ value: a.id, label: a.name }))} error={fe.accountId} />
+      <Field label="Amount" name="amount" defaultValue={value("amount")} error={fe.amount} autoComplete="off" onChange={(event) => setEnteredAmount(event.target.value)} />
+      {largeAmount && <p role="status" className="text-sm text-warn-text">This is a large amount. Check the digits, currency and decimal point before saving.</p>}
+      <SelectField label={type === "transfer" ? "From account" : "Account"} name="accountId" defaultValue={value("accountId")} placeholder="Choose an account" options={accounts.map((a) => ({ value: a.id, label: a.name }))} error={fe.accountId} />
       {type === "transfer" ? (
-        <SelectField label="To account" name="toAccountId" defaultValue={s?.values?.toAccountId} placeholder="Choose an account" options={accounts.map((a) => ({ value: a.id, label: a.name }))} error={fe.toAccountId} />
+        <SelectField label="To account" name="toAccountId" defaultValue={value("toAccountId")} placeholder="Choose an account" options={accounts.map((a) => ({ value: a.id, label: a.name }))} error={fe.toAccountId} />
       ) : (
-        <SelectField key={type} label={type === "income" ? "Income source" : "Category"} name="categoryId" defaultValue={s?.values?.categoryId} placeholder="Choose one" options={cats.map((c) => ({ value: c.id, label: c.name }))} error={fe.categoryId} />
+        <SelectField key={type} label={type === "income" ? "Income source" : "Category"} name="categoryId" defaultValue={value("categoryId")} placeholder="Choose one" options={cats.map((c) => ({ value: c.id, label: c.name }))} error={fe.categoryId} />
       )}
-      {type !== "transfer" ? <Field label="Merchant or payer (optional)" name="merchant" defaultValue={s?.values?.merchant} error={fe.merchant} /> : null}
+      {type !== "transfer" ? <Field label="Merchant or payer (optional)" name="merchant" defaultValue={value("merchant")} error={fe.merchant} /> : null}
       <div>
         <label htmlFor="txn-date" className="mb-1.5 block text-sm font-medium">
           Date
         </label>
-        <DateField id="txn-date" name="date" label="Date" defaultValue={s?.values?.date ?? today} max={today} invalid={Boolean(fe.date)} />
+        <DateField id="txn-date" name="date" label="Date" defaultValue={value("date") ?? today} max={today} invalid={Boolean(fe.date)} />
         {fe.date ? <p className="mt-1.5 text-sm text-neg-text">{fe.date}</p> : null}
       </div>
-      <Field label="Note (optional)" name="description" defaultValue={s?.values?.description} error={fe.description} />
+      <Field label="Note (optional)" name="description" defaultValue={value("description")} error={fe.description} />
       {type === "transfer" ? <p className="text-xs text-muted">A transfer between your own accounts is not income or spending.</p> : null}
       <div className="flex items-center gap-3">
         <div className="flex-1">
-          <SubmitButton pendingLabel="Saving">Save transaction</SubmitButton>
+          <SubmitButton pendingLabel="Saving">{correction ? "Reverse and replace" : "Save transaction"}</SubmitButton>
         </div>
         <Link href="/app/transactions" className="text-sm text-muted hover:text-fg">
           Cancel

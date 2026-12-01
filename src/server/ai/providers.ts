@@ -67,6 +67,7 @@ async function send(
     throw new ProviderError(
       kindFromStatus(res.status, body),
       retryAfterMs(res.headers.get("retry-after")),
+      res.status,
     );
   }
   try {
@@ -135,6 +136,7 @@ async function sendStream(
     throw new ProviderError(
       kindFromStatus(res.status || 502, body),
       retryAfterMs(res.headers.get("retry-after")),
+      res.status,
     );
   }
   const reader = res.body.getReader();

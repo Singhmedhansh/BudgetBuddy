@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, type ChangeEventHandler } from "react";
 import { useFormStatus } from "react-dom";
 import { passwordStrength } from "@/lib/password";
 
@@ -17,6 +17,7 @@ export function Field({
   hint,
   readOnly,
   inputMode,
+  onChange,
 }: {
   label: string;
   name: string;
@@ -27,6 +28,7 @@ export function Field({
   hint?: string;
   readOnly?: boolean;
   inputMode?: "text" | "tel" | "email" | "numeric";
+  onChange?: ChangeEventHandler<HTMLInputElement>;
 }) {
   const id = useId();
   const msgId = `${id}-msg`;
@@ -43,6 +45,7 @@ export function Field({
         autoComplete={autoComplete}
         readOnly={readOnly}
         inputMode={inputMode}
+        onChange={onChange}
         aria-invalid={error ? true : undefined}
         aria-describedby={error || hint ? msgId : undefined}
         className={`${inputCls}${readOnly ? " bg-sunken text-muted" : ""}`}

@@ -12,7 +12,7 @@ client_callable(name) as (values
   ('check_debt_terms'),('check_entry_space'),('check_import_job'),('check_recurring_item'),('commit_import'),('create_invite'),('create_space'),
   ('delete_my_data'),('delete_sample_space'),('deletion_blockers'),('ensure_profile'),('finn_whatsapp_start'),('guard_entry_insert'),
   ('guard_goal_contribution'),('has_space_role'),('is_platform_admin'),('list_members'),('post_transaction'),('protect_posted_transaction'),
-  ('remove_member'),('reverse_transaction'),('revoke_invite'),('role_rank'),('set_member_role'),('settle_recurring_item'),
+  ('remove_member'),('replace_transaction'),('reverse_transaction'),('revoke_invite'),('role_rank'),('set_member_role'),('settle_recurring_item'),
   ('submit_help_feedback'),('submit_support_request'),('transfer_ownership'),('try_uuid')
 ),
 anon_callable(name) as (values

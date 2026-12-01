@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { COMMON_TIMEZONES, starterCategories, type Persona } from "@/config/categories";
 import { adjustmentPosting, expensePosting, incomePosting, transferPosting } from "@/domain/ledger";
-import { MoneyError, isSupportedCurrency, parseAmount } from "@/domain/money";
+import { MAX_TRANSACTION_AMOUNT, MoneyError, isSupportedCurrency, minorUnitExponent, parseAmount } from "@/domain/money";
 import { localDate, startOfLocalDay, occurredAtForDate } from "@/domain/period";
 import { atLeast, getContext, requireSpace } from "@/server/context";
 import { parseBudgetForm } from "@/server/budget-form";
@@ -180,6 +180,7 @@ const transactionSchema = z.object({
   merchant: z.string().trim().max(120).optional(),
   description: z.string().trim().max(300).optional(),
   clientKey: z.string().uuid().optional(),
+  replaceId: z.string().uuid().optional(),
 });
 
 export async function createTransactionAction(prev: ActionState | undefined, form: FormData): Promise<ActionState> {
@@ -196,6 +197,7 @@ async function createTransactionActionImpl(_: ActionState | undefined, form: For
   try {
     amount = parseAmount(String(form.get("amount") ?? ""), space.currency);
     if (amount <= 0) amountError = "Enter an amount greater than zero.";
+    else if (amount > MAX_TRANSACTION_AMOUNT * 10 ** minorUnitExponent(space.currency)) amountError = "A transaction cannot exceed one billion in the space currency.";
   } catch (e) {
     amountError = e instanceof MoneyError ? e.message : "Enter an amount like 250.00.";
   }
@@ -204,6 +206,8 @@ async function createTransactionActionImpl(_: ActionState | undefined, form: For
   const v = parsed.data;
 
   const [y, m, d] = v.date.split("-").map(Number);
+  const calendarDate = new Date(Date.UTC(y, m - 1, d));
+  if (calendarDate.toISOString().slice(0, 10) !== v.date) return { fieldErrors: { date: "Choose a valid date." } };
   // Midday in the user's timezone: the transaction stays on the chosen calendar
   // day for them, whatever UTC date that is.
   const today = localDate(new Date(), profile.timezone);
@@ -239,11 +243,12 @@ async function createTransactionActionImpl(_: ActionState | undefined, form: For
     merchant: v.merchant || null,
     description: v.description || null,
     clientKey: v.clientKey,
+    replaceId: v.replaceId,
   });
   if (res.error) return { error: res.error };
   // res.duplicate means this exact submission was already saved: treat the repeat as success.
   revalidatePath("/app", "layout");
-  redirect("/app/transactions?added=1");
+  redirect(v.replaceId ? "/app/transactions" : "/app/transactions?added=1");
 }
 
 export async function reverseTransactionAction(form: FormData) {

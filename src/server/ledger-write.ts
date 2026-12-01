@@ -21,6 +21,7 @@ export async function persistPosting(
     description?: string | null;
     notes?: string | null;
     refundOf?: string;
+    replaceId?: string;
     /** Idempotency key: the same key can post only once per space, so a double submit cannot double-record. */
     clientKey?: string;
     /** What the idempotency key is namespaced under. "ui" for forms; "finn" for entries Finn added, which is how Undo finds them. */
@@ -33,7 +34,8 @@ export async function persistPosting(
   const entries = posting.entries.map((e) =>
     args.accountIds.has(e.accountId) ? { account_id: e.accountId, amount: e.amount } : { category_id: e.accountId, amount: e.amount },
   );
-  const { data, error } = await supabase.rpc("post_transaction", {
+  const { data, error } = await supabase.rpc(args.replaceId ? "replace_transaction" : "post_transaction", {
+    ...(args.replaceId ? { p_original: args.replaceId } : {}),
     p_space: args.spaceId,
     p_type: posting.type,
     p_occurred_at: posting.occurredAt.toISOString(),
@@ -48,13 +50,14 @@ export async function persistPosting(
   });
   if (error) {
     // The key was already used: the first submission saved this transaction, so this one is a harmless repeat.
-    if (args.clientKey && /duplicate key/i.test(error.message)) return { duplicate: true };
+    if (!args.replaceId && args.clientKey && /duplicate key/i.test(error.message)) return { duplicate: true };
     return { error: friendlyDbError(error.message) };
   }
   return { id: data as string };
 }
 
 export function friendlyDbError(message: string): string {
+  if (message.includes("Transaction cannot be replaced")) return "This transaction cannot be corrected here.";
   if (message.includes("refundable amount")) return "That refund is more than what is left to refund on the original expense.";
   if (message.includes("does not balance")) return "The entries do not balance. Nothing was saved.";
   if (message.includes("row-level security") || message.includes("permission denied"))

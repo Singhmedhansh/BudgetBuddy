@@ -87,7 +87,7 @@ export const PLANS: Plan[] = [
     summary: "Everything you need to run your money day to day.",
     features: [
       "Manual transactions, accounts and wallets",
-      "Monthly budgets with alerts",
+      "Monthly budgets with in-app alerts",
       "Savings goals",
       "CSV import with preview and duplicate checks",
       "Dashboard and analytics: spending by category, merchant and month",

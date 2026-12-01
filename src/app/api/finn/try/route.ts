@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { allowTry, demoReply, FINN_TRIES, newTryId, readTryCookie, TRY_COOKIE, writeTryCookie } from "@/server/ai/finn-try";
 import { sameOrigin } from "@/server/payments/http";
@@ -27,7 +27,23 @@ export async function POST(request: NextRequest) {
   const now = new Date();
   const ist = new Date(now.getTime() + 330 * 60_000); // the home page speaks to India first; the date only labels "Today"
   const reply = await demoReply(body.data.message, { year: ist.getUTCFullYear(), month: ist.getUTCMonth() + 1, day: ist.getUTCDate() });
-  if (reply.kind === "unavailable") return NextResponse.json({ unavailable: true, left: FINN_TRIES - state.used });
+  if (reply.kind === "unavailable") {
+    if (process.env.SENTRY_DSN?.trim()) {
+      after(async () => {
+        try {
+          const { captureMessage, flush } = await import("@sentry/nextjs");
+          captureMessage("Finn homepage demo unavailable", {
+            level: "error",
+            tags: { route: "/api/finn/try", handled: "true" },
+          });
+          await flush(1_500);
+        } catch {
+          // Monitoring must not affect the demo response.
+        }
+      });
+    }
+    return NextResponse.json({ unavailable: true, left: FINN_TRIES - state.used });
+  }
 
   const next = { used: state.used + 1, claimed: state.claimed, id: cookieId };
   const res = NextResponse.json({ reply, left: FINN_TRIES - next.used });

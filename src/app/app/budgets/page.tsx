@@ -19,7 +19,7 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
     <>
       <PageHeader
         title="Budgets"
-        description={`${label}. Spent is posted expenses minus refunds. Pending items are not counted yet. Remaining is the limit minus spent.`}
+        description={`${label}. Budget alerts appear in the app. Spent is posted expenses minus refunds. Pending items are not counted yet. Remaining is the limit minus spent.`}
         action={canEdit ? { href: "/app/budgets/new", label: "Create budget" } : undefined}
         help={{ slug: "how-budgets-work", label: "how budget figures are calculated" }}
       />

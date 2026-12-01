@@ -87,7 +87,7 @@ export function RecurringForm({
       </div>
       <SelectField label={w.account} name="accountId" defaultValue={v.accountId} placeholder="Choose an account" options={accounts.map((a) => ({ value: a.id, label: a.name }))} error={fe.accountId} />
       <SelectField label={w.category} name="categoryId" defaultValue={v.categoryId} placeholder="Choose one" options={categories.map((c) => ({ value: c.id, label: c.name }))} error={fe.categoryId} />
-      {kind !== "income" ? <Field label="Remind me (days before)" name="remindDays" defaultValue={v.remindDays ?? "3"} error={fe.remindDays} /> : <input type="hidden" name="remindDays" value="3" />}
+      {kind !== "income" ? <Field label="Remind me in the app (days before)" name="remindDays" defaultValue={v.remindDays ?? "3"} error={fe.remindDays} /> : <input type="hidden" name="remindDays" value="3" />}
       {kind === "subscription" ? (
         <label className="flex items-start gap-3 text-sm">
           <input type="checkbox" name="autoRenews" defaultChecked={v.autoRenews ? v.autoRenews === "on" : true} className="mt-1 accent-[var(--primary)]" />

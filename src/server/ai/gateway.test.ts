@@ -282,7 +282,7 @@ describe("gateway behaviour", () => {
     await generate(cfg([g(), q()]), req,
       { gemini: scripted("gemini", [new ProviderError("bad_request")]), groq: scripted("groq", [{ text: "ok" }]) },
       freshPools(), { onFailure: observe });
-    expect(observe).toHaveBeenCalledWith({ provider: "gemini", kind: "bad_request" });
+    expect(observe).toHaveBeenCalledWith(expect.objectContaining({ provider: "gemini", model: expect.any(String), kind: "bad_request" }));
   });
 
   it("a malformed (empty) provider response fails over instead of returning nothing", async () => {

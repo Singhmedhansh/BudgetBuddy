@@ -45,7 +45,7 @@ export function RecurringList({
 
   return (
     <>
-      <PageHeader title={c.title} description={c.desc} action={{ href: `${base}/new`, label: c.add }} help={c.help} />
+      <PageHeader title={c.title} description={kind === "bill" ? `${c.desc} Upcoming and overdue bills are shown in the app.` : c.desc} action={{ href: `${base}/new`, label: c.add }} help={c.help} />
       {flags.added ? <Notice kind="success">Saved.</Notice> : null}
       {flags.settled ? <Notice kind="success">{c.doneNote}</Notice> : null}
       {flags.error ? <Notice kind="error">{flags.error}</Notice> : null}

@@ -8,6 +8,8 @@ import { getEnabledProviders } from "@/lib/auth/providers";
 import { getContext } from "@/server/context";
 import { resolveEntitlement, type EntitlementRow } from "@/server/payments/entitlements";
 
+import { checkoutProviders } from "@/server/payments/config";
+
 export const metadata: Metadata = { title: "Connected accounts" };
 
 const LABEL: Record<string, string> = { email: "Email and password", google: "Google", github: "GitHub" };
@@ -19,6 +21,8 @@ export default async function ConnectedPage({ searchParams }: { searchParams: Pr
   // Reads this person's own entitlement row; a missing table or row simply means the Free plan.
   const { data: ent } = await supabase.from("entitlements").select("plan,status,current_period_end").maybeSingle();
   const plan = resolveEntitlement(ent as EntitlementRow | null, new Date());
+  const { razorpay, paypal, paypalTrial } = checkoutProviders();
+  const checkoutOpen = razorpay.length + paypal.length + paypalTrial.length > 0;
   const list = data?.identities ?? [];
   const identities: ConnectedIdentity[] = list.map((i) => {
     const check = canUnlink(list, i.provider);
@@ -40,9 +44,9 @@ export default async function ConnectedPage({ searchParams }: { searchParams: Pr
           Plan
         </h2>
         <p className="text-sm leading-relaxed text-muted">
-          You are on {planName(plan.plan === "pro" ? "pro" : "free")}. Paid plans and checkout are not available yet, so nothing here can charge you. See{" "}
-          <Link href="/pricing" className="text-primary hover:underline">
-            what is planned
+          You are on {planName(plan.plan === "pro" ? "pro" : "free")}. {checkoutOpen ? "Manage your plan and payments in" : "Checkout is currently unavailable. See your plan in"}{" "}
+          <Link href="/app/billing" className="text-primary hover:underline">
+            Billing
           </Link>
           .
         </p>

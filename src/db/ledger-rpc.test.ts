@@ -61,6 +61,24 @@ beforeAll(async () => {
   for (const f of readdirSync(dir).sort()) await db.exec(readFileSync(join(dir, f), "utf8"));
 });
 
+it("replaces a transaction atomically and preserves the original", async () => {
+  const c = await setup();
+  const entries = [{ account_id: c.bank, amount: -100 }, { category_id: c.food, amount: 100 }];
+  const id = await post(c, "expense", 100, entries);
+  const replace = (uid: string, lines: unknown[]) => as(uid, () => db.query(
+    "select budgetbuddy.replace_transaction($1, $2, 'expense', now(), 'INR', 200, $3, null, null, null, null, null)",
+    [id, c.space, JSON.stringify(lines)],
+  ));
+  const replacement = [{ account_id: c.cash, amount: -200 }, { category_id: c.food, amount: 200 }];
+  expect(await denied(replace(BOB, replacement))).toBe(true);
+  expect(await denied(replace(ALICE, [{ account_id: c.cash, amount: -200 }]))).toBe(true);
+  expect(await balance(ALICE, c.bank)).toBe(-100);
+  await replace(ALICE, replacement);
+  expect(await balance(ALICE, c.bank)).toBe(0);
+  expect(await balance(ALICE, c.cash)).toBe(-200);
+  expect(await denied(replace(ALICE, replacement))).toBe(true);
+});
+
 describe("create_space", () => {
   it("seeds opening-balance and adjustment equity categories", async () => {
     const c = await setup();
