@@ -72,3 +72,14 @@ describe("the trial authorisation charge: one number for the site, the legal pag
     }
   });
 });
+
+describe("upgradePriceLine: the price in the currency the person pays in", () => {
+  it("shows rupees first in India and dollars everywhere else, from the plan's own prices", async () => {
+    const { upgradePriceLine } = await import("./plans");
+    const one = planById("pro");
+    expect(upgradePriceLine(one, true)).toMatch(/^₹149 a month or ₹1,199 a year \(\$2\.99 or \$23\.99 outside India\)\. Cancel any time\.$/);
+    const us = upgradePriceLine(one, false);
+    expect(us).toBe("$2.99 a month or $23.99 a year. Cancel any time.");
+    expect(us).not.toMatch(/₹|India/);
+  });
+});

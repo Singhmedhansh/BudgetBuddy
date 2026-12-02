@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CancelButton } from "@/components/app/BillingActions";
 import { formatDate, Money, Notice } from "@/components/app/ui";
-import { formatPrice, planById, planName, priceFor, TRIAL_DAYS, type Interval } from "@/config/plans";
+import { planById, planName, TRIAL_DAYS, upgradePriceLine, type Interval } from "@/config/plans";
 import { getContext } from "@/server/context";
 import { checkoutProviders } from "@/server/payments/config";
 import { resolveEntitlement, type EntitlementRow } from "@/server/payments/entitlements";
@@ -43,8 +43,6 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const payments = (pays ?? []) as PayRow[];
   const providers = checkoutProviders();
   const one = planById("pro");
-  const inrPrices = { month: formatPrice(priceFor(one, "month")!), year: formatPrice(priceFor(one, "year")!) };
-  const usdPrices = { month: formatPrice(priceFor(one, "month", "USD")!), year: formatPrice(priceFor(one, "year", "USD")!) };
   // One free trial per person: a person whose subscription has ever started pays from day one.
   const trialEligible = (startedBefore ?? 0) === 0;
   // In the free days: an active subscription with no payment on record yet. The first charge is on the date shown.
@@ -103,7 +101,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             {`Upgrade to ${one.name}`}
           </h2>
           <p className="mb-4 text-sm leading-relaxed text-muted">
-            {`${inrPrices.month} a month or ${inrPrices.year} a year (${usdPrices.month} or ${usdPrices.year} outside India). Cancel any time.`}
+            {upgradePriceLine(one, profile.country === "IN" || (!profile.country && profile.currency === "INR"))}
             {trialEligible ? ` Start with a ${TRIAL_DAYS}-day free trial, or pay today and start straight away.` : ""}
           </p>
           <Link href="/app/checkout" className="inline-block rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-primary-fg transition-all hover:-translate-y-px hover:bg-primary-hover">

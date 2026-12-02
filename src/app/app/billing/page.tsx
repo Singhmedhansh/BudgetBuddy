@@ -3,10 +3,9 @@ import Link from "next/link";
 import { CancelButton } from "@/components/app/BillingActions";
 import { formatDate, Money, Notice, PageHeader } from "@/components/app/ui";
 import {
-  formatPrice,
   planById,
   planName,
-  priceFor,
+  upgradePriceLine,
   TRIAL_DAYS,
   type Interval,
 } from "@/config/plans";
@@ -127,14 +126,6 @@ export default async function BillingPage({
   const payments = (pays ?? []) as PayRow[];
   const providers = checkoutProviders();
   const one = planById("pro");
-  const inrPrices = {
-    month: formatPrice(priceFor(one, "month")!),
-    year: formatPrice(priceFor(one, "year")!),
-  };
-  const usdPrices = {
-    month: formatPrice(priceFor(one, "month", "USD")!),
-    year: formatPrice(priceFor(one, "year", "USD")!),
-  };
   // One free trial per person: a person whose subscription has ever started pays from day one.
   const trialEligible = (startedBefore ?? 0) === 0;
   // In the free days: an active subscription with no payment on record yet. The first charge is on the date shown.
@@ -249,7 +240,7 @@ export default async function BillingPage({
               {`Upgrade to ${one.name}`}
             </h2>
             <p className="mb-4 text-sm leading-relaxed text-muted">
-              {`${inrPrices.month} a month or ${inrPrices.year} a year (${usdPrices.month} or ${usdPrices.year} outside India). Cancel any time.`}
+              {upgradePriceLine(one, profile.country === "IN" || (!profile.country && profile.currency === "INR"))}
               {trialEligible ? ` Start with a ${TRIAL_DAYS}-day free trial, or pay today and start straight away.` : ""}
             </p>
             <Link

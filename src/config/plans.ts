@@ -125,6 +125,17 @@ export const planById = (id: PlanId): Plan => PLANS.find((p) => p.id === id) ?? 
 /** The name people see for a stored plan id. */
 export const planName = (id: PlanId): string => planById(id).name;
 
+/**
+ * The price sentence for someone who has not subscribed, in the currency they will pay in: rupees first for India,
+ * dollars for everyone else. Both amounts come from the plan, so it cannot disagree with checkout.
+ */
+export function upgradePriceLine(plan: Plan, india: boolean): string {
+  const usd = { month: formatPrice(priceFor(plan, "month", "USD")!), year: formatPrice(priceFor(plan, "year", "USD")!) };
+  if (!india) return `${usd.month} a month or ${usd.year} a year. Cancel any time.`;
+  const inr = { month: formatPrice(priceFor(plan, "month")!), year: formatPrice(priceFor(plan, "year")!) };
+  return `${inr.month} a month or ${inr.year} a year (${usd.month} or ${usd.year} outside India). Cancel any time.`;
+}
+
 /** "₹149" for a price, whole rupees when there is no fractional part. The one formatter for plan prices. */
 export function formatPrice(price: Price): string {
   const major = price.amountMinor / 100;

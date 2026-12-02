@@ -10,7 +10,7 @@ const supabase = {
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => supabase }));
 const { afterResponse, welcome, configured } = vi.hoisted(() => ({
   afterResponse: vi.fn<(task: () => Promise<void>) => void>(),
-  welcome: vi.fn(async (_email: string, _userId: string) => undefined),
+  welcome: vi.fn<(email: string, userId: string) => Promise<undefined>>(async () => undefined),
   configured: vi.fn(() => true),
 }));
 vi.mock("next/server", async (importOriginal) => ({

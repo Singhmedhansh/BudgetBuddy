@@ -309,7 +309,7 @@ export const ARTICLES: Article[] = [
     related: ["analytics-explained", "create-a-budget"],
     body: [
       { t: "steps", items: ["Open [Transactions](/app/transactions).", "Type a merchant or note in Search, or pick a type or account.", "To see one category, such as Groceries, choose it in the Category filter and press Apply."] },
-      { t: "list", items: ["[Analytics](/app/analytics) shows totals by category and merchant for any period, with the transactions behind each number.", "Your [budget](/app/budgets) page shows what you have spent in each budgeted category this month.", "Or ask Finn: \"How much did I spend on groceries in October?\""] },
+      { t: "list", items: ["[Analytics](/app/analytics) shows totals by category and merchant for any period, with the transactions behind each number.", "Your [budget](/app/budgets) page shows what you have spent in each budgeted category this month.", "Or ask Finn: \"How much did I spend on groceries in October?\"", "Search also matches an exact amount: type 250.50 to find a payment of that amount, as well as any merchant or note that contains it.", "In Analytics, choose a category or an account name to open the transactions behind that number, for the same period.", "Reversed entries stay in the list, marked Reversed, and the reversal says which transaction it cancelled, so a refund or a correction is easy to trace."] },
     ],
   },
 
@@ -436,6 +436,7 @@ export const ARTICLES: Article[] = [
     body: [
       { t: "p", text: "The [calendar](/app/calendar) shows a month at a time. Each day shows what you recorded, with spending by category, and any bills, subscriptions, expected income, goal deadlines or debt payment days due then. Choose a day to see its transactions and calendar items below the grid. Use Previous and Next to move between months." },
       { t: "list", items: ["Done: marked paid or received, so it is in your records.", "Scheduled: planned and not yet happened, or overdue.", "Estimate from your terms: a debt payment day worked out from the due day you entered for that loan or card."] },
+      { t: "list", items: ["The month opens on today. Choose a day to see what you recorded then and what is due.", "An overdue item stays on its original due date until you mark it paid, so it is easy to spot.", "Weeks start on Monday, or on Sunday when the country in your profile is the United States."] },
     ],
   },
   {
@@ -560,6 +561,7 @@ export const ARTICLES: Article[] = [
     body: [
       { t: "steps", items: ["Open [Reset your password](/forgot-password) and enter your email.", "Open the link we send. It works once and expires after an hour.", "Choose a new password of at least 10 characters.", "Other devices are signed out when you save."] },
       { t: "p", text: "For privacy we show the same message whether or not an account exists for that address. If the link says it has expired or was already used, request a new one. If you signed up with Google, sign in with Google instead; there may be no password to reset." },
+      { t: "list", items: ["No email? Check your spam folder, and make sure the address is exactly the one you signed up with.", "Each link works once. If you request several, use the newest one.", "Still stuck? [Contact support](/contact) with the email address you signed up with. Never send your password."] },
     ],
   },
   {
@@ -593,6 +595,8 @@ export const ARTICLES: Article[] = [
     body: [
       { t: "p", text: "Use the three buttons at the top of any page: light, match device, or dark. Match device follows your phone or computer's setting and switches automatically when it does." },
       { t: "p", text: "When you are signed in, your choice is saved to your account, so it follows you to other devices. Signed out, it is remembered on this device only." },
+      { t: "list", items: ["New accounts start on Match device, so FinTrack looks the way the rest of your phone or computer does until you choose otherwise.", "Light and Dark stay as you set them, whatever your device does.", "The same buttons work on the public pages before you sign in, and on the app pages after."] },
+      { t: "note", text: "If the theme looks wrong after you change your device setting, reload the page once. If it still does not follow your device, choose Light or Dark instead of Match device." },
     ],
   },
   {
