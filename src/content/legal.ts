@@ -42,7 +42,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
             "You decide what goes into FinTrack. It never connects to your bank, never asks for your bank password and never sees your card number.",
             "Your records live in a database in Mumbai, India, behind access rules enforced by the database itself, so no other user can read them.",
             `When you ask ${FINN} about your own money, only the figures that question needs, with the names you gave things in your records (for example your accounts, categories, merchants, bills and goals), are sent to an AI provider to write the answer. Your own name, email, phone number, password and payment details are never sent.`,
-            "We do not sell your data, run ads, or use advertising or third-party analytics trackers.",
+            "We do not sell your data or run ads. When enabled, PostHog receives a pseudonymous identifier and a small set of product milestone events from our servers.",
             "You can download everything or delete your account yourself, at any time, on any plan, from Settings, Data and privacy.",
           ),
         ],
@@ -50,7 +50,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
       {
         heading: "What we collect",
         blocks: [
-          p("Only what the product needs to work, in these groups:"),
+          p("We collect these categories of data:"),
           list(
             "Account details: your name, email address and, if you sign in with a password, a password (stored by our authentication provider as a one-way hash, never in readable form). If you sign in with Google we receive your name, email address and the fact that Google verified it, nothing else.",
             "Optional profile details: a profile photo, a phone number (only if you link WhatsApp), your country, currency, timezone and number and date format. Other members of a shared space see your display name only, never your photo or phone number.",
@@ -60,6 +60,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
             "Billing records, if you subscribe: the plan, the payment provider's subscription and payment references, the amount, currency, date and status, and invoice details. Never your card number, UPI PIN or bank login.",
             "Support messages you send us, and the Yes/No feedback you give on help articles.",
             "Activity days and sign-up source: after you finish setting up, we note each day you open the app (the date only, not what you looked at or did). If you signed up through a link in one of our social posts, we note which post. We use both only to count active users and sign-ups. The dates are deleted with your data; the post reference stays with your login until the login is deleted.",
+            "Product milestones: sign-up confirmation, setup completion, account creation, transaction recording and statement import. These events use a pseudonymous identifier and do not include your financial records or the text you entered.",
             "Technical records: the essential cookies listed in the Cookie Policy, and standard server logs (time, page requested, response code, approximate network address) kept by our hosting provider for security and troubleshooting.",
             `Usage counters for ${FINN}: for each message, when it was sent, which AI provider and model answered, how many tokens it used and how long it took. These counters do not contain the text of your messages; they exist to enforce fair-use limits and to find faults.`,
           ),
@@ -98,6 +99,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
           list(
             "Supabase: database, sign-in and private file storage. Your records are stored in its Mumbai, India (ap-south-1) region.",
             "Vercel: hosts the website and the servers that run FinTrack.",
+            "PostHog: when enabled, processes pseudonymous milestone events to measure how people set up and use FinTrack. It receives no bank statements, amounts, merchant names, Finn messages, email addresses or browser recordings from this integration.",
             "Sentry: receives a report when FinTrack itself breaks (the kind of error, the page it happened on and the build). Reports are stripped of amounts, descriptions, statement text, names, emails, cookies and IP addresses before they leave our servers, and are only sent when error monitoring is switched on.",
             "Razorpay (customers in India) and PayPal (customers elsewhere): take payments for FinTrack One. Card, UPI and bank details go straight to them and never reach FinTrack.",
             `AI providers used by ${FINN} and the statement reader, listed in the next section.`,

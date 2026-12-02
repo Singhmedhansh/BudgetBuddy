@@ -1,5 +1,6 @@
 "use server";
 
+import { captureProductEvent } from "@/server/posthog";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -121,6 +122,7 @@ export async function signUp(_: FormState | undefined, form: FormData): Promise<
   if (error) return { error: authMessage(error.code, error.status), email: raw, name: rawName };
 
   if (data.session) {
+    if (data.user) captureProductEvent("signup confirmed", data.user.id);
     // Email confirmation is off for this project: the user is already signed in.
     await supabase.rpc("ensure_profile");
     await supabase.from("profiles").update({ display_name: parsed.data.name }).eq("user_id", data.user!.id);

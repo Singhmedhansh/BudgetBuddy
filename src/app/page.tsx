@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ArrowRight, BookOpen, Check, Calculator, CalendarClock, Camera, FileText, FileUp, LineChart, LockKeyhole, MessageSquareText, MessageCircleQuestion, PiggyBank, ReceiptText, ShieldCheck, Users } from "lucide-react";
+import { ArrowRight, BookOpen, Check, Calculator, CalendarClock, Camera, FileText, LineChart, LockKeyhole, MessageSquareText, MessageCircleQuestion, PiggyBank, ReceiptText, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { AssistantMark } from "@/components/app/AssistantMark";
 import { FinnDemo } from "@/components/demo/FinnDemo";
@@ -25,7 +25,7 @@ const FINN_DOES: { Icon: typeof MessageCircleQuestion; title: string; body: stri
   { Icon: MessageCircleQuestion, title: "Ask anything about your money", body: "Where did my money go this month? Can I afford a ₹7,000 monitor? How long until my trip fund is full? Answers come from your own records, and every figure is checked." },
   { Icon: Calculator, title: "Plan with real numbers", body: `EMIs, SIPs, savings plans and what-ifs on your spending are worked out exactly, then ${FINN} explains them in plain words.` },
   { Icon: BookOpen, title: "Learn money as you go", body: "What is a SIP? How does a credit score work? Old or new tax regime? Clear answers for your country, without jargon." },
-  { Icon: FileText, title: "Bring a statement", body: `Attach a bank statement, salary slip or loan sheet as a PDF or CSV and ask about it. ${FINN} reads it for that question only and never stores it.` },
+  { Icon: FileText, title: "Ask about a document", body: `Attach a PDF or CSV to ask ${FINN} about its contents. To add transactions to your spending history, use Statement Import and confirm the rows there.` },
   { Icon: Camera, title: "Photo of a bill", body: `Snap a receipt or a UPI screenshot and ${FINN} fills in the entry for you to check.`, soon: true },
 ];
 
@@ -36,7 +36,7 @@ const FINN_TRUST = [
   `${FINN} gives general guidance and education. It is not a SEBI-registered investment adviser and never tells you to buy or sell a specific stock, fund or policy.`,
 ];
 
-const HERO_POINTS = ["No card needed", "Recording spends is unlimited", `${FINN} asks before changing anything`];
+const HERO_POINTS = ["No card to start free", "No bank login", "Review before saving"];
 
 type Say = { text: string; kind: "log" | "ask"; Icon: typeof MessageCircleQuestion };
 /** Examples only: quick records (filled) and questions (outlined). All of these work today. */
@@ -61,27 +61,16 @@ const SAY_ROW_TWO: Say[] = [
   { text: "Save ₹1 lakh by March: how much a month?", kind: "ask", Icon: Calculator },
 ];
 
-const HERO_FACTS = [
-  { label: `${FINN} on the free plan`, value: `${FREE_AI.questionsPerWindow} messages`, note: `every ${FREE_AI.windowHours} hours` },
-  { label: "Recording what you spend", value: "Unlimited", note: "never counts against the allowance" },
-  { label: "FinTrack One", value: `${TRIAL_DAYS} days free`, note: `then ${MONTHLY_INR} a month` },
-  { label: "To start", value: "₹0", note: "no card, no bank login" },
-];
-
 const FEATURES = [
-  { Icon: ReceiptText, title: "A ledger underneath", body: "Every entry balances. Transfers between your own accounts and credit card repayments are never counted as spending, so totals match what actually happened." },
-  { Icon: PiggyBank, title: "Budgets that say what is left", body: "Set limits by category and period. See what you have spent and what remains, with alerts at the threshold you choose." },
-  { Icon: CalendarClock, title: "Bills and subscriptions", body: "Keep recurring payments in one calendar with due dates and renewals, so nothing renews unnoticed." },
-  { Icon: FileUp, title: "Imports you can check", body: "Upload a CSV, review every row, then confirm. Importing the same file twice does not create duplicates." },
-  { Icon: Users, title: "Shared spaces", body: "Run a household budget together with a role for each member, while personal accounts stay private." },
-  { Icon: LineChart, title: "Honest forecasts", body: "Estimates are labelled as estimates, with the assumptions shown. Recorded, scheduled and forecast amounts are never mixed up." },
+  { Icon: ReceiptText, title: "Track", body: "See spending across cash, bank accounts and cards. Import a CSV or PDF bank statement, including password-protected PDFs, and review the rows before saving." },
+  { Icon: PiggyBank, title: "Plan", body: "Set budgets and savings goals, keep bills and subscriptions in one calendar, and see what you have left to spend." },
+  { Icon: MessageCircleQuestion, title: `Ask ${FINN}`, body: "Find out where your money went, check how much is left in a budget, or work out how much to save each month for a goal." },
 ];
 
 const STEPS = [
-  { title: "Add where your money is", body: "Create accounts for bank balances, cash, wallets and cards. Balances you enter are yours; this is not a live bank feed." },
-  { title: `Tell ${BRAND.assistantName} as you spend`, body: `"400 on food", "rent 15k paid". ${BRAND.assistantName} records it, or import a statement and review it before anything is saved.` },
-  { title: `Ask ${BRAND.assistantName}`, body: "Where your money went, what you can afford, how long a goal will take. Answers come from your own records." },
-  { title: "Plan and adjust", body: "Set budgets and goals with Finn's help, then adjust next month with what you learned." },
+  { title: "Add an account", body: "Choose cash, a bank account, a wallet or a card and enter its current balance." },
+  { title: "Record your first expense", body: `Tell ${FINN} "Spent ₹240 on lunch", then review the entry and confirm it.` },
+  { title: "See where your money goes", body: `Open the spending breakdown or ask ${FINN} "How much did I spend on food this month?"` },
 ];
 
 const AUDIENCES = [
@@ -96,7 +85,7 @@ const FAQ = [
   { q: `Is ${BRAND.assistantName} financial advice?`, a: `${BRAND.assistantName} gives general guidance and education: budgeting, saving, debt, goals and how products work. It is not a SEBI-registered investment adviser, does not recommend specific stocks, funds or policies, and does not predict markets. For tax filing or big decisions, it suggests a qualified professional.` },
   { q: "Does FinTrack connect to my bank?", a: "Not today. You add transactions yourself or import a statement file. Any bank connection in future will use a regulated provider and ask for your consent first." },
   { q: "Can FinTrack move money or pay bills?", a: "No. It records and explains your finances. It never makes payments or transfers for you." },
-  { q: "Is the free plan enough to start?", a: "Yes. Transactions, accounts, budgets, goals, CSV import and the core dashboard are free. You can always export or delete your data." },
+  { q: "Is the free plan enough to start?", a: "Yes. Transactions, accounts, budgets, goals, CSV and PDF statement import and the core dashboard are free. You can always export or delete your data." },
   { q: `How does the ${TRIAL_DAYS}-day free trial work?`, a: `FinTrack One is free for ${TRIAL_DAYS} days. You add a payment method (card, UPI or PayPal) so it can continue, and nothing is charged today. When the ${TRIAL_DAYS} days end you are charged automatically for the plan you chose, monthly (${MONTHLY_INR} in India, ${MONTHLY_USD} elsewhere) or yearly (${YEARLY_INR} in India, ${YEARLY_USD} elsewhere). A promo code can give a longer trial. Cancel any time before then in Settings, Plan and billing, and you are not charged. In India, Razorpay takes a ₹${AUTH_CHARGE_INR} authorisation when you start the trial, to set up your card or UPI autopay, and refunds it automatically. PayPal takes none.` },
   { q: "Who can see my data?", a: "You, and the people you add to a shared space with the role you choose. Personal accounts stay private even inside a shared space." },
   { q: `Does ${BRAND.assistantName} make up numbers?`, a: "Amounts it quotes about your money come from calculations on your recorded data, and each one is checked before you see it. It asks before it changes anything." },
@@ -127,18 +116,18 @@ export default function Home() {
           <div aria-hidden className="absolute -right-40 -top-40 -z-10 h-[34rem] w-[34rem] rounded-full bg-primary/15 blur-3xl" />
           <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-14 pt-14 lg:grid-cols-[1.05fr_1fr] lg:pb-16 lg:pt-20">
             <div>
-              <h1 className="font-display anim-rise max-w-[14ch] text-[2.6rem] leading-[1.02] sm:text-6xl lg:text-[4.4rem]">{BRAND.tagline}</h1>
+              <h1 className="font-display anim-rise max-w-[19ch] text-[2.6rem] leading-[1.04] sm:text-6xl">Track your spending. Ask {FINN} where your money went.</h1>
               <p className="anim-rise mt-6 max-w-[46ch] text-lg leading-relaxed text-muted" style={{ animationDelay: "90ms" }}>
-                {FINN} is the money assistant at the heart of FinTrack, an expense tracker and budget app. Tell it what you spent and it is recorded. Ask it anything about your money and it answers from your own numbers.
+                FinTrack is a personal expense tracker and budgeting app. Tell {FINN} what you spent, review the entry, and get answers based on your own records.
               </p>
               <div className="anim-rise mt-8 flex flex-wrap items-center gap-3" style={{ animationDelay: "180ms" }}>
                 <Link href="/signup" className="group inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3.5 text-sm font-semibold text-primary-fg shadow-card transition-all hover:-translate-y-0.5 hover:bg-primary-hover hover:shadow-float">
-                  Start free with {FINN}
+                  Start free
                   <ArrowRight size={16} aria-hidden className="transition-transform group-hover:translate-x-0.5" />
                 </Link>
-                <Link href="/#finn" className="rounded-full border border-line-strong bg-surface/70 px-6 py-3.5 text-sm font-semibold backdrop-blur transition-colors hover:border-primary">
-                  See what {FINN} does
-                </Link>
+                <a href="#finn-demo" className="rounded-full border border-line-strong bg-surface/70 px-6 py-3.5 text-sm font-semibold backdrop-blur transition-colors hover:border-primary">
+                  Try the demo
+                </a>
               </div>
               <ul className="anim-rise mt-7 flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium" style={{ animationDelay: "260ms" }}>
                 {HERO_POINTS.map((p) => (
@@ -151,49 +140,28 @@ export default function Home() {
                 ))}
               </ul>
               <p className="anim-rise mt-5 max-w-[52ch] text-sm leading-relaxed text-muted" style={{ animationDelay: "320ms" }}>
-                The free plan includes {FINN}: {FREE_AI.questionsPerWindow} messages every {FREE_AI.windowHours} hours. Or try FinTrack One free for {TRIAL_DAYS} days, then {MONTHLY_INR} a month or {YEARLY_INR} a year ({MONTHLY_USD} or {YEARLY_USD} outside India).
+                {BRAND.tagline}
               </p>
             </div>
             <FinnDemo />
           </div>
 
-          {/* Things people say to Finn: fills the width under the hero and shows the range in one glance */}
-          <div className="anim-rise relative pb-6" style={{ animationDelay: "400ms" }}>
-            <p className="mx-auto mb-5 flex max-w-6xl items-center gap-2 px-5 text-xs font-semibold uppercase tracking-[0.14em] text-muted">
-              <AssistantMark size={16} /> Things people say to {FINN}
-            </p>
-            <div className="space-y-3">
-              {[SAY_ROW_ONE, SAY_ROW_TWO].map((row, r) => (
-                <div key={r} className="marquee-mask overflow-hidden">
-                  <ul className={`marquee-track flex w-max gap-3 ${r === 1 ? "reverse" : ""}`}>
-                    {[...row, ...row].map((s, i) => (
-                      <li
-                        key={i}
-                        aria-hidden={i >= row.length || undefined}
-                        className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm shadow-sm ${s.kind === "log" ? "border-primary/25 bg-primary text-primary-fg" : "border-line bg-surface text-fg"}`}
-                      >
-                        <s.Icon size={14} aria-hidden className={s.kind === "log" ? "opacity-80" : "text-primary"} />
-                        {s.text}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          </div>
+        </section>
 
-          {/* Plain facts from the plan config, so they can never disagree with what is offered */}
-          <div className="mx-auto max-w-6xl px-5 pb-16 pt-10 lg:pb-20">
-            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line lg:grid-cols-4">
-              {HERO_FACTS.map((f) => (
-                <div key={f.label} className="bg-surface/90 px-5 py-6 backdrop-blur sm:px-7">
-                  <dt className="text-sm text-muted">{f.label}</dt>
-                  <dd className="num font-display mt-1 text-3xl leading-tight sm:text-4xl">{f.value}</dd>
-                  <dd className="mt-1 text-xs text-muted">{f.note}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
+        {/* How it works: a real sequence, so it is numbered */}
+        <section id="how-it-works" className="mx-auto max-w-6xl px-5 py-20 sm:py-28">
+          <Reveal>
+            <h2 className={h2}>How it works</h2>
+          </Reveal>
+          <ol className="mt-10 grid gap-8 md:grid-cols-3">
+            {STEPS.map((s, i) => (
+              <Reveal as="li" key={s.title} delay={i * 80} className="relative">
+                <span className="num relative grid h-8 w-8 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-fg ring-8 ring-bg">{i + 1}</span>
+                <h3 className="mt-5 font-semibold">{s.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted">{s.body}</p>
+              </Reveal>
+            ))}
+          </ol>
         </section>
 
         {/* What Finn does: the main reason to be here */}
@@ -225,6 +193,32 @@ export default function Home() {
             ))}
           </div>
         </section>
+
+          {/* Things people say to Finn: fills the width under the hero and shows the range in one glance */}
+          <div className="anim-rise relative pb-6" style={{ animationDelay: "400ms" }}>
+            <p className="mx-auto mb-5 flex max-w-6xl items-center gap-2 px-5 text-xs font-semibold uppercase tracking-[0.14em] text-muted">
+              <AssistantMark size={16} /> Things people say to {FINN}
+            </p>
+            <div className="space-y-3">
+              {[SAY_ROW_ONE, SAY_ROW_TWO].map((row, r) => (
+                <div key={r} className="marquee-mask overflow-hidden">
+                  <ul className={`marquee-track flex w-max gap-3 ${r === 1 ? "reverse" : ""}`}>
+                    {[...row, ...row].map((s, i) => (
+                      <li
+                        key={i}
+                        aria-hidden={i >= row.length || undefined}
+                        className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm shadow-sm ${s.kind === "log" ? "border-primary/25 bg-primary text-primary-fg" : "border-line bg-surface text-fg"}`}
+                      >
+                        <s.Icon size={14} aria-hidden className={s.kind === "log" ? "opacity-80" : "text-primary"} />
+                        {s.text}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </div>
+
 
         {/* Why Finn can be trusted with money */}
         <section id="finn-trust" className="border-y border-line bg-sunken py-20 sm:py-28">
@@ -281,7 +275,7 @@ export default function Home() {
         <section id="features" className="border-y border-line bg-sunken py-20 sm:py-28">
           <div className="mx-auto max-w-6xl px-5">
             <Reveal>
-              <h2 className={`${h2} max-w-[18ch]`}>The app around {FINN}</h2>
+              <h2 className={`${h2} max-w-[18ch]`}>What you can do with FinTrack</h2>
             </Reveal>
             <dl className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
               {FEATURES.map((f, i) => (
@@ -297,23 +291,6 @@ export default function Home() {
               ))}
             </dl>
           </div>
-        </section>
-
-        {/* How it works: a real sequence, so it is numbered */}
-        <section id="how-it-works" className="mx-auto max-w-6xl px-5 py-20 sm:py-28">
-          <Reveal>
-            <h2 className={h2}>How it works</h2>
-          </Reveal>
-          <ol className="relative mt-14 grid gap-10 md:grid-cols-2 lg:grid-cols-4">
-            <div aria-hidden className="absolute left-0 right-0 top-4 hidden h-px bg-line-strong lg:block" />
-            {STEPS.map((s, i) => (
-              <Reveal as="li" key={s.title} delay={i * 80} className="relative">
-                <span className="num relative grid h-8 w-8 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-fg ring-8 ring-bg">{i + 1}</span>
-                <h3 className="mt-5 font-semibold">{s.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted">{s.body}</p>
-              </Reveal>
-            ))}
-          </ol>
         </section>
 
         {/* Audiences */}
@@ -366,7 +343,7 @@ export default function Home() {
           <div className="mx-auto max-w-6xl px-5">
             <Reveal>
               <h2 className={h2}>Pricing</h2>
-              <p className="mt-4 max-w-[56ch] text-muted">Start with FinTrack Free, or try FinTrack One free for {TRIAL_DAYS} days. If you do nothing, FinTrack One continues on the plan you chose when the trial ends. Cancel before then and you pay nothing.</p>
+              <p className="mt-4 max-w-[56ch] text-muted">FinTrack Free includes the core tracker and a smaller {FINN} question allowance. FinTrack One gives you a higher allowance and starts with a {TRIAL_DAYS}-day trial. A payment method is required for the trial, and your selected plan renews automatically unless you cancel before it ends.</p>
             </Reveal>
             <div className="mt-12 grid gap-6 md:grid-cols-2">
               {PLANS.map((p, i) => (

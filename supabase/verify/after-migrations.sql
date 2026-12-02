@@ -15,7 +15,7 @@ client_callable(name) as (values
   ('remove_member'),('replace_transaction'),('reverse_transaction'),('revoke_invite'),('role_rank'),('set_member_role'),('settle_recurring_item'),
   ('submit_help_feedback'),('submit_support_request'),('transfer_ownership'),('try_uuid'),
   ('admin_campaign_counts'),('admin_growth_summary'),('record_product_activity'),
-  ('admin_customer_lookup'),('admin_mark_finn_reviewed')
+  ('admin_customer_lookup'),('admin_mark_finn_reviewed'),('recategorize_imported_transactions')
 ),
 anon_callable(name) as (values
   ('assert_transaction_balanced'),('check_debt_terms'),('check_entry_space'),('check_import_job'),('check_recurring_item'),('guard_entry_insert'),

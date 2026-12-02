@@ -17,9 +17,11 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   if (profile.onboarding_completed_at) redirect("/app");
 
   let step: 1 | 2 | 3 = 1;
+  let hasAccount = false;
   if (space) {
-    const { count } = await supabase.from("accounts").select("id", { count: "exact", head: true }).eq("space_id", space.id);
-    step = (count ?? 0) > 0 || profile.onboarding_state.accountSkipped ? 3 : 2;
+    const { data: accounts } = await supabase.from("accounts").select("id").eq("space_id", space.id).is("archived_at", null).limit(1);
+    hasAccount = Boolean(accounts?.length);
+    step = hasAccount || profile.onboarding_state.accountSkipped ? 3 : 2;
   }
 
   return (
@@ -52,19 +54,19 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
       ) : null}
       {step === 3 ? (
         <>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight">You are set up</h1>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight">Start tracking your spending</h1>
           <p className="mt-2 max-w-[52ch] text-sm leading-relaxed text-muted">
-            Tell Finn about money you spend or receive. You can also import a statement to bring in past transactions.
+            {hasAccount ? "Record a first expense with Finn or import a bank statement. Once you confirm, open Analytics to see the spending you recorded." : "You can add an account from your dashboard whenever you are ready to record spending."}
           </p>
           {error === "save" ? <p role="alert" className="mt-4 text-sm text-neg-text">Could not finish setup. Please try again.</p> : null}
           <form action={completeOnboarding} className="mt-8 flex flex-wrap items-center gap-4">
-            <SubmitButton pendingLabel="Opening dashboard">Go to my dashboard</SubmitButton>
-            <button type="submit" name="next" value="finn" className="text-sm font-medium text-primary underline underline-offset-4">
-              Try Finn
-            </button>
-            <button type="submit" name="next" value="import" className="text-sm font-medium text-primary underline underline-offset-4">
+            <SubmitButton pendingLabel="Opening FinTrack">Go to my dashboard</SubmitButton>
+            {hasAccount ? <button type="submit" name="next" value="finn" className="text-sm font-medium text-primary underline underline-offset-4">
+              Record an expense with Finn
+            </button> : null}
+            {hasAccount ? <button type="submit" name="next" value="import" className="text-sm font-medium text-primary underline underline-offset-4">
               Import a statement
-            </button>
+            </button> : null}
           </form>
         </>
       ) : null}

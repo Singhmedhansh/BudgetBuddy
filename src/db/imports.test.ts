@@ -139,3 +139,63 @@ describe("commit_import", () => {
     expect(await denied(bad)).toBe(true);
   });
 });
+
+describe("statement category rules", () => {
+  it("allows owners to save and remove rules while restricting them to matching categories in their space", async () => {
+    const alice = await setup(ALICE);
+    const bob = await setup(BOB);
+    const upsert = (uid: string, space: string, kind: string, category: string) => as(uid, () => db.query(
+      `insert into budgetbuddy.import_category_rules (space_id, narration, kind, category_id)
+       values ($1, 'fresh basket', $2, $3)
+       on conflict (space_id, narration, kind) do update set category_id = excluded.category_id`,
+      [space, kind, category],
+    ));
+    expect(await denied(upsert(ALICE, alice.space, "income", alice.cat))).toBe(true);
+    expect(await denied(upsert(ALICE, alice.space, "expense", bob.cat))).toBe(true);
+    expect(await denied(upsert(BOB, alice.space, "expense", alice.cat))).toBe(true);
+    await upsert(ALICE, alice.space, "expense", alice.cat);
+    await upsert(ALICE, alice.space, "expense", alice.cat);
+    const read = (uid: string) => as(uid, () => db.query(
+      "select category_id from budgetbuddy.import_category_rules where space_id = $1", [alice.space],
+    ));
+    expect((await read(ALICE)).rows).toEqual([{ category_id: alice.cat }]);
+    expect((await read(BOB)).rows).toEqual([]);
+    await as(ALICE, () => db.query("delete from budgetbuddy.import_category_rules where space_id = $1", [alice.space]));
+    expect((await read(ALICE)).rows).toEqual([]);
+  });
+});
+
+describe("recategorizing posted imports", () => {
+  const change = (uid: string, space: string, ids: string[], category: string) => as(uid, () => db.query<{ changed: number }>(
+    "select budgetbuddy.recategorize_imported_transactions($1, $2, $3) changed", [space, ids, category],
+  ));
+  it("preserves balances, fingerprints and an audit trail and rolls back mixed batches", async () => {
+    const c = await setup();
+    await commit(await job(c, rows(c)));
+    const category = await as(ALICE, async () => (await db.query<{ id: string }>(
+      "insert into budgetbuddy.categories (space_id,name,kind) values ($1,'Groceries','expense') returning id", [c.space],
+    )).rows[0].id);
+    const originals = await as(ALICE, async () => (await db.query<{ id: string; type: string }>(
+      "select id,type from budgetbuddy.transactions where space_id = $1", [c.space],
+    )).rows);
+    const expense = originals.find((row) => row.type === "expense")!.id;
+    const income = originals.find((row) => row.type === "income")!.id;
+    const opening = await balance(ALICE, c.bank);
+    expect(await denied(change(BOB, c.space, [expense], category))).toBe(true);
+    expect(await denied(change(ALICE, c.space, [expense, income], category))).toBe(true);
+    expect(await count(ALICE, c.space)).toBe(2);
+    expect((await change(ALICE, c.space, [expense], c.cat)).rows[0].changed).toBe(0);
+    expect((await change(ALICE, c.space, [expense], category)).rows[0].changed).toBe(1);
+    expect(await balance(ALICE, c.bank)).toBe(opening);
+    const audit = await db.query<{ previous: string; replacement: string }>(
+      "select detail->>'previous_category' previous, detail->>'replacement' replacement from budgetbuddy.audit_logs where entity_id = $1 and action = 'recategorize'", [expense],
+    );
+    expect(audit.rows[0].previous).toBe(c.cat);
+    const replacement = await db.query<{ category_id: string }>(
+      "select category_id from budgetbuddy.ledger_entries where transaction_id = $1 and category_id is not null", [audit.rows[0].replacement],
+    );
+    expect(replacement.rows[0].category_id).toBe(category);
+    expect(await denied(change(ALICE, c.space, [expense], category))).toBe(true);
+    expect(await commit(await job(c, rows(c)))).toMatchObject({ imported: 0, skipped_already_imported: 2 });
+  });
+});

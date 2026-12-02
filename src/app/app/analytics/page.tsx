@@ -73,26 +73,32 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   // ── data ──
   const trendMonths = monthsBack(now.year, now.month, 6);
   const trendStart = monthRange(trendMonths[0].year, trendMonths[0].month, tz).from;
-  const [cur, prev, trend, txns, accounts, cats] = await Promise.all([
-    postingsInRange(ctx, from, to),
-    postingsInRange(ctx, prevFrom, from),
-    postingsInRange(ctx, trendStart, monthRange(now.year, now.month, tz).to),
+  const trendEnd = monthRange(now.year, now.month, tz).to;
+  // The comparison and selected period are adjacent. Pull overlapping trend
+  // data in the same read while keeping disjoint historical ranges separate.
+  const overlapsTrend = prevFrom <= trendEnd && trendStart <= to;
+  const periodData = postingsInRange(ctx, overlapsTrend && trendStart < prevFrom ? trendStart : prevFrom, overlapsTrend && trendEnd > to ? trendEnd : to);
+  const [period, trend, txns, accounts, cats] = await Promise.all([
+    periodData,
+    overlapsTrend ? periodData : postingsInRange(ctx, trendStart, trendEnd),
     listTransactions(ctx, { from, to, limit: 100000 }),
     listAccounts(ctx, true),
     listCategories(ctx),
   ]);
+  const cur = { ...period, postings: period.postings.filter((posting) => posting.occurredAt >= from && posting.occurredAt < to) };
+  const prev = { ...period, postings: period.postings.filter((posting) => posting.occurredAt >= prevFrom && posting.occurredAt < from) };
   const ledger = (k: typeof cur.kinds): LedgerAccount[] => [...k].map(([id, kind]) => ({ id, kind, currency: c }));
   const totals = periodTotals(ledger(cur.kinds), cur.postings, from, to);
   const prevTotals = periodTotals(ledger(prev.kinds), prev.postings, prevFrom, from);
   const byCat = spendingByCategory(ledger(cur.kinds), cur.postings, from, to);
   const catName = new Map(cats.map((x) => [x.id, x.name]));
-  const catShares = withCredits([...byCat].map(([id, amount]) => ({ key: catName.get(id) ?? "Other", amount })));
+  const catShares = withCredits([...byCat].map(([id, amount]) => ({ key: id, amount })));
   const rows = txns.map((t) => ({ id: t.id, type: t.type, merchant: t.merchant, expenseAmount: t.expenseAmount, reversalOf: t.reversal_of, refundOf: t.refund_of }));
   const merchants = merchantTotals(rows, await merchantOrigins(ctx, rows)).slice(0, 8);
 
   const acctName = new Map(accounts.map((a) => [a.id, a.name]));
   const spendByAccount = spendingByAccount(cur.kinds, cur.postings, from, to);
-  const acctShares = withCredits([...spendByAccount].map(([id, amount]) => ({ key: acctName.get(id) ?? "Account", amount })));
+  const acctShares = withCredits([...spendByAccount].map(([id, amount]) => ({ key: id, amount })));
 
   const trendData = trendMonths.map((m) => {
     const r = monthRange(m.year, m.month, tz);
@@ -149,8 +155,8 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
                 {catShares.map((s) => (
                   <li key={s.key} className="py-3">
                     <div className="flex items-baseline justify-between gap-3 text-sm">
-                      <Link href={`/app/transactions?cat=${encodeURIComponent(s.key)}&from=${rangeFrom}&to=${rangeTo}`} className="font-medium text-primary underline-offset-2 hover:underline">{s.key}</Link>
-                      <span className="text-muted"><Money minor={s.amount} currency={c} /> · {s.amount < 0 ? "net refund" : `${s.percent}%`}</span>
+                      <Link href={`/app/transactions?spending=1&cat=${encodeURIComponent(s.key)}&from=${rangeFrom}&to=${rangeTo}`} className="font-medium text-primary underline-offset-2 hover:underline">{catName.get(s.key) ?? "Other"} <Money minor={s.amount} currency={c} /></Link>
+                      <span className="text-muted">{s.amount < 0 ? "net refund" : `${s.percent}%`}</span>
                     </div>
                     <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden><div className="h-full bg-primary" style={{ width: `${s.percent}%` }} /></div>
                   </li>
@@ -172,7 +178,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
               <h2 id="byacct" className="mb-4 font-semibold">Spending by account</h2>
               {acctShares.length === 0 ? <p className="text-sm text-muted">No spending in this period.</p> : (
                 <ul className="divide-y divide-line border-y border-line text-sm">
-                  {acctShares.map((a) => (<li key={a.key} className="flex justify-between gap-3 py-2.5"><span>{a.key}</span><span className="text-muted"><Money minor={a.amount} currency={c} /> · {a.amount < 0 ? "net refund" : `${a.percent}%`}</span></li>))}
+                  {acctShares.map((a) => (<li key={a.key} className="flex justify-between gap-3 py-2.5"><Link href={`/app/transactions?spending=1&account=${encodeURIComponent(a.key)}&from=${rangeFrom}&to=${rangeTo}`} className="font-medium text-primary underline-offset-2 hover:underline">{acctName.get(a.key) ?? "Account"} <Money minor={a.amount} currency={c} /></Link><span className="text-muted">{a.amount < 0 ? "net refund" : `${a.percent}%`}</span></li>))}
                 </ul>
               )}
             </section>

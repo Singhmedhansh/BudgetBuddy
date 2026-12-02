@@ -89,7 +89,7 @@ export const PLANS: Plan[] = [
       "Manual transactions, accounts and wallets",
       "Monthly budgets with in-app alerts",
       "Savings goals",
-      "CSV import with preview and duplicate checks",
+      "CSV and PDF statement import with preview and duplicate checks",
       "Dashboard and analytics: spending by category, merchant and month",
       `Finn, your money assistant: ${AI_ALLOWANCE.free.questionsPerWindow} messages every ${AI_ALLOWANCE.free.windowHours} hours`,
       "Tell Finn what you spent and it is recorded, as often as you like",

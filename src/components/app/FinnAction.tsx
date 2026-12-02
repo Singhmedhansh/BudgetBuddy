@@ -6,6 +6,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
   useTransition,
@@ -89,6 +90,7 @@ const todayIso = () => {
  * be changed; the server checks every field again either way.
  */
 export function ActionCard({ action: initial }: { action: FinnAction }) {
+  const fieldId = useId();
   const [action, setAction] = useState<FinnAction>(initial);
   const [pending, start] = useTransition();
   // A card that was already saved (the chat was reopened or the page redrew) shows Saved, not a Confirm that would say "already saved".
@@ -142,13 +144,13 @@ export function ActionCard({ action: initial }: { action: FinnAction }) {
   const rows: [string, string][] =
     action.kind === "add_transaction"
       ? [
-          ["What", action.type === "expense" ? "Expense" : "Income"],
           ["Amount", action.amountDisplay],
+          ["Account", action.accountName],
+          ["What", action.type === "expense" ? "Expense" : "Income"],
           ...(action.note
             ? ([["Note", action.note]] as [string, string][])
             : []),
           ["Category", action.categoryName],
-          ["Account", action.accountName],
           ["Date", dateLabel(action.date)],
           ...(action.merchant
             ? ([["Payee", action.merchant]] as [string, string][])
@@ -208,7 +210,7 @@ export function ActionCard({ action: initial }: { action: FinnAction }) {
   };
 
   const field =
-    "w-full rounded-lg border border-line bg-bg px-2.5 py-1.5 text-sm focus-visible:border-primary";
+    "min-h-11 min-w-0 w-full rounded-lg border border-line bg-bg px-2.5 py-1.5 text-sm focus-visible:border-primary";
 
   return (
     <div className="finn-rise rounded-2xl border border-line bg-surface p-4 shadow-sm">
@@ -223,35 +225,35 @@ export function ActionCard({ action: initial }: { action: FinnAction }) {
       </p>
 
       {state.kind === "editing" && action.kind === "transfer" ? (
-        options ? <form action={applyEdits} className="grid grid-cols-[6.5rem_1fr] items-center gap-x-3 gap-y-2 text-sm">
-          <label htmlFor="transfer-amount">Amount</label><input id="transfer-amount" name="amount" inputMode="decimal" defaultValue={action.amount} className={field} required />
-          <label htmlFor="transfer-from">From</label><select id="transfer-from" name="from" defaultValue={action.fromAccountId} className={field}>{options.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
-          <label htmlFor="transfer-to">To</label><select id="transfer-to" name="to" defaultValue={action.toAccountId} className={field}>{options.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
-          <label htmlFor="transfer-date">Date</label><input id="transfer-date" name="date" type="date" max={todayIso()} defaultValue={action.date} className={field} />
+        options ? <form action={applyEdits} className="grid grid-cols-[5rem_minmax(0,1fr)] sm:grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 text-sm">
+          <label htmlFor={`${fieldId}-transfer-amount`}>Amount</label><input id={`${fieldId}-transfer-amount`} name="amount" inputMode="decimal" defaultValue={action.amount} className={field} required />
+          <label htmlFor={`${fieldId}-transfer-from`}>From</label><select id={`${fieldId}-transfer-from`} name="from" defaultValue={action.fromAccountId} className={field}>{options.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+          <label htmlFor={`${fieldId}-transfer-to`}>To</label><select id={`${fieldId}-transfer-to`} name="to" defaultValue={action.toAccountId} className={field}>{options.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+          <label htmlFor={`${fieldId}-transfer-date`}>Date</label><input id={`${fieldId}-transfer-date`} name="date" type="date" max={todayIso()} defaultValue={action.date} className={field} />
           <div className="col-span-2 mt-2 flex gap-2"><button type="submit" className="rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-fg">Done</button><button type="button" onClick={() => setState({ kind: "idle" })} className="rounded-full border border-line-strong px-5 py-2 text-sm">Back</button></div>
         </form> : <p className="text-sm text-muted">Loading your accounts.</p>
       ) : state.kind === "editing" && action.kind === "add_transaction" ? (
         options ? (
           <form
             action={applyEdits}
-            className="grid grid-cols-[6.5rem_1fr] items-center gap-x-3 gap-y-2 text-sm"
+            className="grid grid-cols-[5rem_minmax(0,1fr)] sm:grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 text-sm"
           >
-            <label htmlFor="finn-amount" className="text-muted">
+            <label htmlFor={`${fieldId}-finn-amount`} className="text-muted">
               Amount
             </label>
             <input
-              id="finn-amount"
+              id={`${fieldId}-finn-amount`}
               name="amount"
               inputMode="decimal"
               defaultValue={String(action.amount)}
               className={`num ${field}`}
               required
             />
-            <label htmlFor="finn-category" className="text-muted">
+            <label htmlFor={`${fieldId}-finn-category`} className="text-muted">
               Category
             </label>
             <select
-              id="finn-category"
+              id={`${fieldId}-finn-category`}
               name="category"
               defaultValue={action.categoryId}
               className={field}
@@ -262,11 +264,11 @@ export function ActionCard({ action: initial }: { action: FinnAction }) {
                 </option>
               ))}
             </select>
-            <label htmlFor="finn-account" className="text-muted">
+            <label htmlFor={`${fieldId}-finn-account`} className="text-muted">
               Account
             </label>
             <select
-              id="finn-account"
+              id={`${fieldId}-finn-account`}
               name="account"
               defaultValue={action.accountId}
               className={field}
@@ -277,21 +279,21 @@ export function ActionCard({ action: initial }: { action: FinnAction }) {
                 </option>
               ))}
             </select>
-            <label htmlFor="finn-date" className="text-muted">
+            <label htmlFor={`${fieldId}-finn-date`} className="text-muted">
               Date
             </label>
             <input
-              id="finn-date"
+              id={`${fieldId}-finn-date`}
               name="date"
               type="date"
               max={todayIso()}
               defaultValue={action.date}
               className={field}
             />
-            <label htmlFor="finn-merchant" className="text-muted">Payee</label>
-            <input id="finn-merchant" name="merchant" maxLength={80} defaultValue={action.merchant ?? ""} className={field} />
-            <label htmlFor="finn-note" className="text-muted">Note</label>
-            <input id="finn-note" name="note" maxLength={120} defaultValue={action.note ?? ""} className={field} />
+            <label htmlFor={`${fieldId}-finn-merchant`} className="text-muted">Payee</label>
+            <input id={`${fieldId}-finn-merchant`} name="merchant" maxLength={80} defaultValue={action.merchant ?? ""} className={field} />
+            <label htmlFor={`${fieldId}-finn-note`} className="text-muted">Note</label>
+            <input id={`${fieldId}-finn-note`} name="note" maxLength={120} defaultValue={action.note ?? ""} className={field} />
             <div className="col-span-2 mt-2 flex flex-wrap gap-2">
               <button
                 type="submit"
@@ -315,7 +317,7 @@ export function ActionCard({ action: initial }: { action: FinnAction }) {
           </p>
         )
       ) : (
-        <dl className="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1.5 text-sm">
+        <dl className="grid grid-cols-[5rem_minmax(0,1fr)] sm:grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
           {rows.map(([k, v]) => (
             <div key={k} className="contents">
               <dt className="text-muted">{k}</dt>
@@ -332,7 +334,7 @@ export function ActionCard({ action: initial }: { action: FinnAction }) {
             type="button"
             disabled={pending}
             onClick={() => save(action)}
-            className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-fg transition-all hover:-translate-y-px hover:bg-primary-hover disabled:opacity-60"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-fg transition-all hover:-translate-y-px hover:bg-primary-hover disabled:opacity-60"
           >
             {pending ? (
               <Loader2 size={14} className="animate-spin" aria-hidden />
@@ -344,9 +346,9 @@ export function ActionCard({ action: initial }: { action: FinnAction }) {
               type="button"
               disabled={pending}
               onClick={startEditing}
-              className="inline-flex items-center gap-1.5 rounded-full border border-line-strong px-4 py-2 text-sm font-medium hover:border-primary disabled:opacity-60"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line-strong px-4 py-2 text-sm font-medium hover:border-primary disabled:opacity-60"
             >
-              <Pencil size={13} aria-hidden /> Edit
+              <Pencil size={13} aria-hidden /> Edit account or details
             </button>
           ) : null}
           <button
@@ -378,6 +380,11 @@ export function ActionCard({ action: initial }: { action: FinnAction }) {
               className="text-xs font-medium text-primary underline-offset-2 hover:underline"
             >
               View entry
+            </Link>
+          ) : null}
+          {state.transactionId && action.kind === "add_transaction" && action.type === "expense" ? (
+            <Link href={`/app/analytics?range=custom&from=${action.date}&to=${action.date}`} className="text-xs font-medium text-primary underline-offset-2 hover:underline">
+              See spending breakdown
             </Link>
           ) : null}
           {state.transactionId ? (

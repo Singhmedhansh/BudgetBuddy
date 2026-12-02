@@ -1,64 +1,32 @@
 "use client";
 
-import { ArrowUp, Check, Undo2 } from "lucide-react";
+import { ArrowUp, Check } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AssistantMark } from "@/components/app/AssistantMark";
 import { BRAND } from "@/config/brand";
-import { Bar, Window } from "./parts";
+import { Window } from "./parts";
 
 const FINN = BRAND.assistantName;
 const TRIES = 2;
 
 type Row = { amount: string; category: string; day: string };
 type Reply =
-  | { kind: "saved"; rows: Row[]; preview?: boolean }
-  | { kind: "text"; text: string; bar?: { label: string; pct: number } }
+  | { kind: "saved"; rows: Row[]; preview?: boolean; sample?: boolean }
+  | { kind: "text"; text: string }
   | { kind: "limit" }
   | { kind: "signedIn" }
   | { kind: "error"; text: string };
 
-/** A scripted conversation on sample data. Nothing here is sent anywhere or belongs to a real person. */
-const SCENES: { ask: string; reply: Reply }[] = [
-  { ask: "400 spent on food", reply: { kind: "saved", rows: [{ amount: "₹400", category: "Food", day: "Today" }] } },
-  {
-    ask: "200 auto, 150 chai yesterday",
-    reply: {
-      kind: "saved",
-      rows: [
-        { amount: "₹200", category: "Transport", day: "Yesterday" },
-        { amount: "₹150", category: "Food", day: "Yesterday" },
-      ],
-    },
-  },
-  {
-    ask: "Can I afford a ₹7,000 monitor this month?",
-    reply: { kind: "text", text: "Yes. After your bills you have ₹18,400 left to spend this month, so the monitor still leaves ₹11,400.", bar: { label: "Spendable money used", pct: 38 } },
-  },
-  { ask: "What is a SIP?", reply: { kind: "text", text: "A SIP puts a fixed amount into a mutual fund every month, so you invest steadily without timing the market." } },
-];
-
-const SUGGESTIONS = ["450 on groceries", "What is a good emergency fund?", "Old or new tax regime?"];
-
-const reduceQuery = "(prefers-reduced-motion: reduce)";
-function useReducedMotion() {
-  return useSyncExternalStore(
-    (cb) => {
-      const m = window.matchMedia(reduceQuery);
-      m.addEventListener("change", cb);
-      return () => m.removeEventListener("change", cb);
-    },
-    () => window.matchMedia(reduceQuery).matches,
-    () => false,
-  );
-}
+const LUNCH = { amount: "₹240", category: "Food", day: "Today" };
+const FOOD_QUESTION = "How much did I spend on food this month?";
 
 function FinnReply({ reply }: { reply: Reply }) {
   if (reply.kind === "saved")
     return (
       <div className="w-full rounded-xl border border-line bg-surface p-3 shadow-sm">
         <p className="flex items-center gap-1.5 text-xs font-semibold text-pos-text">
-          <Check size={13} aria-hidden /> {reply.preview ? "This is what would be recorded" : "Recorded"}
+          <Check size={13} aria-hidden /> {reply.sample ? "Recorded in the demo" : "This is what would be recorded"}
         </p>
         <ul className="mt-2 space-y-1.5 text-xs">
           {reply.rows.map((r) => (
@@ -70,12 +38,8 @@ function FinnReply({ reply }: { reply: Reply }) {
           ))}
         </ul>
         {reply.preview ? (
-          <p className="mt-2.5 text-[11px] leading-relaxed text-muted">Nothing is saved on this page. With an account, {FINN} records it in the right account and category, and you can undo it.</p>
-        ) : (
-          <span className="mt-2.5 inline-flex items-center gap-1 rounded-full border border-line-strong px-2.5 py-1 text-[11px] font-medium text-muted">
-            <Undo2 size={11} aria-hidden /> Undo
-          </span>
-        )}
+          <p className="mt-2.5 text-xs leading-relaxed text-muted">This preview leaves your accounts unchanged. In the app, you can review and confirm the entry.</p>
+        ) : null}
       </div>
     );
   if (reply.kind === "limit")
@@ -105,17 +69,7 @@ function FinnReply({ reply }: { reply: Reply }) {
       </div>
     );
   if (reply.kind === "error") return <p className="text-sm leading-relaxed text-muted">{reply.text}</p>;
-  return (
-    <div className="space-y-2.5 text-sm leading-relaxed">
-      <p>{reply.text}</p>
-      {reply.bar ? (
-        <div>
-          <Bar pct={reply.bar.pct} />
-          <p className="mt-1 text-[11px] text-muted">{reply.bar.label}</p>
-        </div>
-      ) : null}
-    </div>
-  );
+  return <p className="text-sm leading-relaxed">{reply.text}</p>;
 }
 
 function Thinking() {
@@ -146,13 +100,8 @@ function Exchange({ ask, reply }: { ask: string; reply: Reply | null }) {
   );
 }
 
-/**
- * The hero of the home page. It plays a scripted conversation on sample data until the visitor types; then it is a real
- * conversation with Finn: TRIES messages without an account, then an invitation to sign up. Spending messages are shown
- * as what would be recorded (nothing is saved); questions get a short, general answer.
- */
+/** An interactive sample alongside the existing guest chat. */
 export function FinnDemo() {
-  const reduced = useReducedMotion();
   const [step, setStep] = useState(0);
   const [live, setLive] = useState<{ ask: string; reply: Reply | null }[] | null>(null);
   const [text, setText] = useState("");
@@ -162,14 +111,8 @@ export function FinnDemo() {
   const done = left <= 0 || live?.some((m) => m.reply?.kind === "limit" || m.reply?.kind === "signedIn");
 
   useEffect(() => {
-    if (reduced || live) return;
-    const t = setTimeout(() => setStep((s) => (s + 1) % (SCENES.length * 2)), step % 2 === 0 ? 900 : 2600);
-    return () => clearTimeout(t);
-  }, [step, reduced, live]);
-
-  useEffect(() => {
-    scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: reduced ? "auto" : "smooth" });
-  }, [live, reduced]);
+    if (live || step > 0) scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
+  }, [live, step]);
 
   async function send(message: string) {
     const m = message.trim();
@@ -212,16 +155,12 @@ export function FinnDemo() {
     setBusy(false);
   }
 
-  const scene = reduced ? 1 : Math.floor(step / 2);
-  const answered = reduced || step % 2 === 1;
-  const shown = SCENES.slice(Math.max(0, scene - 1), scene + 1);
-
   return (
-    <div className="relative mx-auto w-full max-w-[34rem] pb-6 pt-6 lg:mx-0">
+    <div id="finn-demo" tabIndex={-1} className="relative mx-auto w-full max-w-[34rem] scroll-mt-20 pb-6 pt-6 lg:mx-0">
       <div aria-hidden className="absolute -inset-6 -z-10 rounded-[2rem] bg-gradient-to-br from-primary/20 via-transparent to-info/10 blur-2xl" />
       <div className="anim-rise" style={{ animationDelay: "120ms" }}>
-        <Window title={`${FINN} · your money assistant`} badge={live ? "Try it" : undefined}>
-          <div ref={scroller} className="flex h-[23rem] flex-col gap-4 overflow-y-auto p-5" aria-live={live ? "polite" : "off"} aria-label={live ? `Your conversation with ${FINN}` : `Example conversation with ${FINN}`}>
+        <Window title={`${FINN} · your money assistant`} badge={live ? "Guest chat" : "Sample data"}>
+          <div ref={scroller} className="flex h-[20rem] sm:h-[23rem] flex-col gap-4 overflow-y-auto p-5" aria-live="polite" aria-label={live ? `Your conversation with ${FINN}` : `Example conversation with ${FINN}`}>
             <div className="mt-auto" />
             {live
               ? live.map((m, i) =>
@@ -234,16 +173,39 @@ export function FinnDemo() {
                     </div>
                   ),
                 )
-              : shown.map((s, i) => <Exchange key={s.ask} ask={s.ask} reply={i < shown.length - 1 || answered ? s.reply : null} />)}
+              : (
+                <>
+                  <p className="ml-auto w-fit rounded-2xl rounded-br-md bg-primary px-3.5 py-2 text-sm text-primary-fg">Spent {LUNCH.amount} on lunch</p>
+                  {step === 0 ? (
+                    <div className="rounded-xl border border-line bg-surface p-4 text-sm">
+                      <p className="font-semibold">Review this expense</p>
+                      <p className="mt-1 text-muted">{LUNCH.amount} for lunch · Food · Sample wallet</p>
+                      <button type="button" onClick={() => setStep(1)} className="mt-3 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-fg">
+                        Confirm expense
+                      </button>
+                    </div>
+                  ) : (
+                    <FinnReply reply={{ kind: "saved", rows: [LUNCH], sample: true }} />
+                  )}
+                  {step >= 2 ? (
+                    <Exchange ask={FOOD_QUESTION} reply={{ kind: "text", text: `You spent ${LUNCH.amount} on food this month in the demo. That total comes from the lunch expense you just confirmed.` }} />
+                  ) : null}
+                </>
+              )}
           </div>
           <div className="border-t border-line px-5 py-3">
             {!live ? (
-              <div className="mb-2 flex flex-wrap gap-1.5">
-                {SUGGESTIONS.map((s) => (
-                  <button key={s} type="button" onClick={() => void send(s)} className="rounded-full border border-line bg-bg px-2.5 py-1 text-[11px] text-muted transition-colors hover:border-primary hover:text-fg">
-                    {s}
+              <div className="mb-2 flex flex-wrap gap-2">
+                {step === 1 ? (
+                  <button type="button" onClick={() => setStep(2)} className="rounded-full border border-line-strong bg-bg px-3 py-2 text-xs font-medium hover:border-primary">
+                    {FOOD_QUESTION}
                   </button>
-                ))}
+                ) : null}
+                {step > 0 ? (
+                  <button type="button" onClick={() => setStep(0)} className="rounded-full px-3 py-2 text-xs font-medium text-muted hover:text-fg">
+                    Restart sample
+                  </button>
+                ) : null}
               </div>
             ) : null}
             <form
@@ -260,7 +222,6 @@ export function FinnDemo() {
                 id="finn-try"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                onFocus={() => setLive((l) => l ?? [])}
                 disabled={Boolean(done)}
                 maxLength={300}
                 autoComplete="off"

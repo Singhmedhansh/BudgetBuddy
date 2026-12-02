@@ -64,7 +64,7 @@ export default async function GrowthOverview({ searchParams }: { searchParams: P
           </section>
           <section aria-labelledby="activation-title">
             <h2 id="activation-title" className="mb-3 text-lg font-semibold">New users and activation</h2>
-            <Cards values={[["Verified profiles", summary.signups], ["Finished onboarding", summary.onboarded], ["Added an account", summary.first_account], ["Recorded a transaction", summary.first_transaction], ["Sent a Finn message", summary.first_finn]]} />
+            <Cards values={[["Verified profiles", summary.signups], ["Finished onboarding", summary.onboarded], ["Added an account", summary.first_account], ["Recorded a transaction", summary.first_transaction], ["Sent a Finn message", summary.first_finn], ["Signup to first record", summary.signups ? `${Math.round(summary.first_transaction / summary.signups * 100)}%` : "No signups"]]} />
             <p className="mt-2 text-sm text-muted">Activation counts use verified FinTrack profiles created in the selected period and their recorded activity.</p>
             <div className="mt-3 overflow-x-auto rounded-xl border border-line bg-surface">
               <table className="w-full text-left text-sm">

@@ -1,5 +1,6 @@
 "use server";
 
+import { captureProductEvent } from "@/server/posthog";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -9,11 +10,12 @@ import { localDate, startOfLocalDay } from "@/domain/period";
 import { detectMapping, fingerprints, parseStatementRows, type DateOrder, type ParsedRow, type RowProblem } from "@/domain/statement";
 import { closingBalanceFromText } from "@/domain/statement-balance";
 import { positionHdfcRows, readHdfcStatement } from "@/domain/hdfc-statement";
+import { readIndianBankStatement } from "@/domain/indian-bank-statement";
 import { PDF_MESSAGES, pdfText } from "@/server/pdf-text";
 import { AI_STATEMENT_MESSAGES, categoriseWithAi, readStatementWithAi, type CategoryChoice } from "@/server/ai/statement";
 import { usageStoreFor } from "@/server/ai/usage-store";
 import { aiStatus } from "@/server/ai/config";
-import { requireSpace } from "@/server/context";
+import { atLeast, requireSpace } from "@/server/context";
 import { friendlyDbError, persistPosting } from "@/server/ledger-write";
 import { adjustmentPosting } from "@/domain/ledger";
 import { balanceAsOf, BANK_LIKE, comparableOn } from "@/server/statement-match";
@@ -40,7 +42,12 @@ export interface JobRow {
   suggested: boolean;
   /** True when the AI, not the person's history, suggested the category. Shown on the review screen. */
   ai?: boolean;
+  rule?: boolean;
 }
+
+const narrationKey = (value: string) => value.trim().slice(0, 120).toLowerCase();
+const rowKind = (amount: number) => amount > 0 ? "income" : "expense";
+const ruleKey = (narration: string, kind: string) => `${kind}:${narration}`;
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const MAX_ROWS = 5000;
@@ -87,19 +94,20 @@ export async function uploadStatementAction(_: ImportState | undefined, form: Fo
     const pdf = await pdfText(bytes, password, true);
     if (!pdf.ok) {
       if (pdf.reason === "encrypted" || pdf.reason === "wrong_password") return { fieldErrors: { pdfPassword: PDF_MESSAGES[pdf.reason] } };
-      const msg = pdf.reason === "no_text" ? AI_STATEMENT_MESSAGES.unreadable : "That PDF could not be read, or it has more than 30 pages. Split it by month.";
+      const msg = pdf.reason === "no_text" ? "This PDF has no selectable transaction text. Download the original statement PDF from your bank or ask for a text-based copy." : "That PDF could not be read, or it has more than 30 pages. Split it by month.";
       return { fieldErrors: { file: msg } };
     }
     const positioned = positionHdfcRows(pdf.positioned ?? []);
     const local = (/\bHDFC\s+Bank\b/i.test(pdf.text) && readHdfcStatement(`HDFC Bank\n${positioned}`, ctx.space.currency))
-      || readHdfcStatement(pdf.text, ctx.space.currency);
+      || readHdfcStatement(pdf.text, ctx.space.currency)
+      || readIndianBankStatement(pdf.text, ctx.space.currency);
     if (local) {
       rows = local.rows;
       problems = [];
       closing = local.closing;
     } else {
-      if (!aiStatus().available) return { fieldErrors: { file: "This PDF layout could not be read directly, and the AI reader is unavailable." } };
-      if (!useAi) return { fieldErrors: { useAi: "This PDF layout could not be read directly. Opt in to try the AI reader." } };
+      if (!aiStatus().available) return { fieldErrors: { file: "This PDF layout could not be read directly and the AI reader is unavailable. Try downloading a text-based statement from your bank, or try again when the reader is available." } };
+      if (!useAi) return { fieldErrors: { useAi: "This PDF layout could not be read directly. Turn on AI-assisted import and upload again, then review the extracted rows before confirming." } };
       const read = await readStatementWithAi(pdf.text, aiDeps, { currency: ctx.space.currency, dateOrder: parsed.data.dateOrder as DateOrder });
       if (!read.ok) return { fieldErrors: { file: AI_STATEMENT_MESSAGES[read.reason] } };
       rows = read.rows;
@@ -143,20 +151,27 @@ export async function uploadStatementAction(_: ImportState | undefined, form: Fo
       for (const row of data ?? []) if (typeof row.external_id === "string") alreadySet.add(row.external_id);
     }
   }
-  const [history, expenseCat, incomeCat] = await Promise.all([
+  const [history, expenseCat, incomeCat, ruleResult, categoryResult] = await Promise.all([
     ctx.supabase.from("transactions").select("merchant, occurred_at, amount, ledger_entries(account_id, category_id, amount)").eq("space_id", ctx.space.id).order("occurred_at", { ascending: false }).limit(2000),
     ensureCategory(ctx, "Uncategorised", "expense"),
     ensureCategory(ctx, "Other income", "income"),
+    ctx.supabase.from("import_category_rules").select("narration,kind,category_id").eq("space_id", ctx.space.id),
+    ctx.supabase.from("categories").select("id,kind").eq("space_id", ctx.space.id).is("archived_at", null),
   ]);
 
   // Suggest a category from how the same merchant was categorised before.
+  const activeCategories = new Map((categoryResult.data ?? []).map((category) => [category.id as string, category.kind as string]));
+  const savedRules = new Map((ruleResult.data ?? []).filter((rule) => activeCategories.get(rule.category_id as string) === rule.kind)
+    .map((rule) => [ruleKey(rule.narration as string, rule.kind as string), rule.category_id as string]));
+  const savedRule = (row: ParsedRow) => savedRules.get(ruleKey(narrationKey(row.description), rowKind(row.amount)));
   const byMerchant = new Map<string, Map<string, number>>();
   const existing: { account: string; amount: number; date: string }[] = [];
   const tz = ctx.profile.timezone;
   for (const t of history.data ?? []) {
     const entries = (t.ledger_entries ?? []) as { account_id: string | null; category_id: string | null; amount: number }[];
     const cat = entries.find((e) => e.category_id)?.category_id;
-    const m = (t.merchant as string | null)?.toLowerCase();
+    const kind = cat && activeCategories.get(cat);
+    const m = t.merchant && kind ? ruleKey(narrationKey(t.merchant as string), kind) : null;
     if (m && cat) {
       const counts = byMerchant.get(m) ?? new Map<string, number>();
       counts.set(cat, (counts.get(cat) ?? 0) + 1);
@@ -167,22 +182,23 @@ export async function uploadStatementAction(_: ImportState | undefined, form: Fo
   }
 
   // Descriptions the person's history does not cover are offered to the AI, which can only choose among their own categories.
-  const history_best = (desc: string) => {
-    const counts = byMerchant.get(desc.slice(0, 120).toLowerCase());
+  const historyBest = (row: ParsedRow) => {
+    const counts = byMerchant.get(ruleKey(narrationKey(row.description), rowKind(row.amount)));
     return counts ? [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0] : null;
   };
   let aiPicks = new Map<string, string>();
   if (useAi && aiStatus().available) {
     const { data: cats } = await ctx.supabase.from("categories").select("id,name,kind").eq("space_id", ctx.space.id).order("name");
     const choices = ((cats ?? []) as CategoryChoice[]).filter((c) => c.name !== "Uncategorised" && c.name !== "Other income");
-    const unmatched = rows.filter((r) => !history_best(r.description)).map((r) => ({ description: r.description, direction: (r.amount > 0 ? "in" : "out") as "in" | "out" }));
+    const unmatched = rows.filter((r) => !savedRule(r) && !historyBest(r)).map((r) => ({ description: r.description, direction: (r.amount > 0 ? "in" : "out") as "in" | "out" }));
     aiPicks = await categoriseWithAi(unmatched, choices, aiDeps);
   }
 
   const jobRows: JobRow[] = rows.map((r, i) => {
     const [y, m, d] = r.date.split("-").map(Number);
     const occurred = new Date(startOfLocalDay(y, m, d, tz).getTime() + 12 * 3600 * 1000);
-    const fromHistory = history_best(r.description);
+    const fromRule = savedRule(r);
+    const fromHistory = fromRule ?? historyBest(r);
     const fromAi = fromHistory ? undefined : aiPicks.get(`${r.amount > 0 ? "in" : "out"}|${r.description}`);
     const best = fromHistory ?? fromAi ?? null;
     const fallback = r.amount > 0 ? incomeCat : expenseCat;
@@ -201,6 +217,7 @@ export async function uploadStatementAction(_: ImportState | undefined, form: Fo
       flag,
       suggested: Boolean(best),
       ...(fromAi ? { ai: true } : {}),
+      ...(fromRule ? { rule: true } : {}),
     };
   });
 
@@ -260,6 +277,31 @@ export async function commitImportAction(form: FormData) {
   const { error: upErr } = await ctx.supabase.from("import_jobs").update({ rows }).eq("id", id.data);
   if (upErr) redirect(`/app/import/${id.data}?error=${encodeURIComponent(friendlyDbError(upErr.message))}`);
   const { data, error } = await ctx.supabase.rpc("commit_import", { p_job: id.data });
+  let rulesFailed = false;
+  if (!error && data?.imported > 0 && atLeast(ctx.role, "editor")) {
+    const chosen = new Map<string, { narration: string; kind: string; category_id: string }>();
+    const conflicts = new Set<string>();
+    rows.forEach((row, index) => {
+      if (!row.include || row.flag === "already_imported" || form.get(`rule_${index}`) !== "on") return;
+      const narration = narrationKey(row.description);
+      if (!narration) return;
+      const kind = rowKind(row.amount);
+      const key = ruleKey(narration, kind);
+      const prior = chosen.get(key);
+      if (prior && prior.category_id !== row.category_id) conflicts.add(key);
+      chosen.set(key, { narration, kind, category_id: row.category_id });
+    });
+    conflicts.forEach((key) => chosen.delete(key));
+    rulesFailed = conflicts.size > 0;
+    if (chosen.size > 0) {
+      const { error: ruleError } = await ctx.supabase.from("import_category_rules").upsert(
+        [...chosen.values()].map((rule) => ({ ...rule, space_id: ctx.space.id })),
+        { onConflict: "space_id,narration,kind" },
+      );
+      rulesFailed ||= Boolean(ruleError);
+    }
+  }
+  if (!error && data?.imported > 0) captureProductEvent("statement imported", ctx.user.id, ctx.space.is_sample);
   const { email, email_confirmed_at: confirmedEmailAt } = ctx.user;
   if (!error && data?.imported > 0 && email && confirmedEmailAt && emailConfigured()) {
     after(async () => {
@@ -267,5 +309,18 @@ export async function commitImportAction(form: FormData) {
     });
   }
   revalidatePath("/app", "layout");
-  redirect(`/app/import/${id.data}${error ? `?error=${encodeURIComponent(friendlyDbError(error.message))}` : ""}`);
+  redirect(`/app/import/${id.data}${error ? `?error=${encodeURIComponent(friendlyDbError(error.message))}` : rulesFailed ? "?rulesFailed=1" : ""}`);
+}
+
+
+export async function removeImportCategoryRuleAction(form: FormData) {
+  const ctx = await requireSpace();
+  if (!atLeast(ctx.role, "editor")) return;
+  const parsed = z.object({ narration: z.string().min(1).max(120), kind: z.enum(["income", "expense"]) }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return;
+  const { error } = await ctx.supabase.from("import_category_rules").delete()
+    .eq("space_id", ctx.space.id).eq("narration", parsed.data.narration).eq("kind", parsed.data.kind);
+  if (error) redirect("/app/import?ruleError=1");
+  revalidatePath("/app/import");
+  redirect("/app/import");
 }

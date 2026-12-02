@@ -17,9 +17,10 @@ import { normalizeDashboardPrefs } from "@/domain/profile";
 import { periodTotals, spendingByCategory, type LedgerAccount } from "@/domain/ledger";
 import { localDate, monthRange } from "@/domain/period";
 import { addDays } from "@/domain/recurrence";
+import { measureServer } from "@/server/perf";
 import { requireSpace } from "@/server/context";
 import { listGoals, listRecurring, todayFor } from "@/server/planning";
-import { currentMonth, listAccounts, listBudgets, listCategories, listTransactions, postingsInRange } from "@/server/queries";
+import { currentMonth, listAccounts, listBudgets, listCategories, postingsInRange, recentTransactions } from "@/server/queries";
 import { isLiability } from "@/server/types";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -53,33 +54,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const account = typeof requestedAccount === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requestedAccount) ? requestedAccount : undefined;
   const ctx = await requireSpace();
   const { space, profile } = ctx;
-  const tz = profile.timezone;
-  const prefs = normalizeDashboardPrefs(profile.dashboard_prefs);
-  const now = localDate(new Date(), tz);
-  const trendMonths = monthsBack(now.year, now.month, 6);
-  const trendStart = monthRange(trendMonths[0].year, trendMonths[0].month, tz).from;
-  // One wave of independent reads. The month range is plain date arithmetic, so the trend postings no longer have to
-  // wait for the account and budget queries, and the optional panels load alongside rather than after them.
-  const monthEnd = monthRange(now.year, now.month, tz).to;
-  const accountList = listAccounts(ctx);
-  const [accounts, budgets, recent, month, cats, bills, subs, goals, trendData] = await Promise.all([
-    accountList,
-    listBudgets(ctx),
-    accountList.then((rows) => listTransactions(ctx, { limit: 6, accountId: rows.find((row) => row.id === account)?.id })),
-    currentMonth(ctx),
-    listCategories(ctx),
-    prefs.upcoming ? listRecurring(ctx, "bill") : [],
-    prefs.upcoming ? listRecurring(ctx, "subscription") : [],
-    prefs.goals ? listGoals(ctx) : [],
-    postingsInRange(ctx, trendStart, monthEnd),
-  ]);
-  const today = todayFor(ctx);
-  const upcoming = [...bills, ...subs]
-    .filter((i) => i.due && i.due.date <= addDays(today, 30))
-    .sort((a, b) => a.due!.date.localeCompare(b.due!.date))
-    .slice(0, 5);
-  const activeGoals = goals.filter((g) => g.status === "active").slice(0, 3);
-
+  const month = await currentMonth(ctx);
+  const accountList = measureServer("dashboard.accounts_and_balances", () => listAccounts(ctx));
+  // Most visits are for all accounts, so the preview can start alongside the balance query.
+  const recent = !normalizeDashboardPrefs(profile.dashboard_prefs).recent ? null : account
+    ? accountList.then((rows) => rows.length ? recentTransactions(ctx, rows.find((row) => row.id === account)?.id) : [])
+    : recentTransactions(ctx);
+  const accounts = await accountList;
   if (accounts.length === 0) {
     return (
       <>
@@ -102,29 +83,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     );
   }
 
-  const { postings, kinds } = trendData;
-  const ledger: LedgerAccount[] = [...kinds].map(([id, kind]) => ({ id, kind, currency: space.currency }));
   const selectedAccount = accounts.find((row) => row.id === account);
-  const visiblePostings = selectedAccount ? postings.filter((p) => p.entries.some((e) => e.accountId === selectedAccount.id)) : postings;
-  const totals = periodTotals(ledger, visiblePostings, month.from, month.to);
-  const byCat = spendingByCategory(ledger, visiblePostings, month.from, month.to);
-  const catName = new Map(cats.map((x) => [x.id, x.name]));
-  const catShares = shares([...byCat].map(([id, amount]) => ({ key: catName.get(id) ?? "Other", amount })));
-  const top = catShares.sort((a, b) => b.amount - a.amount).slice(0, 5);
-  const trend = trendMonths.map((m) => {
-    const r = monthRange(m.year, m.month, tz);
-    const t = periodTotals(ledger, visiblePostings, r.from, r.to);
-    return { label: new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", month: "short" }).format(new Date(Date.UTC(m.year, m.month - 1, 1))), income: t.income, expenses: t.expenses };
-  });
-
   const held = accounts.filter((a) => !isLiability(a.type)).reduce((s, a) => s + a.balance, 0);
-  const owed = accounts.filter((a) => isLiability(a.type)).reduce((s, a) => s + a.balance, 0);
   const balance = selectedAccount ? (isLiability(selectedAccount.type) ? -selectedAccount.balance : selectedAccount.balance) : held;
   const transactionHref = selectedAccount ? `/app/transactions?account=${selectedAccount.id}` : "/app/transactions";
-  const attention = budgets.flatMap((b) => b.lines.filter((l) => l.level !== "ok").map((l) => ({ b, l })));
-  const monthLabel = new Intl.DateTimeFormat("en-IN", { timeZone: tz, month: "long", year: "numeric" }).format(month.from);
-  const flowTotal = totals.income + totals.expenses;
-  const keptPct = totals.income > 0 ? Math.max(0, Math.round(((totals.income - totals.expenses) / totals.income) * 100)) : null;
+  const monthLabel = new Intl.DateTimeFormat("en-IN", { timeZone: profile.timezone, month: "long", year: "numeric" }).format(month.from);
 
   return (
     <>
@@ -134,21 +97,93 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <TrialPrompt supabase={ctx.supabase} />
       </Suspense>
 
-      <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
-        <section aria-label="Current balance" className="relative overflow-hidden rounded-2xl bg-ink p-6 text-white shadow-card sm:p-7">
-          <p className="text-sm text-white/70">Current balance</p>
-          <p className="mt-1 text-4xl font-semibold tracking-tight sm:text-5xl">
-            <Money minor={balance} currency={selectedAccount?.currency ?? space.currency} />
-          </p>
-          <DashboardAccountSelect
-            account={selectedAccount?.id ?? ""}
-            options={[{ value: "", label: "All accounts" }, ...accounts.map(({ id, name }) => ({ value: id, label: name }))]}
-          />
-          <p className="mt-3 text-xs text-white/70">{selectedAccount ? "Based on what you recorded in this account." : "Total in your cash, bank, wallet and other asset accounts. Card and loan balances are separate."}</p>
-          <Link href={transactionHref} className="mt-4 inline-block text-sm text-mint underline underline-offset-4">View transactions</Link>
-        </section>
+      <section aria-label="Current balance" className="relative overflow-hidden rounded-2xl bg-ink p-6 text-white shadow-card sm:p-7">
+        <p className="text-sm text-white/70">Current balance</p>
+        <p className="mt-1 text-4xl font-semibold tracking-tight sm:text-5xl">
+          <Money minor={balance} currency={selectedAccount?.currency ?? space.currency} />
+        </p>
+        <DashboardAccountSelect
+          account={selectedAccount?.id ?? ""}
+          options={[{ value: "", label: "All accounts" }, ...accounts.map(({ id, name }) => ({ value: id, label: name }))]}
+        />
+        <p className="mt-3 text-xs text-white/70">{selectedAccount ? "Based on what you recorded in this account." : "Total in your cash, bank, wallet and other asset accounts. Card and loan balances are separate."}</p>
+        <Link href={transactionHref} className="mt-4 inline-block text-sm text-mint underline underline-offset-4">View transactions</Link>
+      </section>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+      <UpdateBalances
+        accounts={accounts.map((a) => ({ id: a.id, name: a.name, current: formatMoney(a.balance, a.currency), owed: isLiability(a.type) }))}
+      />
+
+      <Suspense fallback={<p role="status" className="mt-6 text-sm text-muted">Loading your spending overview…</p>}>
+        <DashboardDetails ctx={ctx} accounts={accounts} accountId={selectedAccount?.id} recentRows={recent} />
+      </Suspense>
+    </>
+  );
+}
+
+async function DashboardDetails({ ctx, accounts, accountId, recentRows }: {
+  ctx: Awaited<ReturnType<typeof requireSpace>>;
+  accounts: Awaited<ReturnType<typeof listAccounts>>;
+  accountId?: string;
+  recentRows: ReturnType<typeof recentTransactions> | null;
+}) {
+  const { space, profile } = ctx;
+  const tz = profile.timezone;
+  const prefs = normalizeDashboardPrefs(profile.dashboard_prefs);
+  const month = await currentMonth(ctx);
+  const trendMonths = monthsBack(month.year, month.month, 6);
+  const from = prefs.trend ? monthRange(trendMonths[0].year, trendMonths[0].month, tz).from : month.from;
+  const showSetup = !space.is_sample && new Date().getTime() - Date.parse(profile.onboarding_completed_at ?? "") < 7 * 86_400_000;
+  const [budgets, recent, cats, bills, subs, goals, trendData, firstEntry] = await Promise.all([
+    prefs.budgets ? listBudgets(ctx) : [],
+    recentRows ?? [],
+    prefs.categories ? listCategories(ctx) : [],
+    prefs.upcoming ? listRecurring(ctx, "bill") : [],
+    prefs.upcoming ? listRecurring(ctx, "subscription") : [],
+    prefs.goals ? listGoals(ctx) : [],
+    measureServer("dashboard.ledger", () => postingsInRange(ctx, from, month.to)),
+    showSetup ? ctx.supabase.from("transactions").select("id").eq("space_id", space.id)
+      .eq("status", "posted").in("type", ["expense", "income"]).is("reversal_of", null).limit(1) : null,
+  ]);
+  const today = todayFor(ctx);
+  const upcoming = [...bills, ...subs].filter((item) => item.due && item.due.date <= addDays(today, 30))
+    .sort((a, b) => a.due!.date.localeCompare(b.due!.date)).slice(0, 5);
+  const activeGoals = goals.filter((goal) => goal.status === "active").slice(0, 3);
+  const transactionHref = accountId ? `/app/transactions?account=${accountId}` : "/app/transactions";
+  const owed = accounts.filter((account) => isLiability(account.type)).reduce((sum, account) => sum + account.balance, 0);
+  const { postings, kinds } = trendData;
+  const ledger: LedgerAccount[] = [...kinds].map(([id, kind]) => ({ id, kind, currency: space.currency }));
+  const visiblePostings = accountId ? postings.filter((p) => p.entries.some((e) => e.accountId === accountId)) : postings;
+  const totals = periodTotals(ledger, visiblePostings, month.from, month.to);
+  const byCat = spendingByCategory(ledger, visiblePostings, month.from, month.to);
+  const catName = new Map(cats.map((x) => [x.id, x.name]));
+  const catShares = shares([...byCat].map(([id, amount]) => ({ key: id, amount })));
+  const top = catShares.sort((a, b) => b.amount - a.amount).slice(0, 5);
+  const trend = trendMonths.map((m) => {
+    const r = monthRange(m.year, m.month, tz);
+    const t = periodTotals(ledger, visiblePostings, r.from, r.to);
+    return { label: new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", month: "short" }).format(new Date(Date.UTC(m.year, m.month - 1, 1))), income: t.income, expenses: t.expenses };
+  });
+
+  const attention = budgets.flatMap((b) => b.lines.filter((l) => l.level !== "ok").map((l) => ({ b, l })));
+  const focusBudget = budgets.flatMap((b) => b.lines).find((line) => line.status.remaining > 0);
+  const flowTotal = totals.income + totals.expenses;
+  const keptPct = totals.income > 0 ? Math.max(0, Math.round(((totals.income - totals.expenses) / totals.income) * 100)) : null;
+  const dateParams = { from: dateKey(month.from, tz), to: dateKey(new Date(month.to.getTime() - 1), tz) };
+
+  return (
+    <div className="mt-6">
+      {firstEntry && !firstEntry.error && firstEntry.data.length === 0 ? (
+        <Panel title="Add your first transaction">
+          <p className="text-sm text-muted">Record one expense or import a bank statement. Your spending breakdown updates once you confirm.</p>
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium text-primary">
+            <Link href="/app/assistant?first=1" className="underline underline-offset-4">Record with Finn</Link>
+            <Link href="/app/import" className="underline underline-offset-4">Import a statement</Link>
+            <Link href="/app/transactions/new" className="underline underline-offset-4">Enter manually</Link>
+          </div>
+        </Panel>
+      ) : null}
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Stat label="Income this month" note="Received, not expected">
             <Money minor={totals.income} currency={space.currency} className="text-pos-text" />
           </Stat>
@@ -164,12 +199,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             {keptPct !== null ? <span className="mt-2 block text-xs font-normal text-muted">You kept about {keptPct}% of what came in.</span> : null}
           </Stat>
         </div>
-      </div>
-
-      <UpdateBalances
-        accounts={accounts.map((a) => ({ id: a.id, name: a.name, current: formatMoney(a.balance, a.currency), owed: isLiability(a.type) }))}
-      />
-
       {prefs.categories || prefs.budgets ?<div className={`mt-6 grid gap-6 ${prefs.categories && prefs.budgets ? "lg:grid-cols-2" : ""}`}>
         {prefs.categories ? (
         <Panel title="Where it went" action={{ href: "/app/analytics", label: "Analytics" }}>
@@ -187,11 +216,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                   <li key={s.key} className="flex items-center justify-between gap-3">
                     <span className="flex min-w-0 items-center gap-2.5">
                       <i aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: SWATCH[i % SWATCH.length] }} />
-                      <span className="truncate">{s.key}</span>
+                      <span className="truncate">{catName.get(s.key) ?? "Other"}</span>
                     </span>
-                    <span className="num shrink-0 text-muted">
+                    <Link href={`/app/transactions?${new URLSearchParams({ ...dateParams, spending: "1", cat: s.key, ...(accountId ? { account: accountId } : {}) })}`} aria-label={`View ${catName.get(s.key) ?? "category"} transactions`} className="num shrink-0 text-muted underline-offset-4 hover:underline">
                       <Money minor={s.amount} currency={space.currency} className="text-fg" /> · {s.percent}%
-                    </span>
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -211,7 +240,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               to see what is left in each category.
             </p>
           ) : attention.length === 0 ? (
-            <p className="text-sm text-muted">Every budgeted category is within its limit.</p>
+            <p className="text-sm text-muted">{focusBudget ? <>You have <Money minor={focusBudget.status.remaining} currency={space.currency} /> left for {focusBudget.categoryName} this month.</> : "Every budgeted category is within its limit."}</p>
           ) : (
             <ul className="space-y-3">
               {attention.map(({ b, l }) => {
@@ -338,8 +367,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </Panel>
         ) : null}
       </div> : null}
-    </>
+    </div>
   );
+}
+
+function dateKey(date: Date, tz: string) {
+  const { year, month, day } = localDate(date, tz);
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
 function Stat({ label, note, children }: { label: string; note: string; children: React.ReactNode }) {

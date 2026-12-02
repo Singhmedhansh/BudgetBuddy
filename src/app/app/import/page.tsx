@@ -1,19 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { removeImportCategoryRuleAction } from "./actions";
 import { ImportForm } from "@/components/app/ImportForm";
 import { regionalFormats } from "@/config/profile-options";
-import { EmptyState, formatDate, PageHeader } from "@/components/app/ui";
+import { EmptyState, formatDate, Notice, PageHeader } from "@/components/app/ui";
 import { requireSpace } from "@/server/context";
 import { listAccounts } from "@/server/queries";
 
 export const metadata: Metadata = { title: "Import and export" };
 
-export default async function ImportPage() {
+export default async function ImportPage({ searchParams }: { searchParams: Promise<{ ruleError?: string }> }) {
   const ctx = await requireSpace();
+  const { ruleError } = await searchParams;
   const dateFormat = ctx.profile.date_format ?? regionalFormats(ctx.profile.country, ctx.space.currency).dateFormat;
-  const [accounts, { data: jobs }] = await Promise.all([
+  const [accounts, { data: jobs }, { data: rules }] = await Promise.all([
     listAccounts(ctx),
     ctx.supabase.from("import_jobs").select("id,filename,status,created_at,summary").eq("space_id", ctx.space.id).order("created_at", { ascending: false }).limit(8),
+    ctx.supabase.from("import_category_rules").select("narration,kind,categories(name)").eq("space_id", ctx.space.id).order("narration"),
   ]);
 
   return (
@@ -28,6 +31,30 @@ export default async function ImportPage() {
           ) : (
             <ImportForm accounts={accounts} dateOrder={dateFormat === "mdy" ? "mdy" : "dmy"} />
           )}
+          {ruleError ? <Notice kind="error">Could not remove the category rule. Try again.</Notice> : null}
+          {rules?.length ? (
+            <details className="mt-6 rounded-xl border border-line bg-surface p-4">
+              <summary className="cursor-pointer text-sm font-semibold">Saved category rules ({rules.length})</summary>
+              <ul className="mt-3 divide-y divide-line text-sm">
+                {rules.map((rule) => {
+                  const category = rule.categories as unknown as { name: string } | null;
+                  return (
+                    <li key={`${rule.kind}:${rule.narration}`} className="flex items-center justify-between gap-3 py-2">
+                      <div className="min-w-0 break-words">
+                        <p>{rule.narration as string}</p>
+                        <p className="text-xs text-muted">{category?.name ?? "Category unavailable"} · {rule.kind as string}</p>
+                      </div>
+                      <form action={removeImportCategoryRuleAction}>
+                        <input type="hidden" name="narration" value={rule.narration as string} />
+                        <input type="hidden" name="kind" value={rule.kind as string} />
+                        <button className="text-xs text-primary underline" aria-label={`Remove rule for ${rule.narration as string}`}>Remove</button>
+                      </form>
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
+          ) : null}
         </section>
 
         <section aria-labelledby="exp">

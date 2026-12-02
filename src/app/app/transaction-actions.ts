@@ -96,3 +96,19 @@ export async function updateTransactionDetailsAction(_: TxnActionState | undefin
   revalidatePath("/app", "layout");
   redirect("/app/transactions?edited=1");
 }
+
+export async function recategorizeImportsAction(form: FormData) {
+  const ctx = await requireSpace();
+  const back = "/app/transactions?source=import";
+  if (!atLeast(ctx.role, "editor")) redirect(`${back}&error=view-only`);
+  const kind = form.get("kind") === "income" ? "income" : "expense";
+  const parsed = z.object({ ids: z.array(z.uuid()).min(1).max(25), category: z.uuid() })
+    .safeParse({ ids: [...new Set(form.getAll("transaction"))], category: form.get("new_category") });
+  if (!parsed.success) redirect(`${back}&type=${kind}&bulkError=selection`);
+  const { data, error } = await ctx.supabase.rpc("recategorize_imported_transactions", {
+    p_space: ctx.space.id, p_ids: parsed.data.ids, p_category: parsed.data.category,
+  });
+  if (error) redirect(`${back}&type=${kind}&bulkError=failed`);
+  revalidatePath("/app", "layout");
+  redirect(`${back}&type=${kind}&recategorized=${Number(data) || 0}`);
+}

@@ -110,6 +110,15 @@ describe("Finn's first ledger tools", () => {
     expect(postingsInRange).toHaveBeenCalledWith(ctx, new Date("2026-10-31T18:30:00Z"), new Date("2026-11-30T18:30:00Z"));
   });
 
+  it("links a category spending answer to the same dates and posted expense categories", async () => {
+    const id = "00000000-0000-4000-8000-000000000001";
+    vi.mocked(listCategories).mockResolvedValue([{ id, name: "Food", kind: "expense", space_id: "space", archived_at: null }]);
+    vi.mocked(postingsInRange).mockResolvedValue({ kinds: new Map(), postings: [] });
+    const result = await runFinnTool(resolveFinnIntent("How much did I spend on Food this month?"), ctx, "free", now);
+    const visual = result?.visuals?.[0];
+    expect(visual?.type === "link" ? visual.href : null).toBe(`/app/transactions?from=2026-11-01&to=2026-11-30&spending=1&cat=${id}`);
+  });
+
   it("routes balances without touching the transactions query", async () => {
     vi.mocked(listAccounts).mockResolvedValue([{ id: "cash", space_id: "space", name: "Cash", type: "cash", currency: "INR", balance: 4739, archived_at: null, is_manual: true }]);
     const result = await runFinnTool(resolveFinnIntent("Mera total balance kitna hai?"), ctx, "free", now);

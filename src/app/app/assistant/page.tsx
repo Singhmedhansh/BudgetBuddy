@@ -30,7 +30,7 @@ const money = (v: string, cur: string) =>
 export default async function AssistantPage({
   searchParams,
 }: {
-  searchParams: Promise<{ c?: string }>;
+  searchParams: Promise<{ c?: string; first?: string }>;
 }) {
   const sp = await searchParams;
   const ctx = await requireSpace();
@@ -88,7 +88,7 @@ export default async function AssistantPage({
     <>
       <PageHeader
         title={`Ask ${BRAND.assistantName}`}
-        description="Track spending, plan ahead, and understand your money."
+        description={sp.first === "1" ? "Tell Finn what you actually spent, for example: 120 on lunch. Check the account and confirm, then open your spending breakdown." : "Track spending, plan ahead, and understand your money."}
         action={
           isPlatformOwner(ctx.user)
             ? { href: "/app/finn-review", label: "Review queue" }

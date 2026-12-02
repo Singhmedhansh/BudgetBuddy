@@ -396,3 +396,18 @@ describe("proposing is not doing: nothing is written until the person confirms",
     expect(p?.visuals).toEqual([]);
   });
 });
+
+describe("mobile quick-record account selection", () => {
+  it("drafts chai and uses the card explicitly named as the payment method", async () => {
+    queries.accounts = [{ id: ACCT, name: "Bank", type: "savings" }, { id: U(6), name: "HDFC card", type: "credit_card" }];
+    queries.expense = [{ id: CAT, name: "Food" }, { id: U(8), name: "Transport" }];
+    expect((await proposeAction("\u20b9120 chai", ctxWith()))?.visuals[0]).toMatchObject({ type: "action", action: { type: "expense", amount: 120, accountId: ACCT } });
+    expect((await proposeAction("\u20b9450 petrol on my card", ctxWith()))?.visuals[0]).toMatchObject({ type: "action", action: { type: "expense", amount: 450, accountId: U(6) } });
+    queries.accounts.push({ id: U(7), name: "Axis card", type: "credit_card" });
+    expect(await proposeAction("\u20b9450 petrol on my card", ctxWith())).toMatchObject({ text: expect.stringContaining("Which card"), visuals: [] });
+    expect((await proposeAction("450 petrol using Axis card", ctxWith()))?.visuals[0]).toMatchObject({ type: "action", action: { accountId: U(7) } });
+  });
+  it("does not record money owed back as an expense", async () => {
+    expect(await proposeAction("\u20b9300 udhaar to Tanmay", ctxWith())).toMatchObject({ text: expect.stringContaining("loan someone owes you"), visuals: [] });
+  });
+});

@@ -1,4 +1,6 @@
+import { recategorizeImportsAction } from "@/app/app/transaction-actions";
 import type { Metadata } from "next";
+import { DateField } from "@/components/ui/DateField";
 import { Select } from "@/components/ui/Select";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -39,17 +41,23 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const sort = SORTS.find((x) => x.value === sp.sort)?.value ?? "date_desc";
   const pageNo = Math.max(1, Math.floor(Number(sp.page)) || 1);
   const accountId = /^[0-9a-f-]{36}$/i.test(sp.account ?? "") ? sp.account : undefined;
+  const imported = sp.source === "import";
+  const spending = sp.spending === "1";
+  const categoryIds = (sp.cats?.slice(0, 500) ?? "").split(",").filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   const [{ rows, total }, accounts, categories] = await Promise.all([
-    pageTransactions(ctx, { type, accountId, category: sp.cat?.slice(0, 60), q: sp.q?.slice(0, 80), from, to, sort, page: pageNo }),
+    pageTransactions(ctx, { type, imported, accountId, category: sp.cat?.slice(0, 60), categoryIds: sp.cat ? undefined : categoryIds, spending, q: sp.q?.slice(0, 80), from, to, sort, page: pageNo }),
     listAccounts(ctx, true),
     listCategories(ctx),
   ]);
-  const filtered = Boolean(type || sp.account || sp.cat || sp.q || from || to);
+  const filtered = Boolean(imported || spending || categoryIds.length || type || sp.account || sp.cat || sp.q || from || to);
   const pages = Math.max(1, Math.ceil(total / TXN_PAGE_SIZE));
   const canEdit = atLeast(ctx.role, "editor");
+  const bulkKind = imported && canEdit && (type === "expense" || type === "income") ? type : null;
+  const bulkEligible = (row: (typeof rows)[number]) => Boolean(bulkKind && row.source === "import" && row.type === bulkKind &&
+    row.status === "posted" && !row.reversed && !row.reversal_of && !row.refund_of);
   const href = (n: number) => {
     const p = new URLSearchParams();
-    for (const [k, v] of Object.entries(sp)) if (v && k !== "page" && !["added", "reversed", "refunded", "edited", "error"].includes(k)) p.set(k, v);
+    for (const [k, v] of Object.entries(sp)) if (v && k !== "page" && !["added", "reversed", "refunded", "edited", "error", "bulkError", "recategorized"].includes(k)) p.set(k, v);
     if (n > 1) p.set("page", String(n));
     const qs = p.toString();
     return `/app/transactions${qs ? `?${qs}` : ""}`;
@@ -66,6 +74,18 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
       {!canEdit ? <Notice kind="success">You have view-only access to this space.</Notice> : null}
       {sp.error ? <Notice kind="error">{sp.error === "invalid" ? "That transaction could not be found." : sp.error}</Notice> : null}
 
+      {sp.recategorized ? <Notice kind="success">{sp.recategorized === "0" ? "The selected transactions already have that category." : "Categories updated. The original entries and reversals are retained in the ledger."}</Notice> : null}
+      {sp.bulkError ? <Notice kind="error">{sp.bulkError === "selection" ? "Select at least one transaction and a category." : "No categories changed. Check that the selected imports are still posted, match the category type, and have no active refunds."}</Notice> : null}
+      <nav aria-label="Imported transactions" className="mb-4 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+        {imported ? (
+          <>
+            <Link href="/app/transactions" className="text-primary underline underline-offset-4">All transactions</Link>
+            {canEdit ? <Link href="/app/transactions?source=import&type=expense" className="text-primary underline underline-offset-4">Recategorize imported expenses</Link> : null}
+            {canEdit ? <Link href="/app/transactions?source=import&type=income" className="text-primary underline underline-offset-4">Recategorize imported income</Link> : null}
+          </>
+        ) : <Link href="/app/transactions?source=import" className="text-primary underline underline-offset-4">View imported transactions</Link>}
+      </nav>
+      {spending ? <p className="mb-3 text-sm text-muted">Showing posted spending, including refunds and reversals.{categoryIds.length > 0 && !sp.cat ? " Filtered to the categories from your spending answer." : ""}</p> : null}
       {from || to ? (
         <p className="mb-3 text-sm text-muted">
           Showing {sp.from ?? "the start"} to {sp.to ?? "today"}.
@@ -86,18 +106,38 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
         </div>
         <div>
           <label htmlFor="cat" className="mb-1 block text-xs text-muted">Category</label>
-          <Select id="cat" name="cat" label="Category" size="sm" className="min-w-40" defaultValue={sp.cat ?? ""} options={[{ value: "", label: "All categories" }, ...(sp.cat && !categories.some((c) => c.name.toLowerCase() === sp.cat!.toLowerCase()) ? [{ value: sp.cat, label: sp.cat }] : []), ...categories.map((c) => ({ value: c.name, label: c.name }))]} />
+          <Select id="cat" name="cat" label="Category" size="sm" className="min-w-40" defaultValue={categories.find((category) => category.name.toLowerCase() === sp.cat?.toLowerCase())?.id ?? sp.cat ?? ""} options={[{ value: "", label: "All categories" }, ...(sp.cat && !categories.some((c) => c.id === sp.cat || c.name.toLowerCase() === sp.cat!.toLowerCase()) ? [{ value: sp.cat, label: sp.cat }] : []), ...categories.map((c) => ({ value: c.id, label: c.name }))]} />
         </div>
-        {sp.from ? <input type="hidden" name="from" value={sp.from} /> : null}
-        {sp.to ? <input type="hidden" name="to" value={sp.to} /> : null}
+        <div>
+          <label htmlFor="txn-from" className="mb-1 block text-xs text-muted">From</label>
+          <DateField id="txn-from" name="from" label="From" size="sm" className="min-w-36" defaultValue={from ? sp.from : undefined} />
+        </div>
+        <div>
+          <label htmlFor="txn-to" className="mb-1 block text-xs text-muted">To</label>
+          <DateField id="txn-to" name="to" label="To" size="sm" className="min-w-36" defaultValue={to ? sp.to : undefined} />
+        </div>
         <div>
           <label htmlFor="sort" className="mb-1 block text-xs text-muted">Sort</label>
           <Select id="sort" name="sort" label="Sort by" size="sm" className="min-w-40" defaultValue={sort} options={SORTS.map((o) => ({ value: o.value, label: o.label }))} />
         </div>
+        {imported ? <input type="hidden" name="source" value="import" /> : null}
+        {spending ? <input type="hidden" name="spending" value="1" /> : null}
+        {categoryIds.length ? <input type="hidden" name="cats" value={categoryIds.join(",")} /> : null}
         <button type="submit" className="rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-fg transition-colors hover:bg-primary-hover">Apply</button>
         {filtered ? <Link href="/app/transactions" className="py-2 text-sm text-muted hover:text-fg">Clear</Link> : null}
       </form>
 
+      {bulkKind && rows.some(bulkEligible) ? (
+        <form action={recategorizeImportsAction} id="recategorize-imports" className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-line bg-surface p-4">
+          <input type="hidden" name="kind" value={bulkKind} />
+          <p className="basis-full text-sm text-muted">Select rows below and choose their new category. Account balances stay the same.</p>
+          <div className="min-w-44">
+            <label htmlFor="new-import-category" className="mb-1 block text-xs text-muted">New category</label>
+            <Select id="new-import-category" name="new_category" label="New category" placeholder="Choose category" options={categories.filter((category) => category.kind === bulkKind).map((category) => ({ value: category.id, label: category.name }))} />
+          </div>
+          <button type="submit" className="min-h-11 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-fg">Change selected categories</button>
+        </form>
+      ) : null}
       {rows.length === 0 ? (
         filtered ? (
           <EmptyState title="No transactions match" body="Try a different search or clear the filters." action={{ href: "/app/transactions", label: "Clear filters" }} />
@@ -110,6 +150,8 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
             const isReversal = Boolean(t.reversal_of);
             return (
               <li key={t.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3.5 transition-colors hover:bg-sunken/60 sm:flex-nowrap">
+                {bulkEligible(t) ? <input type="checkbox" name="transaction" form="recategorize-imports" value={t.id}
+                  aria-label={`Select ${t.merchant ?? t.description ?? "imported transaction"}`} className="h-5 w-5 shrink-0 accent-primary" /> : null}
                 <div className="flex min-w-0 flex-1 items-center gap-3.5">
                 <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sage text-xs font-semibold text-primary">{(isReversal ? "R" : (t.merchant || t.description || t.categoryName || (t.type === "transfer" ? "T" : "?"))).trim()[0]?.toUpperCase()}</span>
                 <div className="min-w-0">

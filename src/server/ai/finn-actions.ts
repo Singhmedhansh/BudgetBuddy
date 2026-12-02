@@ -210,7 +210,7 @@ export async function proposeAction(
   if (isReadOnlyPrompt(q) || isQuestionOrPlan(q) || (q.endsWith("?") && !isTransferRequest(q))) return null;
   // "delete the 120 chai" or "remove everything" is never a request to ADD an entry, here or on WhatsApp.
   if (destructiveNotice(q)) return null;
-  if (/\b(?:lent|loaned|udhaar|udhar)\b/i.test(q) && /\b(?:lent|loaned|gave|diya|diye)\b/i.test(q) && actionAmount(q)) {
+  if (/\b(?:lent|loaned|udhaar|udhar)\b/i.test(q) && /\b(?:lent|loaned|gave|diya|diye|to)\b/i.test(q) && actionAmount(q)) {
     return {
       text: "That sounds like a loan someone owes you. I haven't recorded it. Tracking money owed back needs a separate loan record so it stays out of your spending totals.",
       visuals: [],
@@ -315,6 +315,15 @@ export async function proposeAction(
       visuals: [],
     };
   }
+  const cardAccounts = accounts.filter((account) => account.type === "credit_card");
+  const ambiguousCard = resolved.some(({ item }) => /\b(?:on|with|using|via|by)\s+(?:my\s+)?(?:credit\s+)?card\b/i.test(item.text)
+    && !ownAccount(item.text, cardAccounts) && cardAccounts.length !== 1);
+  if (ambiguousCard) return {
+    text: cardAccounts.length
+      ? `Which card did you use? Say the card name, for example: spent 450 on petrol using ${cardAccounts[0].name}. Nothing was recorded.`
+      : "Add the card under Accounts, or tell me which bank account paid. Nothing was recorded.",
+    visuals: [],
+  };
   const visuals: Visual[] = resolved.map(({ item, cat }) => {
     const source = /\b(?:from|using|with|via)\s+(?:my\s+)?(.+)$/i.exec(item.text);
     const fundingAccount = source && ownAccount(source[1], accounts);
@@ -441,7 +450,7 @@ type AccountRow = Awaited<ReturnType<typeof listAccounts>>[number];
 /** The account a message points to: by its name, by how it was paid (cash, card, UPI), or the main everyday account. */
 function accountFor(text: string, accounts: AccountRow[]): AccountRow {
   const lower = text.toLowerCase();
-  const named = accounts.find((a) => lower.includes(a.name.toLowerCase()));
+  const named = accounts.filter((a) => lower.includes(a.name.toLowerCase())).sort((a, b) => b.name.length - a.name.length)[0];
   if (named) return named;
   const byType = (types: string[]) =>
     accounts.find((a) => types.includes(a.type));

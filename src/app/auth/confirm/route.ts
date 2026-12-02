@@ -1,3 +1,4 @@
+import { captureProductEvent } from "@/server/posthog";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { after, NextResponse, type NextRequest } from "next/server";
 import { makeRecoveryToken, RECOVERY_COOKIE, RECOVERY_MAX_AGE_SECONDS } from "@/lib/auth/recovery-guard";
@@ -27,6 +28,7 @@ export async function GET(request: NextRequest) {
         await supabase.rpc("ensure_profile");
         const { data: who } = await supabase.auth.getUser();
         const user = who.user;
+        if (type === "signup" && user?.email_confirmed_at) captureProductEvent("signup confirmed", user.id);
         if (type === "signup" && user?.email_confirmed_at && user.email && emailConfigured()) {
           const { email, id } = user;
           after(async () => { await sendWelcomeEmail(email, id); });

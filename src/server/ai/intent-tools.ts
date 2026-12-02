@@ -96,9 +96,13 @@ export async function runFinnTool(intent: FinnIntent, ctx: Ctx, plan: PlanId, no
       const earlier = (showFullTotal ? [...compared.values()] : ids.map((id) => compared.get(id) ?? 0)).reduce((sum, amount) => sum + amount, 0);
       details.push(`${compare.label}: **${formatMoney(earlier, currency)}**. Difference: **${formatMoney(total - earlier, currency)}**.`);
     }
+    const ledgerParams = new URLSearchParams({ from: fromDay, to: toDay, spending: "1" });
+    if (account) ledgerParams.set("account", account.id);
+    if (!showFullTotal && ids.length === 1) ledgerParams.set("cat", ids[0]);
+    if (!showFullTotal && ids.length > 1) ledgerParams.set("cats", ids.join(","));
     return {
       ...reply([`Recorded spending for ${label}${account ? ` from ${account.name}` : ""}${showFullTotal ? "" : " in the selected categories"} was **${formatMoney(total, currency)}**.`, ...details].join("\n\n")),
-      visuals: [{ type: "link", title: `Transactions for ${label}`, body: `${fromDay} to ${toDay}`, cta: "View transactions", href: `/app/transactions?from=${fromDay}&to=${toDay}${account ? `&account=${encodeURIComponent(account.id)}` : ""}` }],
+      visuals: [{ type: "link", title: `Transactions for ${label}`, body: `${fromDay} to ${toDay}`, cta: "View transactions", href: `/app/transactions?${ledgerParams}` }],
     };
   }
   if (intent.kind === "get_upcoming") {

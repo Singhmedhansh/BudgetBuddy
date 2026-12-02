@@ -16,6 +16,7 @@ import { CalendarWeekStart } from "@/components/ui/DateField";
 import { profileCompletion } from "@/domain/profile";
 import { setFormatPrefs } from "@/lib/format-prefs";
 import { regionalFormats } from "@/config/profile-options";
+import { measureServer } from "@/server/perf";
 import { avatarUrl } from "@/server/account";
 import { isSampleSpace } from "@/server/sample-data";
 import { getContext } from "@/server/context";
@@ -52,7 +53,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
   const { supabase, user, profile, space, spaces, role } = await getContext();
   const name = profile.display_name || user.email || "Account";
   const completion = profileCompletion(profile);
-  const avatar = await avatarUrl(supabase, profile);
+  const avatar = measureServer("session.avatar", () => avatarUrl(supabase, profile));
   // Number and date preferences apply to everything rendered below this point in the request.
   const formats = regionalFormats(profile.country, space?.currency ?? profile.currency);
   setFormatPrefs({ numberLocale: profile.number_format ?? formats.numberLocale, dateFormat: profile.date_format ?? formats.dateFormat });
@@ -91,11 +92,13 @@ async function Shell({ children }: { children: React.ReactNode }) {
           </Suspense>
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <ThemeToggle onChoose={saveThemeAction} />
-            <AccountMenu name={name} email={user.email ?? ""} avatarUrl={avatar} isPlatformOwner={isPlatformOwner(user)} profile={{ percent: completion.percent, status: completion.status }}>
-              <div className="md:hidden">
-                <SpaceSwitcher spaces={spaces} activeId={space?.id ?? null} role={role} />
-              </div>
-            </AccountMenu>
+            <Suspense fallback={<span aria-hidden className="h-9 w-9 rounded-full bg-sunken" />}>
+              <AccountMenuWithAvatar avatar={avatar} name={name} email={user.email ?? ""} isPlatformOwner={isPlatformOwner(user)} profile={{ percent: completion.percent, status: completion.status }}>
+                <div className="md:hidden">
+                  <SpaceSwitcher spaces={spaces} activeId={space?.id ?? null} role={role} />
+                </div>
+              </AccountMenuWithAvatar>
+            </Suspense>
           </div>
         </header>
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 scroll-mt-16 px-5 py-8 md:px-8 md:py-10">
@@ -109,6 +112,12 @@ async function Shell({ children }: { children: React.ReactNode }) {
       <FinnWidget />
     </div>
   );
+}
+
+async function AccountMenuWithAvatar({ avatar, ...props }: Omit<React.ComponentProps<typeof AccountMenu>, "avatarUrl"> & {
+  avatar: ReturnType<typeof avatarUrl>;
+}) {
+  return <AccountMenu {...props} avatarUrl={await avatar} />;
 }
 
 function ShellSkeleton() {

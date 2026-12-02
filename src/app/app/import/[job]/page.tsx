@@ -1,22 +1,18 @@
 import type { Metadata } from "next";
-import { Select } from "@/components/ui/Select";
+import { ImportRows } from "@/components/app/ImportRows";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { commitImportAction, matchStatementBalanceAction, type JobRow } from "@/app/app/import/actions";
 import { balanceAsOf, BANK_LIKE, comparableOn } from "@/server/statement-match";
 import { Money, Notice, PageHeader } from "@/components/app/ui";
+import { formatMoney } from "@/domain/money";
+import { getFormatPrefs } from "@/lib/format-prefs";
 import { requireSpace } from "@/server/context";
 import { listCategories } from "@/server/queries";
 
 export const metadata: Metadata = { title: "Review import" };
 
-const FLAG = {
-  new: { label: "New", tone: "text-muted" },
-  already_imported: { label: "Already imported", tone: "text-info-text" },
-  possible_duplicate: { label: "Possible duplicate of a recorded transaction", tone: "text-warn-text" },
-} as const;
-
-export default async function ReviewPage({ params, searchParams }: { params: Promise<{ job: string }>; searchParams: Promise<{ error?: string; matched?: string }> }) {
+export default async function ReviewPage({ params, searchParams }: { params: Promise<{ job: string }>; searchParams: Promise<{ error?: string; matched?: string; rulesFailed?: string }> }) {
   const { job: id } = await params;
   const sp = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -33,6 +29,8 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
   const asOf = matchable ? await balanceAsOf(ctx, job.account_id as string, closingDate!) : null;
 
   if (job.status === "committed") {
+    const dates = rows.filter((row) => row.include).map((row) => row.date).sort();
+    const analyticsHref = dates.length ? `/app/analytics?range=custom&from=${dates[0]}&to=${dates.at(-1)}` : "/app/analytics";
     const s = (job.summary ?? {}) as { imported?: number; skipped_already_imported?: number; excluded?: number };
     return (
       <>
@@ -42,6 +40,7 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
           {s.excluded ? `${s.excluded} were left out by you or flagged for review.` : ""}
         </Notice>
         {sp.error ? <Notice kind="error">{sp.error}</Notice> : null}
+        {sp.rulesFailed ? <Notice kind="error">The statement was imported. Some category rules could not be saved. Check for conflicting categories or try again on a later import.</Notice> : null}
         {sp.matched ? <Notice kind="success">{acct?.name ?? "The account"} now matches the balance on your statement.</Notice> : null}
         {matchable && asOf !== null && asOf !== closing ? (
           <section aria-labelledby="match" className="mb-6 rounded-xl border border-warn/50 bg-warn/10 p-5 text-sm">
@@ -61,7 +60,8 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
           </p>
         ) : null}
         <div className="flex flex-wrap gap-4 text-sm">
-          <Link href="/app/transactions" className="font-medium text-primary hover:underline">View transactions</Link>
+          <Link href="/app/transactions?source=import" className="font-medium text-primary hover:underline">View imported transactions</Link>
+          <Link href={analyticsHref} className="font-medium text-primary hover:underline">See spending breakdown</Link>
           <Link href="/app" className="font-medium text-primary hover:underline">View dashboard</Link>
           <Link href="/app/import" className="text-muted hover:text-fg">Import another file</Link>
         </div>
@@ -69,12 +69,19 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
     );
   }
 
-  const [expense, income] = await Promise.all([listCategories(ctx, "expense"), listCategories(ctx, "income")]);
+  const [expense, income, rules] = await Promise.all([
+    listCategories(ctx, "expense"),
+    listCategories(ctx, "income"),
+    ctx.supabase.from("import_category_rules").select("narration").eq("space_id", ctx.space.id).limit(1),
+  ]);
   const counts = { new: 0, already_imported: 0, possible_duplicate: 0 };
   rows.forEach((r) => counts[r.flag]++);
   const moneyIn = rows.reduce((sum, row) => sum + Math.max(0, row.amount), 0);
   const moneyOut = rows.reduce((sum, row) => sum + Math.max(0, -row.amount), 0);
   const projected = asOf === null ? null : asOf + rows.filter((r) => r.include && r.date <= closingDate!).reduce((sum, r) => sum + r.amount, 0);
+
+  const numberLocale = getFormatPrefs().numberLocale;
+  const amounts = rows.map(({ amount }) => `${amount < 0 ? "-" : amount > 0 ? "+" : ""}${formatMoney(Math.abs(amount), c, numberLocale)}`);
 
   return (
     <>
@@ -101,47 +108,7 @@ export default async function ReviewPage({ params, searchParams }: { params: Pro
 
       <form action={commitImportAction}>
         <input type="hidden" name="job" value={id} />
-        <p className="mb-2 text-sm text-muted sm:hidden">Scroll the table sideways to view amounts and change categories.</p>
-        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Statement transactions">
-          <table className="w-full min-w-[40rem] text-sm">
-            <caption className="sr-only">Rows to import</caption>
-            <thead>
-              <tr className="border-b border-line-strong text-left text-xs text-muted">
-                <th scope="col" className="w-10 py-2 pr-2 font-medium">Import</th>
-                <th scope="col" className="py-2 pr-3 font-medium">Date</th>
-                <th scope="col" className="py-2 pr-3 font-medium">Description</th>
-                <th scope="col" className="py-2 pr-3 text-right font-medium">Amount</th>
-                <th scope="col" className="py-2 font-medium">Category</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {rows.map((r, i) => {
-                const cats = r.amount > 0 ? income : expense;
-                const f = FLAG[r.flag];
-                return (
-                  <tr key={i} className="align-top">
-                    <td className="py-3 pr-2">
-                      <input type="checkbox" name={`include_${i}`} defaultChecked={r.include} aria-label={`Import row ${r.line}: ${r.description}`} className="accent-[var(--primary)]" />
-                    </td>
-                    <td className="num whitespace-nowrap py-3 pr-3">
-                      {r.date}
-                      {r.alternateDate ? <span className="block text-xs text-warn-text">Other date order: {r.alternateDate}</span> : null}
-                    </td>
-                    <td className="py-3 pr-3">
-                      {r.description}
-                      {r.flag !== "new" ? <span className={`block text-xs ${f.tone}`}>{f.label}</span> : null}
-                    </td>
-                    <td className="py-3 pr-3 text-right"><Money minor={r.amount} currency={c} signed className={r.amount > 0 ? "text-pos-text" : ""} /></td>
-                    <td className="py-3">
-                      <Select name={`cat_${i}`} defaultValue={r.category_id} label={`Category for row ${r.line}`} size="sm" className="min-w-40 max-w-[14rem]" options={cats.map((cat) => ({ value: cat.id, label: cat.name }))} />
-                      {r.suggested ? <span className="block text-xs text-muted">{r.ai ? "Suggested by AI, please check" : "Suggested from earlier transactions"}</span> : null}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <ImportRows key={id} rows={rows} amounts={amounts} rulesAvailable={!rules.error} expense={expense} income={income} />
 
         {problems.length > 0 ? (
           <details className="mt-8 rounded-md border border-line-strong p-4 text-sm">

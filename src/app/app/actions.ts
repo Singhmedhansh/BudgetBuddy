@@ -1,5 +1,6 @@
 "use server";
 
+import { captureProductEvent } from "@/server/posthog";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -99,10 +100,11 @@ export async function skipAccountStep() {
 
 export async function completeOnboarding(form?: FormData) {
   const { supabase, user, space } = await getContext();
-  const { error } = await supabase.from("profiles").update({ onboarding_completed_at: new Date().toISOString() }).eq("user_id", user.id);
+  const { data, error } = await supabase.from("profiles").update({ onboarding_completed_at: new Date().toISOString() }).eq("user_id", user.id).is("onboarding_completed_at", null).select("user_id").maybeSingle();
   if (error) redirect("/app/onboarding?error=save");
+  if (data) captureProductEvent("onboarding completed", user.id, space?.is_sample);
   const next = form?.get("next");
-  redirect(space && next === "import" ? "/app/import" : space && next === "finn" ? "/app/assistant" : "/app");
+  redirect(space && next === "import" ? "/app/import" : space && next === "finn" ? "/app/assistant?first=1" : "/app");
 }
 
 /* ───────────────────────── accounts ───────────────────────── */
@@ -114,7 +116,7 @@ const accountSchema = z.object({
 });
 
 async function createAccount(form: FormData): Promise<ActionState> {
-  const { supabase, space, profile } = await getContext();
+  const { supabase, space, profile, user } = await getContext();
   if (!space) return { error: "Finish setting up your profile first." };
   const parsed = accountSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
@@ -138,6 +140,7 @@ async function createAccount(form: FormData): Promise<ActionState> {
   // A database that has not had migration 25 yet has no such column: create the account as before.
   if (error && /balance_from/.test(error.message)) ({ data: acct, error } = await insert(row));
   if (error || !acct) return { error: friendlyDbError(error?.message ?? "") };
+  if (user) captureProductEvent("account created", user.id, space.is_sample);
 
   if (openingMinor !== 0) {
     const { data: eq } = await supabase
@@ -197,7 +200,7 @@ export async function createTransactionAction(prev: ActionState | undefined, for
 }
 
 async function createTransactionActionImpl(_: ActionState | undefined, form: FormData): Promise<ActionState> {
-  const { supabase, space, profile, role } = await requireSpace();
+  const { supabase, space, profile, role, user } = await requireSpace();
   if (!atLeast(role, "editor")) return { error: "You have view-only access to this space." };
   const parsed = transactionSchema.safeParse(Object.fromEntries(form));
   // Check the amount in the same pass, so the person sees every problem at once.
@@ -255,6 +258,7 @@ async function createTransactionActionImpl(_: ActionState | undefined, form: For
     replaceId: v.replaceId,
   });
   if (res.error) return { error: res.error };
+  if (!res.duplicate && !v.replaceId) captureProductEvent("transaction recorded", user.id, space.is_sample);
   // res.duplicate means this exact submission was already saved: treat the repeat as success.
   revalidatePath("/app", "layout");
   redirect(v.replaceId ? "/app/transactions" : "/app/transactions?added=1");

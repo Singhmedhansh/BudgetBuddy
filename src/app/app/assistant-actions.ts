@@ -1,5 +1,6 @@
 "use server";
 
+import { captureProductEvent } from "@/server/posthog";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { executeFinnAction } from "@/server/ai/finn-execute";
@@ -219,7 +220,9 @@ export async function confirmFinnAction(
   raw: unknown,
 ): Promise<import("@/server/ai/finn-execute").ConfirmResult> {
   const ctx = await requireSpace();
-  return executeFinnAction(ctx, raw);
+  const result = await executeFinnAction(ctx, raw);
+  if (result.ok && result.transactionId && !result.duplicate) captureProductEvent("finn transaction recorded", ctx.user.id, ctx.space.is_sample);
+  return result;
 }
 
 /** Undoes a transaction Finn just added (it is reversed, as on the Transactions page). */

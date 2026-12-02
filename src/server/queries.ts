@@ -74,7 +74,7 @@ export interface TxnListItem extends TransactionRow {
 
 export type TxnSort = "date_desc" | "date_asc" | "amount_desc" | "amount_asc";
 export const TXN_PAGE_SIZE = 25;
-interface TxnQuery { type?: string; accountId?: string; category?: string; q?: string; from?: Date; to?: Date; sort?: TxnSort; page?: number; pageSize?: number }
+interface TxnQuery { type?: string; accountId?: string; category?: string; q?: string; from?: Date; to?: Date; sort?: TxnSort; page?: number; pageSize?: number; count?: boolean; spending?: boolean; categoryIds?: string[]; imported?: boolean }
 
 /**
  * One page of transactions plus the total that match. Account and category
@@ -89,15 +89,21 @@ export async function pageTransactions(ctx: Ctx, opts: TxnQuery = {}): Promise<{
     allCategories(ctx),
     allReversals(ctx),
   ]);
-  const matchingCats = opts.category ? (categories.data ?? []).filter((c) => nameMatches(c.name as string, opts.category!)).map((c) => c.id as string) : null;
+  const category = opts.category;
+  const matchingCats = opts.categoryIds?.length ? opts.categoryIds : category
+    ? (categories.data ?? []).filter((item) => item.id === category || nameMatches(item.name as string, category)).map((item) => item.id as string)
+    : null;
   if (matchingCats && matchingCats.length === 0) return { rows: [], total: 0 };
 
   let sel = "*, ledger_entries(account_id, category_id, amount), original:reversal_of(merchant, description)";
   if (opts.accountId) sel += ", fa:ledger_entries!inner(account_id)";
-  if (matchingCats) sel += ", fc:ledger_entries!inner(category_id)";
-  let q = ctx.supabase.from("transactions").select(sel, { count: "exact" }).eq("space_id", ctx.space.id);
+  if (opts.spending) sel += ", fc:ledger_entries!inner(category_id,categories!inner(kind))";
+  else if (matchingCats) sel += ", fc:ledger_entries!inner(category_id)";
+  let q = ctx.supabase.from("transactions").select(sel, opts.count === false ? undefined : { count: "exact" }).eq("space_id", ctx.space.id);
   if (opts.accountId) q = q.eq("fa.account_id", opts.accountId);
+  if (opts.spending) q = q.eq("status", "posted").eq("fc.categories.kind", "expense");
   if (matchingCats) q = q.in("fc.category_id", matchingCats);
+  if (opts.imported) q = q.eq("source", "import");
   if (opts.type) q = q.eq("type", opts.type);
   if (opts.from) q = q.gte("occurred_at", opts.from.toISOString());
   if (opts.to) q = q.lt("occurred_at", opts.to.toISOString());
@@ -120,7 +126,7 @@ export async function pageTransactions(ctx: Ctx, opts: TxnQuery = {}): Promise<{
   q = q.order("id", { ascending: true }).range((page - 1) * pageSize, page * pageSize - 1);
   const { data, count } = await q;
   // A page past the end makes PostgREST error without a count; ask page 1 for the total so callers can redirect.
-  if (!data?.length && page > 1) return { rows: [], total: (await pageTransactions(ctx, { ...opts, page: 1, pageSize: 1 })).total };
+  if (!data?.length && page > 1 && opts.count !== false) return { rows: [], total: (await pageTransactions(ctx, { ...opts, page: 1, pageSize: 1 })).total };
   const rows = (data ?? []) as unknown as (TransactionRow & {
     ledger_entries: { account_id: string | null; category_id: string | null; amount: number }[];
     original: { merchant: string | null; description: string | null } | null;
@@ -144,6 +150,19 @@ export async function pageTransactions(ctx: Ctx, opts: TxnQuery = {}): Promise<{
   };
 }
 
+/** Dashboard preview only needs display fields and the first category name. */
+export async function recentTransactions(ctx: Ctx, accountId?: string) {
+  const fields = "id,merchant,description,type,amount,currency,occurred_at,reversal_of,ledger_entries(categories(name))";
+  const select = accountId ? fields + ", matching:ledger_entries!inner(account_id)" : fields;
+  let query = ctx.supabase.from("transactions").select(select).eq("space_id", ctx.space.id);
+  if (accountId) query = query.eq("matching.account_id", accountId);
+  const { data } = await query.order("occurred_at", { ascending: false }).order("recorded_at", { ascending: false }).order("id").limit(6);
+  const rows = (data ?? []) as unknown as (Pick<TransactionRow, "id" | "merchant" | "description" | "type" | "amount" | "currency" | "occurred_at" | "reversal_of"> & {
+    ledger_entries: { categories: { name: string } | null }[];
+  })[];
+  return rows.map((row) => ({ ...row, categoryName: row.ledger_entries.find((entry) => entry.categories)?.categories?.name }));
+}
+
 /** The most recent transactions matching the filters, without paging (used by summaries and exports). */
 export async function listTransactions(ctx: Ctx, opts: { type?: string; accountId?: string; category?: string; q?: string; limit?: number; from?: Date; to?: Date } = {}): Promise<TxnListItem[]> {
   const { limit, ...rest } = opts;
@@ -151,7 +170,7 @@ export async function listTransactions(ctx: Ctx, opts: { type?: string; accountI
   const out: TxnListItem[] = [];
   // PostgREST caps a response at 1000 rows; page until the requested limit is met.
   for (let page = 1; out.length < (limit ?? 100); page++) {
-    const { rows } = await pageTransactions(ctx, { ...rest, page, pageSize: size });
+    const { rows } = await pageTransactions(ctx, { ...rest, page, pageSize: size, count: false });
     out.push(...rows);
     if (rows.length < size) break;
   }
