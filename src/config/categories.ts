@@ -51,3 +51,6 @@ export const CURRENCIES = [
   { code: "AUD", label: "Australian dollar (AUD)" },
   { code: "CAD", label: "Canadian dollar (CAD)" },
 ];
+
+/** Imports and Finn fall back to these two when no category is chosen, so they cannot be renamed or hidden. */
+export const PROTECTED_CATEGORIES = ["Uncategorised", "Other income"] as const;

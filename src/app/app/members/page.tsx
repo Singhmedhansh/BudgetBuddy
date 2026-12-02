@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Select } from "@/components/ui/Select";
 import { headers } from "next/headers";
 import Link from "next/link";
-import { removeMemberAction, revokeInviteAction, setMemberRoleAction, transferOwnershipAction } from "@/app/app/space-actions";
+import { removeMemberAction, renameSpaceAction, revokeInviteAction, setMemberRoleAction, transferOwnershipAction } from "@/app/app/space-actions";
 import { InviteForm } from "@/components/app/space-ui";
 import { EmptyState, formatDate, Notice, PageHeader } from "@/components/app/ui";
 import { atLeast, requireSpace } from "@/server/context";
@@ -41,6 +41,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
       <PageHeader title="Members" description={`${ctx.space.name}. You are ${ctx.role === "admin" ? "an" : "a"} ${ctx.role}. Each person sees this space's accounts, budgets and history according to their role.`} />
       {sp.created ? <Notice kind="success">Space created. Invite the people you share it with below.</Notice> : null}
       {sp.updated ? <Notice kind="success">Role updated.</Notice> : null}
+      {sp.renamed ? <Notice kind="success">Space renamed.</Notice> : null}
       {sp.removed ? <Notice kind="success">Member removed. Their access ended immediately.</Notice> : null}
       {sp.revoked ? <Notice kind="success">Invitation revoked.</Notice> : null}
       {sp.transferred ? <Notice kind="success">Ownership transferred. You are now an admin of this space.</Notice> : null}
@@ -50,6 +51,18 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
         <EmptyState title="Members are not available yet" body="Sharing needs a database update that has not been applied to this server. Nothing is wrong with your data." />
       ) : (
         <div className="space-y-12">
+          {isAdmin ? (
+            <section aria-label="Space name">
+              <h2 className="mb-3 font-semibold">Space name</h2>
+              <form action={renameSpaceAction} className="flex flex-wrap items-end gap-3">
+                <div>
+                  <label htmlFor="space-name" className="mb-1 block text-xs text-muted">Name shown to everyone in this space</label>
+                  <input id="space-name" name="name" defaultValue={ctx.space.name} maxLength={80} required autoComplete="off" className="min-h-11 w-72 max-w-full rounded-md border border-line-strong bg-surface px-3 text-sm" />
+                </div>
+                <button type="submit" className="min-h-11 rounded-full border border-line-strong px-5 text-sm font-semibold hover:border-primary">Rename</button>
+              </form>
+            </section>
+          ) : null}
           <section aria-label="People with access">
             <h2 className="mb-3 font-semibold">People with access</h2>
             <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">

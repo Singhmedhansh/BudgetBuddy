@@ -24,7 +24,7 @@ export default async function EditAccountPage({ params }: { params: Promise<{ id
   }
   return (
     <div className="max-w-lg">
-      <PageHeader back={back} title="Rename account" description="The balance is not edited here. It comes from the transactions you record." />
+      <PageHeader back={back} title="Rename account" description="To correct a balance, use Update account balances on the Accounts page." />
       <RenameAccountForm id={id} name={a.name as string} />
     </div>
   );

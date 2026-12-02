@@ -23,6 +23,18 @@ async function setActive(id: string) {
   (await cookies()).set(ACTIVE_SPACE_COOKIE, id, { path: "/", httpOnly: true, sameSite: "lax", maxAge: 60 * 60 * 24 * 365 });
 }
 
+/** Renames the active space. Admins and the owner can do it; the database enforces the same rule. */
+export async function renameSpaceAction(form: FormData) {
+  const ctx = await requireSpace();
+  if (!atLeast(ctx.role, "admin")) redirect(`/app/members?error=${encodeURIComponent("Only an admin or the owner can rename this space.")}`);
+  const parsed = z.object({ name: z.string().trim().min(1, "Name the space.").max(80, "Use 80 characters or fewer.") }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) redirect(`/app/members?error=${encodeURIComponent(parsed.error.issues[0]?.message ?? "Name the space.")}`);
+  const { data, error } = await ctx.supabase.from("financial_spaces").update({ name: parsed.data.name }).eq("id", ctx.space.id).select("id");
+  if (error || !data?.length) redirect(`/app/members?error=${encodeURIComponent(error ? friendlyDbError(error.message) : "The space could not be renamed.")}`);
+  revalidatePath("/app", "layout");
+  redirect("/app/members?renamed=1");
+}
+
 /** Creates an additional space (for example a household budget) with starter categories, and makes it the active one. */
 export async function createSpaceAction(_: SpaceState | undefined, form: FormData): Promise<SpaceState> {
   const { supabase } = await getContext();

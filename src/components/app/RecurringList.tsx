@@ -15,6 +15,7 @@ const WHY = {
 } as const;
 import type { RecurringView } from "@/server/planning";
 
+const KIND_PATH = { bill: "/app/bills", subscription: "/app/subscriptions", income: "/app/income" } as const;
 const FREQ_LABEL = { once: "One time", weekly: "Weekly", monthly: "Monthly", quarterly: "Every 3 months", yearly: "Yearly" } as const;
 const STATE_LABEL = { paid: "Paid", overdue: "Overdue", due_soon: "Due soon", upcoming: "Upcoming" } as const;
 const STATE_TONE = { paid: "text-pos-text", overdue: "text-neg-text", due_soon: "text-warn-text", upcoming: "text-muted" } as const;
@@ -36,7 +37,7 @@ export function RecurringList({
   items: RecurringView[];
   currency: string;
   today: string;
-  flags: { added?: string; settled?: string; error?: string };
+  flags: { added?: string; settled?: string; updated?: string; error?: string };
 }) {
   const c = COPY[kind];
   const KindIcon = KIND_ICON[kind];
@@ -50,6 +51,7 @@ export function RecurringList({
     <>
       <PageHeader title={c.title} description={kind === "bill" ? `${c.desc} Upcoming and overdue bills are shown in the app.` : c.desc} action={{ href: `${base}/new`, label: c.add }} help={c.help} />
       {flags.added ? <Notice kind="success">Saved.</Notice> : null}
+      {flags.updated ? <Notice kind="success">Changes saved.</Notice> : null}
       {flags.settled ? <Notice kind="success">{c.doneNote}</Notice> : null}
       {flags.error ? <Notice kind="error">{flags.error}</Notice> : null}
 
@@ -160,6 +162,9 @@ export function RecurringList({
                         </form>
                       </details>
                     )
+                  ) : null}
+                  {i.status !== "cancelled" ? (
+                    <Link href={`${KIND_PATH[kind]}/${i.id}/edit`} className="inline-flex min-h-11 items-center text-xs text-muted underline hover:text-fg sm:min-h-0" aria-label={`Edit ${i.name}`}>Edit</Link>
                   ) : null}
                   {i.status !== "cancelled" ? (
                     <form action={setItemStatusAction} className="flex gap-3 text-xs">

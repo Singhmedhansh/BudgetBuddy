@@ -3,7 +3,7 @@
 import { DateField } from "@/components/ui/DateField";
 import Link from "next/link";
 import { useActionState } from "react";
-import { createGoalAction, createRecurringAction, updateGoalAction, type PlanState } from "@/app/app/planning-actions";
+import { createGoalAction, createRecurringAction, updateGoalAction, updateRecurringAction, type PlanState } from "@/app/app/planning-actions";
 import { Field, FormMessage, SubmitButton } from "@/components/auth/fields";
 import { SelectField } from "./controls";
 
@@ -41,6 +41,8 @@ const WORDS = {
   income: { noun: "income", payee: "Income name", account: "Received into", category: "Income source", hint: "For example, Salary or Freelance retainer.", back: "/app/income" },
 } as const;
 
+const FREQUENCY_WORDS = { once: "Once", weekly: "Every week", monthly: "Every month", quarterly: "Every 3 months", yearly: "Every year" } as const;
+
 export interface RecurringPreset {
   name?: string;
   frequency?: "once" | "weekly" | "monthly" | "quarterly" | "yearly";
@@ -54,6 +56,7 @@ export function RecurringForm({
   categories,
   today,
   preset,
+  edit,
 }: {
   kind: "bill" | "subscription" | "income";
   currency: string;
@@ -62,24 +65,39 @@ export function RecurringForm({
   today: string;
   /** Starting values from a starter card (name, how often, a category by name). Typed values always win. */
   preset?: RecurringPreset;
+  /** Editing an existing item: its id, current values, and whether the schedule is locked because payments exist. */
+  edit?: { id: string; values: Record<string, string>; scheduleLocked: boolean };
 }) {
-  const [s, action] = useAct(createRecurringAction);
+  const [s, action] = useAct(edit ? updateRecurringAction : createRecurringAction);
   const fe = s?.fieldErrors ?? {};
   const presetCategory = preset?.category ? categories.find((c) => c.name.toLowerCase() === preset.category!.toLowerCase())?.id : undefined;
-  const v: Record<string, string | undefined> = s?.values ?? { name: preset?.name, frequency: preset?.frequency, categoryId: presetCategory };
+  const v: Record<string, string | undefined> = s?.values ?? edit?.values ?? { name: preset?.name, frequency: preset?.frequency, categoryId: presetCategory };
+  const locked = Boolean(edit?.scheduleLocked);
   const w = WORDS[kind];
   return (
     <form action={action} className="space-y-5" noValidate>
       <input type="hidden" name="kind" value={kind} />
+      {edit ? <input type="hidden" name="id" value={edit.id} /> : null}
       <FormMessage error={s?.error} />
       <Field label={w.payee} name="name" defaultValue={v.name} error={fe.name} hint={w.hint} />
       <Field label={`Amount (${currency})`} name="amount" defaultValue={v.amount} error={fe.amount} autoComplete="off" />
-      <SelectField label="How often" name="frequency" defaultValue={v.frequency ?? "monthly"} error={fe.frequency} options={[{ value: "monthly", label: "Every month" }, { value: "weekly", label: "Every week" }, { value: "quarterly", label: "Every 3 months" }, { value: "yearly", label: "Every year" }, { value: "once", label: "Once" }]} />
-      <div>
-        <label htmlFor="rec-first" className="mb-1.5 block text-sm font-medium">{kind === "income" ? "First expected date" : "First due date"}</label>
-        <DateField id="rec-first" name="firstDue" label="First due date" defaultValue={v.firstDue ?? today} invalid={Boolean(fe.firstDue)} />
-        {fe.firstDue ? <p className="mt-1.5 text-sm text-neg-text">{fe.firstDue}</p> : <p className="mt-1.5 text-xs text-muted">Later dates repeat from this one. A monthly item on the 31st falls on the last day of shorter months.</p>}
-      </div>
+      {locked ? (
+        <div className="rounded-md border border-line bg-sunken p-3 text-sm">
+          <p>
+            {FREQUENCY_WORDS[(v.frequency ?? "monthly") as keyof typeof FREQUENCY_WORDS]}, first {kind === "income" ? "expected" : "due"} {v.firstDue}.
+          </p>
+          <p className="mt-1 text-xs text-muted">How often and the first date are fixed because a payment has already been recorded against them. To change the schedule, stop this one and add a new one.</p>
+        </div>
+      ) : (
+        <>
+          <SelectField label="How often" name="frequency" defaultValue={v.frequency ?? "monthly"} error={fe.frequency} options={[{ value: "monthly", label: "Every month" }, { value: "weekly", label: "Every week" }, { value: "quarterly", label: "Every 3 months" }, { value: "yearly", label: "Every year" }, { value: "once", label: "Once" }]} />
+          <div>
+            <label htmlFor="rec-first" className="mb-1.5 block text-sm font-medium">{kind === "income" ? "First expected date" : "First due date"}</label>
+            <DateField id="rec-first" name="firstDue" label="First due date" defaultValue={v.firstDue ?? today} invalid={Boolean(fe.firstDue)} />
+            {fe.firstDue ? <p className="mt-1.5 text-sm text-neg-text">{fe.firstDue}</p> : <p className="mt-1.5 text-xs text-muted">Later dates repeat from this one. A monthly item on the 31st falls on the last day of shorter months.</p>}
+          </div>
+        </>
+      )}
       <div>
         <label htmlFor="rec-end" className="mb-1.5 block text-sm font-medium">Last date (optional)</label>
         <DateField id="rec-end" name="endsOn" label="Ends on" defaultValue={v.endsOn} invalid={Boolean(fe.endsOn)} clearable />
@@ -97,7 +115,7 @@ export function RecurringForm({
       <Field label={kind === "subscription" ? "Cancellation notes (optional)" : "Notes (optional)"} name="notes" defaultValue={v.notes} error={fe.notes} />
       {kind === "income" ? <p className="text-xs text-muted">Expected income is a plan. It does not change any balance until you mark it received.</p> : null}
       <div className="flex items-center gap-3">
-        <div className="flex-1"><SubmitButton pendingLabel="Saving">Add {w.noun}</SubmitButton></div>
+        <div className="flex-1"><SubmitButton pendingLabel="Saving">{edit ? "Save changes" : `Add ${w.noun}`}</SubmitButton></div>
         <Link href={w.back} className="text-sm text-muted hover:text-fg">Cancel</Link>
       </div>
     </form>

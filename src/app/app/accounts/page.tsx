@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { setAccountArchivedAction } from "@/app/app/manage-actions";
+import { UpdateBalances } from "@/components/app/UpdateBalances";
+import { formatMoney } from "@/domain/money";
 import { EmptyState, Money, Notice, PageHeader } from "@/components/app/ui";
 import { atLeast, requireSpace } from "@/server/context";
 import { listAccounts } from "@/server/queries";
@@ -30,6 +32,14 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
       {sp.archived ? <Notice kind="success">Account archived. It is hidden from new transactions and totals, and its history is kept.</Notice> : null}
       {sp.restored ? <Notice kind="success">Account restored.</Notice> : null}
       {sp.error ? <Notice kind="error">{sp.error === "invalid" ? "That account could not be found." : sp.error}</Notice> : null}
+      {canEdit && accounts.length > 0 ? (
+        <div className="mb-10">
+          <UpdateBalances
+            defaultOpen
+            accounts={accounts.map((a) => ({ id: a.id, name: a.name, current: formatMoney(a.balance, a.currency), owed: isLiability(a.type) }))}
+          />
+        </div>
+      ) : null}
       {accounts.length === 0 ? (
         <EmptyState title="No accounts yet" body="Add the places your money is kept: bank accounts, cash, wallets and cards." action={{ href: "/app/accounts/new", label: "Add an account" }} />
       ) : (

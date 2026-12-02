@@ -7,7 +7,7 @@ import { z } from "zod";
 import { MoneyError, formatMoney, parseAmount } from "@/domain/money";
 import { occurredAtForDate } from "@/domain/period";
 import { parseDate } from "@/domain/recurrence";
-import { requireSpace } from "@/server/context";
+import { atLeast, requireSpace } from "@/server/context";
 import { friendlyDbError } from "@/server/ledger-write";
 import { todayFor } from "@/server/planning";
 
@@ -157,6 +157,16 @@ export async function setGoalStatusAction(form: FormData) {
 const KIND_PATH = { bill: "/app/bills", subscription: "/app/subscriptions", income: "/app/income" } as const;
 const FREQ = ["once", "weekly", "monthly", "quarterly", "yearly"] as const;
 
+const recurringFields = {
+  name: z.string().trim().min(1, "Give it a name.").max(80),
+  amount: z.string().trim().min(1, "Enter an amount."),
+  accountId: z.string().uuid("Choose an account."),
+  categoryId: z.string().uuid("Choose a category."),
+  endsOn: z.union([dateStr, z.literal("")]).optional(),
+  remindDays: z.coerce.number().int().min(0, "Use 0 to 60.").max(60, "Use 0 to 60.").default(3),
+  notes: z.string().trim().max(500).optional(),
+};
+
 async function createRecurringImpl(form: FormData): Promise<PlanState> {
   const { supabase, space, user } = await requireSpace();
   const p = z
@@ -202,6 +212,52 @@ export async function createRecurringAction(_: PlanState | undefined, form: Form
   const kind = z.enum(["bill", "subscription", "income"]).parse(form.get("kind"));
   revalidatePath("/app", "layout");
   redirect(`${KIND_PATH[kind]}?added=1`);
+}
+
+/**
+ * Changes a bill, subscription or expected income. Name, amount, account, category, reminder, end date and notes can
+ * always change. How often and the first date can change only until a payment has been recorded, because recorded
+ * payments belong to specific due dates.
+ */
+export async function updateRecurringAction(_: PlanState | undefined, form: FormData): Promise<PlanState> {
+  const { supabase, space, role } = await requireSpace();
+  if (!atLeast(role, "editor")) return withEcho({ error: "You have view-only access to this space." }, form);
+  const p = z
+    .object({
+      id: z.string().uuid(),
+      kind: z.enum(["bill", "subscription", "income"]),
+      frequency: z.enum(FREQ).optional(),
+      firstDue: dateStr.optional(),
+      ...recurringFields,
+    })
+    .safeParse(Object.fromEntries(form));
+  if (!p.success) return withEcho({ fieldErrors: fieldErrors(p.error) }, form);
+  const amt = money(p.data.amount, space.currency, "amount");
+  if (!amt.value) return withEcho({ fieldErrors: amt.errors }, form);
+
+  const { data: item } = await supabase.from("recurring_items").select("id,kind,first_due,frequency").eq("id", p.data.id).eq("space_id", space.id).maybeSingle();
+  if (!item || item.kind !== p.data.kind) return withEcho({ error: "That item could not be found." }, form);
+  const { count: paid } = await supabase.from("recurring_payments").select("id", { count: "exact", head: true }).eq("item_id", p.data.id);
+  const scheduleLocked = (paid ?? 0) > 0;
+  const firstDue = scheduleLocked ? (item.first_due as string) : (p.data.firstDue ?? (item.first_due as string));
+  const frequency = scheduleLocked ? (item.frequency as string) : (p.data.frequency ?? (item.frequency as string));
+  if (p.data.endsOn && p.data.endsOn < firstDue) return withEcho({ fieldErrors: { endsOn: "The end date must be on or after the first date." } }, form);
+
+  const { error } = await supabase.from("recurring_items").update({
+    name: p.data.name,
+    amount: amt.value,
+    frequency,
+    first_due: firstDue,
+    ends_on: p.data.endsOn || null,
+    account_id: p.data.accountId,
+    category_id: p.data.categoryId,
+    remind_days: p.data.remindDays,
+    auto_renews: p.data.kind === "subscription" ? form.get("autoRenews") === "on" : undefined,
+    notes: p.data.notes || null,
+  }).eq("id", p.data.id).eq("space_id", space.id);
+  if (error) return withEcho({ error: friendlyDbError(error.message) }, form);
+  revalidatePath("/app", "layout");
+  redirect(`${KIND_PATH[p.data.kind]}?updated=1`);
 }
 
 /** Mark one due date paid (bill/subscription) or received (income): posts the real transaction. */

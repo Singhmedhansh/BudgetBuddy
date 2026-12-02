@@ -9,5 +9,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams;
   const ctx = await requireSpace();
   const items = await listRecurring(ctx, "income");
-  return <RecurringList kind="income" items={items} currency={ctx.space.currency} today={todayFor(ctx)} flags={{ added: sp.added, settled: sp.settled, error: sp.error }} />;
+  return <RecurringList kind="income" items={items} currency={ctx.space.currency} today={todayFor(ctx)} flags={{ added: sp.added, settled: sp.settled, updated: sp.updated, error: sp.error }} />;
 }

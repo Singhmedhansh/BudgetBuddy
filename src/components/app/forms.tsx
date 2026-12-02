@@ -158,7 +158,10 @@ export function TransactionForm({
       {type === "transfer" ? (
         <SelectField label="To account" name="toAccountId" defaultValue={value("toAccountId")} placeholder="Choose an account" options={accounts.map((a) => ({ value: a.id, label: a.name }))} error={fe.toAccountId} />
       ) : (
-        <SelectField key={type} label={type === "income" ? "Income source" : "Category"} name="categoryId" defaultValue={value("categoryId")} placeholder="Choose one" options={cats.map((c) => ({ value: c.id, label: c.name }))} error={fe.categoryId} />
+        <div>
+          <SelectField key={type} label={type === "income" ? "Income source" : "Category"} name="categoryId" defaultValue={value("categoryId")} placeholder="Choose one" options={cats.map((c) => ({ value: c.id, label: c.name }))} error={fe.categoryId} />
+          <p className="mt-1.5 text-xs text-muted">Not listed? <Link href="/app/settings/categories" target="_blank" className="text-primary underline">Add a category</Link> in a new tab, then reload this page.</p>
+        </div>
       )}
       {type !== "transfer" ? <Field label="Merchant or payer (optional)" name="merchant" defaultValue={value("merchant")} error={fe.merchant} /> : null}
       <div>

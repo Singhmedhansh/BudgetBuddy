@@ -14,12 +14,12 @@ export interface BalanceRow {
 }
 
 /** The dashboard's place to set what every account really holds. Closed until asked for. */
-export function UpdateBalances({ accounts }: { accounts: BalanceRow[] }) {
+export function UpdateBalances({ accounts, defaultOpen = false }: { accounts: BalanceRow[]; defaultOpen?: boolean }) {
   const [s, action] = useActionState<BalanceState | undefined, FormData>(updateBalancesAction, undefined);
   const [key, setKey] = useState("");
 
   return (
-    <details className="mt-4 rounded-2xl border border-line bg-surface p-5 sm:p-6" open={s ? true : undefined}>
+    <details className="mt-4 rounded-2xl border border-line bg-surface p-5 sm:p-6" id="update-balances" open={s || defaultOpen ? true : undefined}>
       <summary className="cursor-pointer font-semibold">Update account balances</summary>
       <p className="mt-2 max-w-[62ch] text-sm leading-relaxed text-muted">
         Type what each account holds right now. The difference is recorded as a balance correction, not as spending or
