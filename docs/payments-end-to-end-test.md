@@ -65,8 +65,9 @@ variable or set it to `true` to turn paid plans back on. Do this *instead of* se
 ## 4. One real end-to-end test per provider
 
 Use your own account. Run section 2 first, then the endpoint check. Keep the Vercel log view open and filter for `billing.webhook`.
-The live providers move real money: Razorpay takes ₹5 (refunded automatically); PayPal's plan has no trial in this build unless the
-`..._TRIAL` plan ids are set in Vercel, so a PayPal test pays $2.99 and you refund it by hand at the end.
+The live providers move real money: Razorpay takes ₹5 (refunded automatically). PayPal takes nothing during the trial: the four PayPal plan
+variables, including the two `..._TRIAL` ones, are set in Vercel Production, so a PayPal trial is available. (To test a real $2.99 charge and
+refund instead, choose "pay today" at checkout.)
 
 ### Razorpay (card or UPI autopay), start a trial
 
@@ -79,13 +80,13 @@ The live providers move real money: Razorpay takes ₹5 (refunded automatically)
 5. **Authorisation refunded:** Razorpay Dashboard → Transactions → Refunds shows the ₹5 as processed (it can take a few minutes to a few days to reach the card). Nothing else should be charged: Payments shows one captured ₹5 and one refund of ₹5.
 6. Confirm the database agrees (read-only): the subscription's status is `canceled`, `started_at` is set, and the audit table has the checkout and cancel rows.
 
-### PayPal, pay today (no trial plan configured)
+### PayPal, start a trial
 
-1. Sign in as a test account. Choose a plan → PayPal → monthly → continue to PayPal, approve with your own PayPal account.
-2. **Webhook arrived:** `BILLING.SUBSCRIPTION.ACTIVATED`, then `PAYMENT.SALE.COMPLETED`, each *delivered, 200* in PayPal's webhook events.
-3. **Access is on:** FinTrack One is active until about a month ahead; billing history lists the $2.99 payment with an invoice link.
-4. **Cancel:** Plan and billing → Cancel. Expect `BILLING.SUBSCRIPTION.CANCELLED`. Access runs to the paid-through date.
-5. **Refund:** the app does not refund. In PayPal, refund the $2.99 sale yourself; expect `PAYMENT.SALE.REFUNDED`, and the billing history to mark the payment refunded. (If the trial plan ids are set, the same steps apply with no charge at the start and nothing to refund.)
+1. Sign in as a test account. Choose a plan → PayPal → monthly → **Start your 5-day free trial** → continue to PayPal and approve with your own PayPal account.
+2. **Webhook arrived:** `BILLING.SUBSCRIPTION.CREATED` and `BILLING.SUBSCRIPTION.ACTIVATED`, each *delivered, 200* in PayPal's webhook events and `billing.webhook` lines in Vercel. No payment event yet: nothing is charged during the trial.
+3. **Access is on:** FinTrack One is active with a trial end date five days away; the Forecast page opens.
+4. **Cancel:** Plan and billing → Cancel. Expect `BILLING.SUBSCRIPTION.CANCELLED`; access runs to the trial end.
+5. **Nothing to refund:** PayPal takes no authorisation, so confirm in PayPal activity that nothing was charged. (Optional second run, "pay today": it charges $2.99, expect `PAYMENT.SALE.COMPLETED`; the app does not refund, so refund the sale yourself in PayPal and expect `PAYMENT.SALE.REFUNDED`.)
 
 ### If a step fails
 
