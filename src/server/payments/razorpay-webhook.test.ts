@@ -174,6 +174,18 @@ describe("Razorpay webhook route", () => {
     expect(applyBillingEvent).not.toHaveBeenCalled();
   });
 
+  it("logs one line for every delivery, including refused ones, and nothing personal", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await send(body, {}, "some-other-secret");
+    expect(JSON.parse(warn.mock.calls[0][0] as string)).toMatchObject({ event: "billing.webhook", provider: "razorpay", result: "invalid_signature", status: 400 });
+    await send(body);
+    const ok = JSON.parse(info.mock.calls[0][0] as string);
+    expect(ok).toMatchObject({ provider: "razorpay", result: "applied", status: 200, type: "subscription.activated", eventId: "evt_1" });
+    expect(JSON.stringify([info.mock.calls, warn.mock.calls])).not.toMatch(/@|email|contact/i);
+    vi.restoreAllMocks();
+  });
+
   it("signs the RAW body: any change to it after signing is rejected", async () => {
     const { POST } = await import("@/app/api/webhooks/razorpay/route");
     const sig = createHmac("sha256", SECRET).update(body).digest("hex");

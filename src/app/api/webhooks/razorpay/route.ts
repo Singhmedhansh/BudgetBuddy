@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/server/admin";
 import { razorpayEventToBilling } from "@/server/payments/razorpay";
 import { applyBillingEvent } from "@/server/payments/store";
+import { logWebhook, type WebhookResult } from "@/server/payments/webhook-log";
 import { verifyRazorpaySignature } from "@/server/payments/webhooks";
 
 /**
@@ -12,28 +13,35 @@ import { verifyRazorpaySignature } from "@/server/payments/webhooks";
  * overwrites newer state.
  */
 export async function POST(request: NextRequest) {
+  const eventId = request.headers.get("x-razorpay-event-id");
+  let type: unknown;
+  const reply = (result: WebhookResult, status: number, body: Record<string, unknown>) => {
+    logWebhook("razorpay", result, status, { type, eventId });
+    return NextResponse.json(body, { status });
+  };
+
   const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
   const admin = createAdminClient();
-  if (!secret || !admin) return NextResponse.json({ error: "not_configured" }, { status: 503 });
+  if (!secret || !admin) return reply("not_configured", 503, { error: "not_configured" });
 
   const raw = await request.text();
-  if (!verifyRazorpaySignature(raw, request.headers.get("x-razorpay-signature"), secret)) return NextResponse.json({ error: "invalid_signature" }, { status: 400 });
+  if (!verifyRazorpaySignature(raw, request.headers.get("x-razorpay-signature"), secret)) return reply("invalid_signature", 400, { error: "invalid_signature" });
 
-  const eventId = request.headers.get("x-razorpay-event-id");
-  if (!eventId) return NextResponse.json({ error: "missing_event_id" }, { status: 400 });
+  if (!eventId) return reply("missing_event_id", 400, { error: "missing_event_id" });
   let body: unknown;
   try {
     body = JSON.parse(raw);
   } catch {
-    return NextResponse.json({ error: "invalid_body" }, { status: 400 });
+    return reply("invalid_body", 400, { error: "invalid_body" });
   }
+  type = (body as { event?: unknown } | null)?.event; // only read after the signature is verified
 
   const event = razorpayEventToBilling(body, eventId);
-  if (!event) return NextResponse.json({ ok: true, ignored: true });
+  if (!event) return reply("ignored", 200, { ok: true, ignored: true });
   try {
     const outcome = await applyBillingEvent(admin, event);
-    return NextResponse.json(outcome === "duplicate" ? { ok: true, duplicate: true } : { ok: true, outcome });
+    return outcome === "duplicate" ? reply("duplicate", 200, { ok: true, duplicate: true }) : reply("applied", 200, { ok: true, outcome });
   } catch {
-    return NextResponse.json({ error: "processing_failed" }, { status: 500 }); // Razorpay retries
+    return reply("failed", 500, { error: "processing_failed" }); // Razorpay retries
   }
 }

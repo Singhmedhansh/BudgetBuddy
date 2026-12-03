@@ -521,6 +521,17 @@ describe("webhook and checkout routes", () => {
       expect((await call()).status).toBe(400);
       expect(st.rpc).toHaveLength(0);
     });
+    it("logs every delivery, including one PayPal does not verify", async () => {
+      const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      vi.stubGlobal("fetch", router({ "/oauth2/token": { access_token: "T", expires_in: 300 }, "/verify-webhook-signature": { verification_status: "FAILURE" } }));
+      await call();
+      expect(JSON.parse(warn.mock.calls[0][0] as string)).toEqual({ event: "billing.webhook", provider: "paypal", result: "invalid_signature", status: 400 });
+      vi.stubGlobal("fetch", router({ "/oauth2/token": { access_token: "T", expires_in: 300 }, "/verify-webhook-signature": { verification_status: "SUCCESS" } }));
+      await call();
+      expect(JSON.parse(info.mock.calls[0][0] as string)).toMatchObject({ provider: "paypal", result: "ignored", status: 200, type: "BILLING.SUBSCRIPTION.CANCELLED", eventId: "WH-EVT-1" });
+      vi.restoreAllMocks();
+    });
     it("a verified event for a subscription we never created is stored and changes nothing else", async () => {
       vi.stubGlobal("fetch", router({ "/oauth2/token": { access_token: "T", expires_in: 300 }, "/verify-webhook-signature": { verification_status: "SUCCESS" } }));
       expect((await call()).status).toBe(200);
