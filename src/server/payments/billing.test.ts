@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { checkoutProviders, isRazorpayOrderMode, paypalConfig, razorpayConfig, type PaypalConfig, type RazorpayConfig } from "./config";
-import { createPaypalSubscription, listPaypalTransactions, paypalEventSaleId, paypalEventSubscriptionId, paypalStateToBilling, paypalStatus, readPlanPrice, syncPaypalSubscription, verifyPaypalWebhook, type PpSubscription, type PpTransaction } from "./paypal";
+import { PAYPAL_PAYMENT_EVENTS, PAYPAL_REQUIRED_EVENTS, PAYPAL_SUBSCRIPTION_EVENTS, createPaypalSubscription, listPaypalTransactions, paypalEventSaleId, paypalEventSubscriptionId, paypalStateToBilling, paypalStatus, readPlanPrice, syncPaypalSubscription, verifyPaypalWebhook, type PpSubscription, type PpTransaction } from "./paypal";
 import { assertPlan, confirmRazorpayCheckout, confirmRazorpayOrderPayment, createRazorpayOrder, periodEnd, syncRazorpayOrder, verifyOrderSignature, createRazorpaySubscription, expectedRazorpayPrice, razorpayEventToBilling, reconcileRazorpaySubscription, subscriptionStatus, verifyCheckoutSignature } from "./razorpay";
 import { buildInvoice, invoiceNumber, invoiceSeller } from "./invoice";
 import { BillingError, type BillingEvent } from "./types";
@@ -293,6 +293,19 @@ describe("Razorpay: webhook event mapping", () => {
   });
   it("covers every provider status", () => {
     expect(["created", "authenticated", "active", "pending", "halted", "paused", "cancelled", "completed", "expired", "x"].map(subscriptionStatus)).toEqual(["pending", "pending", "active", "past_due", "past_due", "past_due", "canceled", "expired", "expired", null]);
+  });
+});
+
+describe("PayPal webhook events: the inventory the dashboard must match", () => {
+  it("lists eight subscription events and five payment events", () => {
+    expect(PAYPAL_SUBSCRIPTION_EVENTS).toHaveLength(8);
+    expect(PAYPAL_PAYMENT_EVENTS).toHaveLength(5);
+    expect(new Set(PAYPAL_REQUIRED_EVENTS).size).toBe(13);
+  });
+  it("every listed event is matched to a subscription or to a recorded sale, so none is silently dropped", () => {
+    for (const type of PAYPAL_SUBSCRIPTION_EVENTS) expect(paypalEventSubscriptionId({ event_type: type, resource: { id: "I-1" } }), type).toBe("I-1");
+    for (const type of ["PAYMENT.SALE.COMPLETED", "PAYMENT.SALE.DENIED", "PAYMENT.SALE.PENDING"]) expect(paypalEventSubscriptionId({ event_type: type, resource: { billing_agreement_id: "I-2" } }), type).toBe("I-2");
+    for (const type of ["PAYMENT.SALE.REFUNDED", "PAYMENT.SALE.REVERSED"]) expect(paypalEventSaleId({ event_type: type, resource: { sale_id: "S-1" } }), type).toBe("S-1");
   });
 });
 

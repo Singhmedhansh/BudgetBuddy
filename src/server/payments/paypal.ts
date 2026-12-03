@@ -237,6 +237,25 @@ export async function verifyPaypalWebhook(cfg: PaypalConfig, headers: Headers, e
   }
 }
 
+/**
+ * The PayPal webhook events this server acts on. The dashboard webhook for /api/webhooks/paypal must have EXACTLY these switched
+ * on (Apps & Credentials, the FinTrack live app, Webhooks, Event types). Anything else that arrives is stored once and ignored. The
+ * handler does not trust the event body: it only uses the event to find the subscription, then re-reads PayPal. A test fails if this
+ * list and the matching functions below drift apart.
+ */
+export const PAYPAL_SUBSCRIPTION_EVENTS = [
+  "BILLING.SUBSCRIPTION.CREATED",
+  "BILLING.SUBSCRIPTION.ACTIVATED",
+  "BILLING.SUBSCRIPTION.UPDATED",
+  "BILLING.SUBSCRIPTION.EXPIRED",
+  "BILLING.SUBSCRIPTION.CANCELLED",
+  "BILLING.SUBSCRIPTION.SUSPENDED",
+  "BILLING.SUBSCRIPTION.RE-ACTIVATED",
+  "BILLING.SUBSCRIPTION.PAYMENT.FAILED",
+] as const;
+export const PAYPAL_PAYMENT_EVENTS = ["PAYMENT.SALE.COMPLETED", "PAYMENT.SALE.DENIED", "PAYMENT.SALE.PENDING", "PAYMENT.SALE.REFUNDED", "PAYMENT.SALE.REVERSED"] as const;
+export const PAYPAL_REQUIRED_EVENTS = [...PAYPAL_SUBSCRIPTION_EVENTS, ...PAYPAL_PAYMENT_EVENTS] as const;
+
 /** Subscription id carried by a PayPal webhook, for the events that concern a subscription or one of its payments. */
 export function paypalEventSubscriptionId(event: unknown): string | null {
   const e = event as { event_type?: string; resource?: { id?: string; billing_agreement_id?: string } };
