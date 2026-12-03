@@ -6,13 +6,14 @@ import { AuthShell, FormSkeleton } from "@/components/auth/AuthShell";
 import { AuthDivider, PhoneSignIn, SignupForm, SocialButtons } from "@/components/auth/forms";
 import { getEnabledProviders } from "@/lib/auth/providers";
 
+import { billingEnabled } from "@/server/payments/config";
 export const metadata: Metadata = privatePageMetadata("Create your account");
 
 export default function SignupPage({ searchParams }: { searchParams: Promise<{ utm_content?: string }> }) {
   return (
     <AuthShell
       title="Create your account"
-      description="Free to start. After you sign up you can start a 5-day free trial of FinTrack One from Settings, Plan and billing, or stay on the free plan."
+      description={billingEnabled() ? "Free to start. After you sign up you can start a 5-day free trial of FinTrack One from Settings, Plan and billing, or stay on the free plan." : "Free to start."}
       footer={
         <>
           Already have an account?{" "}

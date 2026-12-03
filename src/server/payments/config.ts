@@ -101,8 +101,19 @@ export function paypalConfig(env: Env = process.env, liveAllowed: boolean = LIVE
   };
 }
 
+/**
+ * The BILLING_ENABLED switch (default on). Set it to false, 0, off or no to launch with FinTrack Free only: pricing shows the Free plan,
+ * trial and upgrade buttons are hidden, and the checkout routes answer "not available yet". People who already pay can still see and
+ * cancel their plan, and provider webhooks are still processed, so nothing already paid for is left unmanaged. Pages that are built
+ * ahead of time read it at build time, so after changing it, redeploy.
+ */
+export function billingEnabled(env: Env = process.env): boolean {
+  return !["false", "0", "off", "no"].includes((env.BILLING_ENABLED ?? "").trim().toLowerCase());
+}
+
 /** What the UI may know: which providers can start a checkout right now. Never keys, ids or modes of secrets. */
 export function checkoutProviders(env: Env = process.env): { razorpay: Interval[]; paypal: Interval[]; paypalTrial: Interval[]; testMode: boolean } {
+  if (!billingEnabled(env)) return { razorpay: [], paypal: [], paypalTrial: [], testMode: false };
   const rz = razorpayConfig(env);
   const pp = paypalConfig(env);
   const intervals = (c: { planIds: Partial<Record<Interval, string>> } | null) => (c ? (Object.entries(c.planIds).filter(([, v]) => v).map(([k]) => k) as Interval[]) : []);

@@ -51,7 +51,7 @@ export function EmptyState({ title, body, action, Icon = Inbox }: { title: strin
  * What a Free person sees where a FinTrack One feature would be. It is an invitation, not an error: it says what the feature is,
  * what One costs and that the trial is free, and leaves the way back open. The gate itself is on the server (planIncludes).
  */
-export function UpgradePrompt({ feature, Icon, billingCurrency = "INR" }: { feature: OneFeature; Icon?: LucideIcon; billingCurrency?: "INR" | "USD" }) {
+export function UpgradePrompt({ feature, Icon, billingCurrency = "INR", billingOff = false }: { feature: OneFeature; Icon?: LucideIcon; billingCurrency?: "INR" | "USD"; billingOff?: boolean }) {
   const f = ONE_FEATURES[feature];
   const one = planById("pro");
   const monthly = priceFor(one, "month", billingCurrency);
@@ -63,11 +63,13 @@ export function UpgradePrompt({ feature, Icon, billingCurrency = "INR" }: { feat
       <h2 className="font-display text-xl">{f.upgradeTitle}</h2>
       <p className="mx-auto mt-2 max-w-[52ch] text-sm leading-relaxed text-muted">{f.upgradeBody}</p>
       <p className="mx-auto mt-3 max-w-[52ch] text-sm text-muted">
-        {one.name}{monthly ? ` is ${formatPrice(monthly)} a month` : ""}, and the first {TRIAL_DAYS} days are free. Everything you have now stays exactly as it is.
+        {billingOff
+          ? `${one.name} is not available yet. Everything you have now stays exactly as it is.`
+          : <>{one.name}{monthly ? ` is ${formatPrice(monthly)} a month` : ""}, and the first {TRIAL_DAYS} days are free. Everything you have now stays exactly as it is.</>}
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <Link href="/app/billing" className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-fg transition-colors hover:bg-primary-hover">See {one.name}</Link>
-        <Link href="/app" className="rounded-full border border-line-strong px-5 py-2.5 text-sm font-medium text-muted transition-colors hover:text-fg">Back to your dashboard</Link>
+        {billingOff ? null : <Link href="/app/billing" className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-fg transition-colors hover:bg-primary-hover">See {one.name}</Link>}
+        <Link href="/app" className={billingOff ? "rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-fg transition-colors hover:bg-primary-hover" : "rounded-full border border-line-strong px-5 py-2.5 text-sm font-medium text-muted transition-colors hover:text-fg"}>Back to your dashboard</Link>
       </div>
     </div>
   );

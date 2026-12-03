@@ -1,3 +1,4 @@
+import { billingEnabled } from "@/server/payments/config";
 import { aiStatus, readAiConfig, type AiConfig } from "./config";
 import { referenceFor } from "@/config/reference-data";
 import { detectCalculation } from "./calculators";
@@ -565,12 +566,11 @@ export async function ask(
     } catch {
       visuals = [];
     }
-    return gateVisuals(visuals, deps.charts === true, {
-      title: ONE_FEATURES.finnCharts.upgradeTitle,
-      body: ONE_FEATURES.finnCharts.upgradeBody,
-      cta: "See FinTrack One",
-      href: "/app/billing",
-    });
+    return gateVisuals(
+      visuals,
+      deps.charts === true,
+      billingEnabled() ? { title: ONE_FEATURES.finnCharts.upgradeTitle, body: ONE_FEATURES.finnCharts.upgradeBody, cta: "See FinTrack One", href: "/app/billing" } : null,
+    );
   }
 
   /**

@@ -4,13 +4,22 @@ import { CheckoutPanel } from "@/components/app/BillingActions";
 import { PageHeader } from "@/components/app/ui";
 import { formatPrice, planById, priceFor, TRIAL_DAYS } from "@/config/plans";
 import { getContext } from "@/server/context";
-import { checkoutProviders, isRazorpayOrderMode, razorpayConfig } from "@/server/payments/config";
+import { billingEnabled, checkoutProviders, isRazorpayOrderMode, razorpayConfig } from "@/server/payments/config";
 import { resolveEntitlement, type EntitlementRow } from "@/server/payments/entitlements";
 
 export const metadata: Metadata = { title: "Checkout" };
 
 /** The place to start or change a plan: choices on the left, the order summary and pay button on the right. */
 export default async function CheckoutPage() {
+  // BILLING_ENABLED=false: paid plans are not on sale. Say so plainly instead of showing a checkout that cannot work.
+  if (!billingEnabled()) {
+    return (
+      <>
+        <PageHeader title="Plans" description="Paid plans are not available yet." back={{ href: "/app/billing", label: "Plan and billing" }} />
+        <p className="max-w-[60ch] text-sm leading-relaxed text-muted">FinTrack Free is available now, with everything you are using today. We will say so here when anything changes.</p>
+      </>
+    );
+  }
   const { supabase, profile } = await getContext();
   const [{ data: ent }, { count: startedBefore }] = await Promise.all([
     supabase.from("entitlements").select("plan,status,current_period_end").maybeSingle(),

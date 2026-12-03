@@ -665,6 +665,7 @@ function Chat({
             perWindow={quota.window?.per}
             windowHours={quota.window?.hours}
             retryAt={retryAt}
+            billingOff={quota.billingOff === true}
           />
         ) : null}
       </div>

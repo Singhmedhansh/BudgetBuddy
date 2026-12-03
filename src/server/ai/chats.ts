@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AI_ALLOWANCE, type PlanId } from "@/config/plans";
+import { billingEnabled } from "@/server/payments/config";
 import { localDate, monthRange, startOfLocalDay } from "@/domain/period";
 import type { Visual } from "./visuals";
 
@@ -89,6 +90,8 @@ export interface Quota {
   questionsToday: number;
   tokensPerMonth: number;
   tokensMonth: number;
+  /** Set (true) only when paid plans are switched off (BILLING_ENABLED=false): the meter then offers no upgrade link. */
+  billingOff?: true;
   /** The rolling window, once migration 19 is applied. Absent before, and the meter then counts the day. */
   window?: {
     per: number;
@@ -108,6 +111,7 @@ export async function loadQuota(
 ): Promise<Quota | null> {
   const { dayStart, monthStart } = periodStarts(now, timeZone);
   const a = AI_ALLOWANCE[plan];
+  const off = billingEnabled() ? {} : ({ billingOff: true } as const);
   const w = await db.rpc("ai_quota_window", {
     p_window_hours: a.windowHours,
     p_window_max: a.questionsPerWindow,
@@ -123,6 +127,7 @@ export async function loadQuota(
     };
     return {
       plan,
+      ...off,
       questionsPerDay: a.questionsPerDay,
       questionsToday: Number(r.questions_today),
       tokensPerMonth: a.tokensPerMonth,
@@ -145,6 +150,7 @@ export async function loadQuota(
   const r = data as { questions_today: number; tokens_month: number };
   return {
     plan,
+    ...off,
     questionsPerDay: a.questionsPerDay,
     questionsToday: Number(r.questions_today),
     tokensPerMonth: a.tokensPerMonth,

@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { checkoutProviders, isRazorpayOrderMode, paypalConfig, razorpayConfig, type PaypalConfig, type RazorpayConfig } from "./config";
+import { billingEnabled, checkoutProviders, isRazorpayOrderMode, paypalConfig, razorpayConfig, type PaypalConfig, type RazorpayConfig } from "./config";
 import { PAYPAL_PAYMENT_EVENTS, PAYPAL_REQUIRED_EVENTS, PAYPAL_SUBSCRIPTION_EVENTS, createPaypalSubscription, listPaypalTransactions, paypalEventSaleId, paypalEventSubscriptionId, paypalStateToBilling, paypalStatus, readPlanPrice, syncPaypalSubscription, verifyPaypalWebhook, type PpSubscription, type PpTransaction } from "./paypal";
 import { assertPlan, confirmRazorpayCheckout, confirmRazorpayOrderPayment, createRazorpayOrder, periodEnd, syncRazorpayOrder, verifyOrderSignature, createRazorpaySubscription, expectedRazorpayPrice, razorpayEventToBilling, reconcileRazorpaySubscription, subscriptionStatus, verifyCheckoutSignature } from "./razorpay";
 import { buildInvoice, invoiceNumber, invoiceSeller } from "./invoice";
@@ -47,6 +47,17 @@ describe("payment configuration", () => {
   it("is unconfigured without both id and secret", () => {
     expect(razorpayConfig({ RAZORPAY_KEY_ID: "rzp_test_abc" })).toBeNull();
     expect(paypalConfig({ PAYPAL_CLIENT_ID: "c" })).toBeNull();
+  });
+  it("BILLING_ENABLED defaults to on and is switched off only by false, 0, off or no", () => {
+    expect(billingEnabled({})).toBe(true);
+    expect(billingEnabled({ BILLING_ENABLED: "true" })).toBe(true);
+    expect(billingEnabled({ BILLING_ENABLED: "" })).toBe(true);
+    for (const v of ["false", "FALSE", " 0 ", "off", "No"]) expect(billingEnabled({ BILLING_ENABLED: v }), v).toBe(false);
+  });
+  it("with billing off, no provider is offered even when both are fully configured", () => {
+    const env = { RAZORPAY_KEY_ID: "rzp_test_abc", RAZORPAY_KEY_SECRET: "s", PAYPAL_CLIENT_ID: "c", PAYPAL_CLIENT_SECRET: "s", PAYPAL_PLAN_ID_ONE_MONTHLY: "P" };
+    expect(checkoutProviders(env).razorpay.length).toBeGreaterThan(0);
+    expect(checkoutProviders({ ...env, BILLING_ENABLED: "false" })).toEqual({ razorpay: [], paypal: [], paypalTrial: [], testMode: false });
   });
   it("tells the UI only which providers and periods are available, never ids or secrets", () => {
     const s = checkoutProviders({ RAZORPAY_KEY_ID: "rzp_test_abc", RAZORPAY_KEY_SECRET: "SECRETVALUE", RAZORPAY_PLAN_ID_ONE_MONTHLY: "plan_M", PAYPAL_CLIENT_ID: "c", PAYPAL_CLIENT_SECRET: "s" });
@@ -640,6 +651,18 @@ describe("webhook and checkout routes", () => {
     it("rejects an unknown period and ignores any price the browser sends", async () => {
       expect((await checkout({ interval: "decade" })).status).toBe(400);
       expect((await checkout({ interval: "week", amount: 1 })).status).toBe(400);
+    });
+    it("with BILLING_ENABLED=false every checkout route says paid plans are not available yet and touches nothing", async () => {
+      vi.stubEnv("BILLING_ENABLED", "false");
+      const res = await checkout({ interval: "month" });
+      expect(res.status).toBe(503);
+      expect(await res.json()).toEqual({ error: "billing_disabled", message: "Paid plans are not available yet. FinTrack Free is available now." });
+      const pp = await (await import("@/app/api/billing/paypal/checkout/route")).POST(post("/api/billing/paypal/checkout", { interval: "month" }, origin));
+      expect(pp.status).toBe(503);
+      expect((await pp.json()).error).toBe("billing_disabled");
+      const cp = await (await import("@/app/api/billing/coupon/route")).POST(post("/api/billing/coupon", { code: "X", interval: "month", provider: "razorpay" }, origin));
+      expect(cp.status).toBe(503);
+      expect(st.rpc).toHaveLength(0);
     });
     it("is unavailable until payments are configured", async () => {
       vi.stubEnv("RAZORPAY_KEY_ID", "");

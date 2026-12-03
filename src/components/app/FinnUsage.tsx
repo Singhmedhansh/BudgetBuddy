@@ -74,7 +74,7 @@ export function UsageMeter({
       {monthPct >= 60 ? (
         <span>{Math.round(monthPct)}% of this month&apos;s allowance used</span>
       ) : null}
-      {quota.plan === "free" && low ? (
+      {quota.plan === "free" && low && !quota.billingOff ? (
         <Link
           href="/app/checkout"
           className="font-medium text-primary underline-offset-2 hover:underline"
@@ -95,7 +95,10 @@ export function LimitCard({
   perWindow,
   windowHours,
   retryAt = null,
+  billingOff = false,
 }: {
+  /** True when paid plans are switched off: no mention of FinTrack One, no trial button. */
+  billingOff?: boolean;
   plan: PlanId;
   kind: "window" | "day" | "month";
   perDay: number;
@@ -128,11 +131,13 @@ export function LimitCard({
             ? "They reset at midnight."
             : "It resets on the 1st."}{" "}
         You can still record what you spent, like &ldquo;400 on food&rdquo;.{" "}
-        {plan === "free"
+        {plan === "free" && billingOff
+          ? ""
+          : plan === "free"
           ? `${one.name} gives you ${AI_ALLOWANCE.pro.questionsPerWindow} messages every ${AI_ALLOWANCE.pro.windowHours} hours, with charts, and the first ${TRIAL_DAYS} days are free.`
           : "Your chats are saved, so you can read them any time."}
       </p>
-      {plan === "free" ? (
+      {plan === "free" && !billingOff ? (
         <Link
           href="/app/checkout"
           className="mt-3 inline-block rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-fg transition-all hover:-translate-y-px hover:bg-primary-hover"

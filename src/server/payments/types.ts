@@ -44,7 +44,7 @@ export type ApplyOutcome = "applied" | "duplicate" | "unmatched" | "stale";
 /** Why a checkout could not start or finish. Each maps to a plain sentence for the person; none carries provider detail. */
 export class BillingError extends Error {
   constructor(
-    public readonly code: "not_configured" | "interval_unavailable" | "rate_limited" | "already_subscribed" | "plan_mismatch" | "amount_mismatch" | "owner_mismatch" | "not_found" | "provider_error" | "invalid_signature" | "invalid_request" | "coupon_invalid" | "coupon_expired" | "coupon_used" | "coupon_not_eligible",
+    public readonly code: "not_configured" | "billing_disabled" | "interval_unavailable" | "rate_limited" | "already_subscribed" | "plan_mismatch" | "amount_mismatch" | "owner_mismatch" | "not_found" | "provider_error" | "invalid_signature" | "invalid_request" | "coupon_invalid" | "coupon_expired" | "coupon_used" | "coupon_not_eligible",
     public readonly status = 400,
   ) {
     super(`Billing error: ${code}`);
@@ -53,6 +53,7 @@ export class BillingError extends Error {
 
 export const BILLING_MESSAGES: Record<BillingError["code"], string> = {
   not_configured: "Payments are not switched on yet.",
+  billing_disabled: "Paid plans are not available yet. FinTrack Free is available now.",
   interval_unavailable: "That billing period is not available right now.",
   rate_limited: "Too many payment attempts. Please wait a little before trying again.",
   already_subscribed: "You already have an active FinTrack One subscription.",

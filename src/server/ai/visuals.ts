@@ -148,9 +148,10 @@ export function isOneFigureQuestion(question: string): boolean {
  * Applies the plan to Finn's pictures on the SERVER. Without the charts feature every chart is removed and one upgrade prompt takes
  * their place (the answer's words and figures are untouched, and a confirm card is never removed). With it, nothing changes.
  */
-export function gateVisuals(visuals: Visual[], charts: boolean, upgrade: { title: string; body: string; cta: string; href: string }): Visual[] {
+export function gateVisuals(visuals: Visual[], charts: boolean, upgrade: { title: string; body: string; cta: string; href: string } | null): Visual[] {
   if (charts || !visuals.some((v) => CHART_TYPES.has(v.type))) return visuals;
-  return [...visuals.filter((v) => !CHART_TYPES.has(v.type)), { type: "upgrade", ...upgrade }];
+  // With paid plans switched off (BILLING_ENABLED=false) there is nothing to offer: the charts are removed and no prompt replaces them.
+  return [...visuals.filter((v) => !CHART_TYPES.has(v.type)), ...(upgrade ? [{ type: "upgrade" as const, ...upgrade }] : [])];
 }
 
 const n = (v: string | number | undefined | null) =>

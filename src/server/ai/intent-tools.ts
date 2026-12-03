@@ -1,3 +1,4 @@
+import { billingEnabled } from "@/server/payments/config";
 import { planIncludes, type PlanId } from "@/config/plans";
 import { forecast } from "@/domain/forecast";
 import { spendingByCategory } from "@/domain/ledger";
@@ -132,7 +133,7 @@ export async function runFinnTool(intent: FinnIntent, ctx: Ctx, plan: PlanId, no
   }
   if (intent.kind === "clarify") return reply(intent.message, "general");
   if (intent.kind === "simulate_cash_flow") {
-    if (!planIncludes(plan, "forecast")) return reply("Cash-flow projections using your records are available in FinTrack One.", "general");
+    if (!planIncludes(plan, "forecast")) return reply(billingEnabled() ? "Cash-flow projections using your records are available in FinTrack One." : "Cash-flow projections are not available yet.", "general");
     const accounts = await listAccounts(ctx);
     if (accounts.some((account) => ["savings", "current", "cash", "wallet"].includes(account.type) && account.currency !== currency)) {
       return reply("A combined cash-flow projection requires spendable accounts in the same currency as this space.", "general");

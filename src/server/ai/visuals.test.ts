@@ -219,6 +219,10 @@ describe("gateVisuals (the plan decides on the server whether Finn's answers car
   const timeline: Visual = { type: "timeline", title: "x", items: [] };
   const action: Visual = { type: "action", action: { kind: "set_budget_limit", budgetId: "b", budgetName: "n", categoryId: "c", categoryName: "c", amount: 1, amountDisplay: "1", previousDisplay: null } };
 
+  it("with paid plans switched off there is nothing to offer: charts are removed and no prompt replaces them", () => {
+    expect(gateVisuals([chart, stats], false, null)).toEqual([stats]);
+    expect(gateVisuals([stats], false, null)).toEqual([stats]);
+  });
   it("with the feature, nothing changes", () => {
     const v = [chart, donut, stats];
     expect(gateVisuals(v, true, up)).toBe(v);

@@ -14,10 +14,13 @@ import { BRAND } from "@/config/brand";
 import { staticPageMetadata } from "@/config/seo";
 import { homeStructuredData } from "@/config/structured-data";
 import { AI_ALLOWANCE, AUTH_CHARGE_INR, PLANS, TRIAL_DAYS } from "@/config/plans";
+import { billingEnabled } from "@/server/payments/config";
 
 const FINN = BRAND.assistantName;
 const FREE_AI = AI_ALLOWANCE.free;
 const ONE_AI = AI_ALLOWANCE.pro;
+/** BILLING_ENABLED=false launches with FinTrack Free only. This page is built ahead of time, so changing the setting needs a redeploy. */
+const BILLING_ON = billingEnabled();
 
 /** What Finn does, in the order people meet it. Only "Photo of a bill" is not built yet, and it says so. */
 const FINN_DOES: { Icon: typeof MessageCircleQuestion; title: string; body: string; note?: string; soon?: boolean }[] = [
@@ -81,7 +84,7 @@ const AUDIENCES = [
 
 const FAQ = [
   { q: `What can ${BRAND.assistantName} do?`, a: `${BRAND.assistantName} records money from plain words ("400 on food"), answers questions about your own spending, bills, budgets and goals, works out EMIs, SIPs and savings plans, explains money topics for your country, and reads a statement you attach. It asks before changing anything.` },
-  { q: `How much can I use ${BRAND.assistantName} for free?`, a: `On FinTrack Free, ${FREE_AI.questionsPerWindow} messages in any ${FREE_AI.windowHours} hours (up to ${FREE_AI.questionsPerDay} a day). Recording what you spent, like "400 on food", never counts. FinTrack One gives ${ONE_AI.questionsPerWindow} messages every ${ONE_AI.windowHours} hours.` },
+  { q: `How much can I use ${BRAND.assistantName} for free?`, a: `On FinTrack Free, ${FREE_AI.questionsPerWindow} messages in any ${FREE_AI.windowHours} hours (up to ${FREE_AI.questionsPerDay} a day). Recording what you spent, like "400 on food", never counts.${BILLING_ON ? ` FinTrack One gives ${ONE_AI.questionsPerWindow} messages every ${ONE_AI.windowHours} hours.` : ""}` },
   { q: `Is ${BRAND.assistantName} financial advice?`, a: `${BRAND.assistantName} gives general guidance and education: budgeting, saving, debt, goals and how products work. It is not a SEBI-registered investment adviser, does not recommend specific stocks, funds or policies, and does not predict markets. For tax filing or big decisions, it suggests a qualified professional.` },
   { q: "Does FinTrack connect to my bank?", a: "Not today. You add transactions yourself or import a statement file. Any bank connection in future will use a regulated provider and ask for your consent first." },
   { q: "Can FinTrack move money or pay bills?", a: "No. It records and explains your finances. It never makes payments or transfers for you." },
@@ -89,7 +92,7 @@ const FAQ = [
   { q: `How does the ${TRIAL_DAYS}-day free trial work?`, a: `FinTrack One is free for ${TRIAL_DAYS} days. You add a payment method (card, UPI or PayPal) so it can continue, and nothing is charged today. When the ${TRIAL_DAYS} days end you are charged automatically for the plan you chose, monthly (${MONTHLY_INR} in India, ${MONTHLY_USD} elsewhere) or yearly (${YEARLY_INR} in India, ${YEARLY_USD} elsewhere). A promo code can give a longer trial. Cancel any time before then in Settings, Plan and billing, and you are not charged. In India, Razorpay takes a ₹${AUTH_CHARGE_INR} authorisation when you start the trial, to set up your card or UPI autopay, and refunds it automatically. PayPal takes none.` },
   { q: "Who can see my data?", a: "You, and the people you add to a shared space with the role you choose. Personal accounts stay private even inside a shared space." },
   { q: `Does ${BRAND.assistantName} make up numbers?`, a: "Amounts it quotes about your money come from calculations on your recorded data, and each one is checked before you see it. It asks before it changes anything." },
-];
+].filter((f) => BILLING_ON || !f.q.includes("free trial"));
 
 const SECURITY = [
   "Each person's data is protected by database-level access rules, not just by the interface.",
@@ -343,10 +346,14 @@ export default function Home() {
           <div className="mx-auto max-w-6xl px-5">
             <Reveal>
               <h2 className={h2}>Pricing</h2>
-              <p className="mt-4 max-w-[56ch] text-muted">FinTrack Free includes the core tracker and a smaller {FINN} question allowance. FinTrack One gives you a higher allowance and starts with a {TRIAL_DAYS}-day trial. A payment method is required for the trial, and your selected plan renews automatically unless you cancel before it ends.</p>
+              <p className="mt-4 max-w-[56ch] text-muted">
+                {BILLING_ON
+                  ? `FinTrack Free includes the core tracker and a smaller ${FINN} question allowance. FinTrack One gives you a higher allowance and starts with a ${TRIAL_DAYS}-day trial. A payment method is required for the trial, and your selected plan renews automatically unless you cancel before it ends.`
+                  : `FinTrack Free includes the core tracker and a ${FINN} question allowance. Paid plans are not available yet.`}
+              </p>
             </Reveal>
-            <div className="mt-12 grid gap-6 md:grid-cols-2">
-              {PLANS.map((p, i) => (
+            <div className={`mt-12 grid gap-6 ${BILLING_ON ? "md:grid-cols-2" : "max-w-md"}`}>
+              {PLANS.filter((p) => BILLING_ON || p.id === "free").map((p, i) => (
                 <Reveal key={p.id} delay={i * 90}>
                   <PlanCard plan={p} featured={i === 1} />
                 </Reveal>

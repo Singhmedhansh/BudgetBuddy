@@ -4,7 +4,7 @@ import { BRAND } from "@/config/brand";
 import { TRIAL_DAYS } from "@/config/plans";
 import { createAdminClient } from "@/server/admin";
 import { checkCoupon, type Coupon } from "@/server/payments/coupons";
-import { isRazorpayOrderMode, razorpayConfig } from "@/server/payments/config";
+import { billingEnabled, isRazorpayOrderMode, razorpayConfig } from "@/server/payments/config";
 import { billingFailure, currentUser, INTERVALS, sameOrigin } from "@/server/payments/http";
 import { createRazorpayOrder, createRazorpaySubscription, expectedRazorpayPrice } from "@/server/payments/razorpay";
 import { insertPending, reservePending, trialEligible } from "@/server/payments/store";
@@ -19,6 +19,7 @@ import { BillingError } from "@/server/payments/types";
  */
 export async function POST(request: NextRequest) {
   try {
+    if (!billingEnabled()) throw new BillingError("billing_disabled", 503);
     if (!sameOrigin(request)) throw new BillingError("invalid_request", 403);
     const session = await currentUser();
     if (!session) return NextResponse.json({ error: "signed_out" }, { status: 401 });

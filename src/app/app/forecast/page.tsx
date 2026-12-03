@@ -5,6 +5,7 @@ import Link from "next/link";
 import { EmptyState, formatDay, Money, PageHeader, UpgradePrompt } from "@/components/app/ui";
 import { LineChart } from "lucide-react";
 import { planIncludes } from "@/config/plans";
+import { billingEnabled } from "@/server/payments/config";
 import { currentPlan } from "@/server/payments/plan";
 import { BalanceChart } from "@/components/app/BalanceChart";
 import { daysOfCover, forecast } from "@/domain/forecast";
@@ -27,7 +28,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
     return (
       <>
         <PageHeader title="Forecast" description="An estimate of your cash balance for the next 30 to 90 days." />
-        <UpgradePrompt feature="forecast" Icon={LineChart} billingCurrency={(ctx.profile?.country ? ctx.profile.country === "IN" : ctx.space.currency === "INR") ? "INR" : "USD"} />
+        <UpgradePrompt feature="forecast" Icon={LineChart} billingOff={!billingEnabled()} billingCurrency={(ctx.profile?.country ? ctx.profile.country === "IN" : ctx.space.currency === "INR") ? "INR" : "USD"} />
       </>
     );
   }

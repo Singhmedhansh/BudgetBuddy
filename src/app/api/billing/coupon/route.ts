@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/server/admin";
+import { billingEnabled } from "@/server/payments/config";
 import { checkCoupon } from "@/server/payments/coupons";
 import { billingFailure, currentUser, INTERVALS, sameOrigin } from "@/server/payments/http";
 import { BillingError } from "@/server/payments/types";
@@ -13,6 +14,7 @@ import { BillingError } from "@/server/payments/types";
  */
 export async function POST(request: NextRequest) {
   try {
+    if (!billingEnabled()) throw new BillingError("billing_disabled", 503);
     if (!sameOrigin(request)) throw new BillingError("invalid_request", 403);
     const session = await currentUser();
     if (!session) return NextResponse.json({ error: "signed_out" }, { status: 401 });

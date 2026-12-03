@@ -4,7 +4,7 @@ import { CancelButton } from "@/components/app/BillingActions";
 import { formatDate, Money, Notice } from "@/components/app/ui";
 import { planById, planName, TRIAL_DAYS, upgradePriceLine, type Interval } from "@/config/plans";
 import { getContext } from "@/server/context";
-import { checkoutProviders } from "@/server/payments/config";
+import { billingEnabled, checkoutProviders } from "@/server/payments/config";
 import { resolveEntitlement, type EntitlementRow } from "@/server/payments/entitlements";
 import { loadTrialStatus, trialCountdown } from "@/server/payments/trial-status";
 
@@ -95,7 +95,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         </div>
       </section>
 
-      {!paid || entitlement.reason === "lapsed" ? (
+      {billingEnabled() && (!paid || entitlement.reason === "lapsed") ? (
         <section aria-labelledby="upgrade" className="rounded-xl border border-line bg-surface p-5">
           <h2 id="upgrade" className="mb-2 font-semibold">
             {`Upgrade to ${one.name}`}

@@ -10,7 +10,7 @@ import {
   type Interval,
 } from "@/config/plans";
 import { getContext } from "@/server/context";
-import { checkoutProviders } from "@/server/payments/config";
+import { billingEnabled, checkoutProviders } from "@/server/payments/config";
 import {
   resolveEntitlement,
   type EntitlementRow,
@@ -231,7 +231,7 @@ export default async function BillingPage({
           </div>
         </section>
 
-        {!paid || entitlement.reason === "lapsed" ? (
+        {billingEnabled() && (!paid || entitlement.reason === "lapsed") ? (
           <section
             aria-labelledby="upgrade"
             className="rounded-xl border border-line bg-surface p-5"
