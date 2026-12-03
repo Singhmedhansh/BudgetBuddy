@@ -8,6 +8,8 @@ export type Admin = SupabaseClient<any, any, any>; // eslint-disable-line @types
 export const CHECKOUTS_PER_HOUR = 5;
 /** A checkout that was never completed stops blocking a new one after this long. */
 export const PENDING_TTL_MS = 60 * 60_000;
+/** A checkout still "pending" after this long was abandoned or never confirmed; the daily job marks it expired. */
+export const STALE_PENDING_MS = 24 * 60 * 60_000;
 
 /** Records one provider event atomically and idempotently (see migration 12). Throws on a database failure so the provider retries. */
 export async function applyBillingEvent(admin: Admin, ev: BillingEvent): Promise<ApplyOutcome> {
@@ -128,4 +130,24 @@ export async function subscriptionForPayment(admin: Admin, provider: string, pro
   if (!subId) return null;
   const { data } = await admin.from("billing_subscriptions").select("*").eq("id", subId).maybeSingle();
   return (data as SubscriptionRow | null) ?? null;
+}
+
+/**
+ * Marks checkouts that were started but never confirmed (still "pending" after STALE_PENDING_MS) as expired, and writes one
+ * audit row per expiry. A pending row never grants access and is already hidden from the billing screens, so this is hygiene:
+ * it stops abandoned attempts piling up and makes the real state of each one readable. The update only touches rows that are
+ * still pending, so a confirmation arriving at the same moment wins (the database function that applies provider events sets
+ * the status itself), and an expired one-time order is still re-checked by the daily job for 48 hours. Returns how many expired.
+ */
+export async function expireStalePending(admin: Admin, now = new Date()): Promise<number> {
+  const { data, error } = await admin
+    .from("billing_subscriptions")
+    .update({ status: "expired", updated_at: now.toISOString() })
+    .eq("status", "pending")
+    .lt("created_at", new Date(now.getTime() - STALE_PENDING_MS).toISOString())
+    .select("id,user_id,provider");
+  if (error) throw new BillingError("provider_error", 500);
+  const rows = (data ?? []) as { id: string; user_id: string | null; provider: string }[];
+  for (const r of rows) await audit(admin, { userId: r.user_id, provider: r.provider, actor: "sweep", action: "pending_expired", detail: { subscription: r.id } });
+  return rows.length;
 }

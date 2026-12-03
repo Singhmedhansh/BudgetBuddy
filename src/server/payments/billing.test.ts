@@ -439,9 +439,11 @@ describe("webhook and checkout routes", () => {
     const query = (table: string) => {
       const chain: Record<string, unknown> = {};
       const self = () => chain;
-      for (const m of ["select", "eq", "in", "like", "lt", "gte", "neq", "not", "order", "limit", "update", "insert"]) chain[m] = self;
+      let updating = false;
+      for (const m of ["select", "eq", "in", "like", "lt", "gte", "neq", "not", "order", "limit", "insert"]) chain[m] = self;
+      chain.update = () => ((updating = true), chain);
       chain.maybeSingle = async () => ({ data: st.tables[table] ?? null });
-      chain.then = (res: (v: unknown) => unknown) => res(table === "billing_audit" ? { count: st.recentCheckouts, data: [] } : { data: (st.tables[table + ":list"] as unknown[]) ?? [], error: null });
+      chain.then = (res: (v: unknown) => unknown) => res(table === "billing_audit" ? { count: st.recentCheckouts, data: [] } : { data: (st.tables[table + (updating ? ":updated" : ":list")] as unknown[]) ?? [], error: null });
       return chain;
     };
     return { createAdminClient: () => (st.adminOn ? { rpc: async (fn: string, args: Record<string, unknown>) => (fn === "billing_redeem_for_subscription" ? st.redeem.push(args) : st.rpc.push({ fn, args }), st.rpcError ? { data: null, error: { message: "db" } } : { data: fn === "billing_sweep_expired" ? 2 : st.rpcResult, error: null }), from: query } : null) };
@@ -603,9 +605,14 @@ describe("webhook and checkout routes", () => {
       vi.stubEnv("PAYPAL_PLAN_ID_ONE_MONTHLY", "P-MONTH");
       vi.stubGlobal("fetch", router({ "/oauth2/token": { access_token: "T", expires_in: 300 }, "/billing/subscriptions/I-ABC/transactions": { transactions: [{ id: "S1", status: "COMPLETED", time: "2026-11-01T00:00:05Z", amount_with_breakdown: { gross_amount: { currency_code: "USD", value: "2.00" } } }] }, "/billing/subscriptions/I-ABC": { id: "I-ABC", plan_id: "P-MONTH", status: "ACTIVE", custom_id: UID, billing_info: { next_billing_time: "2026-12-01T00:00:00Z" } } }));
       const res = await run("Bearer cron-secret-0123456789");
-      expect(await res.json()).toEqual({ swept: 2, checked: 1, updated: 1, failed: 0 });
+      expect(await res.json()).toEqual({ swept: 2, pendingExpired: 0, checked: 1, updated: 1, failed: 0 });
       expect(st.rpc.map((r) => r.fn)).toEqual(["billing_sweep_expired", "billing_apply_event"]);
       expect(String(st.rpc[1].args.p_event_id)).toMatch(/^reconcile:I-ABC:\d{4}-\d{2}-\d{2}$/);
+    });
+    it("expires checkouts left pending for over a day, and reports how many", async () => {
+      st.tables["billing_subscriptions:updated"] = [{ id: "p1", user_id: UID, provider: "razorpay" }, { id: "p2", user_id: null, provider: "paypal" }];
+      const res = await run("Bearer cron-secret-0123456789");
+      expect(await res.json()).toEqual({ swept: 2, pendingExpired: 2, checked: 0, updated: 0, failed: 0 });
     });
     it("a provider failure for one subscription is counted, not thrown, and does not stop the run", async () => {
       st.tables["billing_subscriptions:list"] = [{ id: "r1", user_id: UID, provider: "paypal", provider_subscription_id: "I-ABC", interval: "month", amount_minor: 200, currency: "USD", status: "active", current_period_end: null, cancel_at_period_end: false, created_at: "2026-11-01T00:00:00Z" }];
