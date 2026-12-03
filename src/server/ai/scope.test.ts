@@ -429,8 +429,14 @@ describe("OpenRouter as a free last fallback", () => {
     GEMINI_API_KEYS: "g",
     GROQ_API_KEYS: "q",
     OPENROUTER_API_KEY_1: "o",
+    AI_PROVIDER_ORDER: "gemini,groq,openrouter",
     AI_ENABLED: "true",
   };
+  it("is off unless AI_PROVIDER_ORDER names it, even with a key set", () => {
+    const { AI_PROVIDER_ORDER: _drop, ...unnamed } = keys;
+    void _drop;
+    expect(readAiConfig({ ...unnamed, MISTRAL_API_KEY_1: "m" }).providers.map((p) => p.id)).toEqual(["gemini", "groq"]);
+  });
   it("is read last, defaults to the free router and is limited to general questions", () => {
     const c = readAiConfig(keys);
     expect(c.providers.map((p) => p.id)).toEqual([
@@ -493,6 +499,7 @@ describe("Cloudflare Workers AI and Mistral", () => {
     CLOUDFLARE_ACCOUNT_ID: "0123456789abcdef0123456789abcdef",
     MISTRAL_API_KEY_1: "m",
     OPENROUTER_API_KEY_1: "o",
+    AI_PROVIDER_ORDER: "gemini,groq,cloudflare,mistral,openrouter",
     AI_ENABLED: "true",
   };
   it("adds both after Groq and Gemini, Cloudflare for any question and Mistral for general ones", () => {

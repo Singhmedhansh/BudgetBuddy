@@ -10,7 +10,7 @@
  *   CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN   Workers AI (personal questions allowed: no training on inputs)
  *   CLOUDFLARE_ACCOUNT_ID_2 + CLOUDFLARE_API_TOKEN_2   optional account override for a numbered token
  *   MISTRAL_API_KEY_1..            Mistral free plan (general questions only, unless MISTRAL_ALLOW_PERSONAL=true)
- *   AI_PROVIDER_ORDER=gemini,groq   which provider is tried first; the next is the fallback (openrouter is last)
+ *   AI_PROVIDER_ORDER=gemini,groq   which provider is tried first; the next is the fallback (cloudflare is last)
  *   GEMINI_MODEL / GROQ_MODEL    model ids, comma-separated for ordered alternatives (defaults below)
  *   AI_<FEATURE>_<PROVIDER>_MODEL   per-feature override, e.g. AI_ASSISTANT_GEMINI_MODEL
  *   AI_KEYS_INDEPENDENT_QUOTA=true  only if each key is in a separate project / organisation
@@ -20,11 +20,15 @@
  */
 export type ProviderId =
   "gemini" | "groq" | "cloudflare" | "mistral" | "openrouter";
-/** Default order after AI_PROVIDER_ORDER: the ones not named there are appended in this order. */
-export const PROVIDER_IDS: ProviderId[] = [
-  "gemini",
-  "groq",
-  "cloudflare",
+/**
+ * Default order after AI_PROVIDER_ORDER: the ones not named there are appended in this order. Mistral and OpenRouter
+ * are not here: they are not used, and are not named on the privacy page, so they run only if AI_PROVIDER_ORDER names
+ * them AND a key is set. Do that only after adding them to the privacy page's processor list.
+ */
+export const PROVIDER_IDS: ProviderId[] = ["gemini", "groq", "cloudflare"];
+/** Every provider the gateway has a client for, including the two that are off unless named in AI_PROVIDER_ORDER. */
+const KNOWN_PROVIDER_IDS: ProviderId[] = [
+  ...PROVIDER_IDS,
   "mistral",
   "openrouter",
 ];
@@ -205,7 +209,7 @@ export function readAiConfig(
   const order = (env.AI_PROVIDER_ORDER ?? "gemini,groq")
     .split(",")
     .map((s) => s.trim().toLowerCase())
-    .filter((s): s is ProviderId => PROVIDER_IDS.includes(s as ProviderId));
+    .filter((s): s is ProviderId => KNOWN_PROVIDER_IDS.includes(s as ProviderId));
   const ordered = [...new Set([...order, ...PROVIDER_IDS])];
   const modelsFor = (id: ProviderId) => {
     const featureModels = parseModels(

@@ -149,11 +149,11 @@ export const ARTICLES: Article[] = [
           "Quick records are handled by FinTrack's own code. Nothing goes to an AI.",
           "A question about your own money sends only the figures that question needs, the names you gave things in your records (accounts, categories, merchants, bills, goals) and the last few messages of the chat. Never your own name, email, phone number, password or payment details.",
           "Those questions go to Groq, Google Gemini or Cloudflare Workers AI, whichever is available.",
-          "A general question with nothing about you in it may also go to Mistral AI or OpenRouter.",
+          "A general question with nothing about you in it goes to the same three, with none of your records.",
           "Your chats are saved in your account so you can return to them. Delete any chat from Finn and it is gone.",
         ],
       },
-      { t: "note", text: "Google's free Gemini service and Mistral's free plan may use what they receive to improve their products. Mistral only ever gets questions with nothing about you. Full details are in the [Privacy Policy](/legal/privacy)." },
+      { t: "note", text: "Google's free Gemini service may use what it receives to improve its products. Full details are in the [Privacy Policy](/legal/privacy)." },
     ],
   },
 
