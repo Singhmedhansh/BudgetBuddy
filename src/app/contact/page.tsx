@@ -4,6 +4,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ContactForm } from "@/components/help/ContactForm";
+import { turnstileSiteKey } from "@/server/turnstile";
 import { PublicPage } from "@/components/landing/PublicPage";
 import { createClient } from "@/lib/supabase/server";
 
@@ -37,7 +38,7 @@ async function FormLoader({ searchParams }: { searchParams: SP }) {
   const { data } = (await supabase?.auth.getUser()) ?? { data: { user: null } };
   return (
     <div className="mt-8">
-      <ContactForm defaults={{ email: data.user?.email ?? "", topic: sp.topic ?? "", subject: (sp.subject ?? "").slice(0, 150) }} signedIn={Boolean(data.user)} />
+      <ContactForm defaults={{ email: data.user?.email ?? "", topic: sp.topic ?? "", subject: (sp.subject ?? "").slice(0, 150) }} signedIn={Boolean(data.user)} turnstileSiteKey={turnstileSiteKey()} />
     </div>
   );
 }

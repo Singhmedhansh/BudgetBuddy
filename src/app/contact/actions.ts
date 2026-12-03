@@ -1,9 +1,17 @@
 "use server";
 
+import { headers } from "next/headers";
 import { z } from "zod";
 import { TOPICS } from "@/config/support";
 import { createClient } from "@/lib/supabase/server";
 import { checkUpload } from "@/lib/upload";
+import { clientIp } from "@/server/client-ip";
+import { dayWindow, hashKey, hourWindow, withinLimit } from "@/server/rate-limit";
+import { verifyTurnstile } from "@/server/turnstile";
+
+/** Support messages one network address may send: per hour and per day. The database also limits per email address and overall. */
+const SUPPORT_PER_IP_HOUR = 5;
+const SUPPORT_PER_IP_DAY = 15;
 
 export interface ContactState {
   done?: boolean;
@@ -33,6 +41,17 @@ export async function submitSupport(_: ContactState | undefined, form: FormData)
     const fieldErrors: Record<string, string> = {};
     for (const i of parsed.error.issues) fieldErrors[String(i.path[0])] ??= i.message;
     return { fieldErrors, values };
+  }
+
+  // Per-address limits first (cheap, and they stop a script that changes the email address on every message).
+  const ip = clientIp(await headers());
+  const who = hashKey("ip", ip);
+  if (!(await withinLimit("support_ip_hour", who, hourWindow(), SUPPORT_PER_IP_HOUR)) || !(await withinLimit("support_ip_day", who, dayWindow(), SUPPORT_PER_IP_DAY))) {
+    return { error: "You have sent several messages recently. Please wait an hour before sending another.", values };
+  }
+  // Cloudflare Turnstile, when its keys are set.
+  if (!(await verifyTurnstile(String(form.get("cf-turnstile-response") ?? ""), ip))) {
+    return { error: "We could not confirm you are a person. Reload the page and try again.", values };
   }
 
   const supabase = await createClient();

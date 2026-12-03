@@ -4,9 +4,10 @@ import { useActionState } from "react";
 import { submitSupport, type ContactState } from "@/app/contact/actions";
 import { SelectField } from "@/components/app/controls";
 import { Field, FormMessage, SubmitButton } from "@/components/auth/fields";
+import { Turnstile } from "@/components/help/Turnstile";
 import { TOPICS } from "@/config/support";
 
-export function ContactForm({ defaults, signedIn }: { defaults: { email: string; topic: string; subject: string }; signedIn: boolean }) {
+export function ContactForm({ defaults, signedIn, turnstileSiteKey }: { defaults: { email: string; topic: string; subject: string }; signedIn: boolean; turnstileSiteKey?: string }) {
   const [s, action] = useActionState<ContactState | undefined, FormData>(submitSupport, undefined);
   const fe = s?.fieldErrors ?? {};
   const v = s?.values ?? {};
@@ -63,6 +64,7 @@ export function ContactForm({ defaults, signedIn }: { defaults: { email: string;
         <label htmlFor="contact-website">Leave this empty</label>
         <input id="contact-website" name="website" tabIndex={-1} autoComplete="off" />
       </div>
+      <Turnstile siteKey={turnstileSiteKey} />
       <SubmitButton pendingLabel="Sending">Send message</SubmitButton>
     </form>
   );
