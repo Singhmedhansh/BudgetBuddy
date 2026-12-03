@@ -14,9 +14,9 @@ import { verifyRazorpaySignature } from "@/server/payments/webhooks";
  */
 export async function POST(request: NextRequest) {
   const eventId = request.headers.get("x-razorpay-event-id");
-  let type: unknown;
+  const seen: { type?: unknown } = {};
   const reply = (result: WebhookResult, status: number, body: Record<string, unknown>) => {
-    logWebhook("razorpay", result, status, { type, eventId });
+    logWebhook("razorpay", result, status, { type: seen.type, eventId });
     return NextResponse.json(body, { status });
   };
 
@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
   } catch {
     return reply("invalid_body", 400, { error: "invalid_body" });
   }
-  type = (body as { event?: unknown } | null)?.event; // only read after the signature is verified
+  seen.type = (body as { event?: unknown } | null)?.event; // only read after the signature is verified
 
   const event = razorpayEventToBilling(body, eventId);
   if (!event) return reply("ignored", 200, { ok: true, ignored: true });

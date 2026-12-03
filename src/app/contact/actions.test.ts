@@ -75,7 +75,7 @@ describe("help feedback abuse controls", () => {
   });
   const real = () => { const f = new FormData(); f.set("slug", "meet-finn"); f.set("helpful", "yes"); return f; };
   it("counts a vote per hour against the caller's address and stores it", async () => {
-    rpc.mockResolvedValueOnce({ data: null, error: null });
+    rpc.mockResolvedValueOnce({ data: "", error: null });
     expect(await submitHelpFeedback(undefined, real())).toEqual({ done: true });
     expect(limits.calls).toEqual(["help_feedback_ip_hour"]);
   });

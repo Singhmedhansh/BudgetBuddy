@@ -164,7 +164,7 @@ export async function POST(request: NextRequest) {
               send({
                 t: "done",
                 // The stored copy keeps the confirm wording; what is shown now says "Recorded" when it is being saved at once.
-                answer: quickRecordText(reply.content, reply.visuals?.length ?? 1, auto),
+                answer: quickRecordText(reply.content, reply.visuals?.length ?? 1, Boolean(auto)),
                 source: reply.source,
                 visuals: auto
                   ? (reply.visuals ?? []).map((v) =>

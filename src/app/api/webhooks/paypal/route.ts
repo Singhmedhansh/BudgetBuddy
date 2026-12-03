@@ -13,10 +13,9 @@ import { logWebhook, type WebhookResult } from "@/server/payments/webhook-log";
  * state is re-read rather than copied from the event, events arriving out of order still converge on the truth.
  */
 export async function POST(request: NextRequest) {
-  let type: unknown;
-  let eventId: unknown;
+  const seen: { type?: unknown; eventId?: unknown } = {};
   const reply = (result: WebhookResult, status: number, body: Record<string, unknown>) => {
-    logWebhook("paypal", result, status, { type, eventId });
+    logWebhook("paypal", result, status, seen);
     return NextResponse.json(body, { status });
   };
 
@@ -32,7 +31,7 @@ export async function POST(request: NextRequest) {
     return reply("invalid_body", 400, { error: "invalid_body" });
   }
   if (!(await verifyPaypalWebhook(cfg, request.headers, event))) return reply("invalid_signature", 400, { error: "invalid_signature" });
-  ({ event_type: type, id: eventId } = event); // only read after PayPal has verified the delivery
+  ({ event_type: seen.type, id: seen.eventId } = event); // only read after PayPal has verified the delivery
   if (!event.id || !event.event_type) return reply("invalid_body", 400, { error: "invalid_body" });
 
   try {
