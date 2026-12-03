@@ -122,9 +122,10 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           </Link>
         ))}
       </nav>
-      <form className="mb-10 flex flex-wrap items-end gap-3" aria-label="Custom date range">
-        <div><label htmlFor="a-from" className="mb-1 block text-xs text-muted">From</label><DateField id="a-from" name="from" label="From" size="sm" className="min-w-40" defaultValue={custom ? sp.from : rangeFrom} /></div>
-        <div><label htmlFor="a-to" className="mb-1 block text-xs text-muted">To</label><DateField id="a-to" name="to" label="To" size="sm" className="min-w-40" defaultValue={custom ? sp.to : rangeTo} /></div>
+      {/* The date boxes keep what they were given when first drawn, so a new range needs new boxes: keyed by the range they show. */}
+      <form key={`${range}:${rangeFrom}:${rangeTo}`} className="mb-10 flex flex-wrap items-end gap-3" aria-label="Custom date range">
+        <div><label htmlFor="a-from" className="mb-1 block text-xs text-muted">From</label><DateField id="a-from" name="from" label="From" size="sm" className="min-w-40" defaultValue={rangeFrom} /></div>
+        <div><label htmlFor="a-to" className="mb-1 block text-xs text-muted">To</label><DateField id="a-to" name="to" label="To" size="sm" className="min-w-40" defaultValue={rangeTo} /></div>
         <input type="hidden" name="range" value="custom" />
         <button type="submit" className="rounded-md border border-line-strong bg-surface px-4 py-2 text-sm font-medium hover:border-primary">Apply dates</button>
       </form>

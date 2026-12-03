@@ -12,6 +12,7 @@ import { earlierText, isGeneralQuestion } from "@/server/ai/scope";
 import { resolveFinnIntent } from "@/server/ai/intent";
 import { isIntentFallbackCandidate } from "@/server/ai/intent-fallback";
 import { draftForIntent, runFinnTool } from "@/server/ai/intent-tools";
+import { quickRecordText } from "@/server/ai/finn-actions";
 import { deterministicNotice } from "@/server/ai/guard";
 import { autoSaveLogsOn } from "@/server/ai/finn-settings";
 import { planLimitsFor } from "@/server/ai/session";
@@ -162,7 +163,8 @@ export async function POST(request: NextRequest) {
               }) : null;
               send({
                 t: "done",
-                answer: reply.content,
+                // The stored copy keeps the confirm wording; what is shown now says "Recorded" when it is being saved at once.
+                answer: quickRecordText(reply.content, reply.visuals?.length ?? 1, auto),
                 source: reply.source,
                 visuals: auto
                   ? (reply.visuals ?? []).map((v) =>

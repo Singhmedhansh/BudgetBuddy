@@ -359,6 +359,15 @@ export async function proposeAction(
   };
 }
 
+/**
+ * The sentence above quick-record cards. With "save quick records at once" on, the entries are already being saved when the
+ * person reads it, so it must say so (and where Undo is) instead of asking them to confirm. Off: the confirm wording stands.
+ */
+export function quickRecordText(confirmText: string, entries: number, autoSaved: boolean): string {
+  if (!autoSaved) return confirmText;
+  return entries > 1 ? `Recorded ${entries} entries. Undo any of them below if it is wrong.` : "Recorded. Undo it below if it is wrong.";
+}
+
 /** A reply that asks for something to be put somewhere ("add it under Transport"), and one that does not. */
 const FOLLOW_UP_INTENT = /\b(add|log|record|put|file|save|use|under|categor\w*|move)\b/i;
 const FOLLOW_UP_NOT =
