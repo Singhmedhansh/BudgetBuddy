@@ -179,7 +179,11 @@ export const LEGAL_DOCS: LegalDoc[] = [
       },
       {
         heading: "Contact and grievances",
-        blocks: [p("For any question, request or complaint about your data, use [Contact us](/contact) and choose Account. You will receive a reference number. We acknowledge requests promptly and aim to resolve them within 15 days. If you are not satisfied with our answer you may also complain to the data protection authority where you live, including the Data Protection Board of India.")],
+        blocks: [
+          p("For any question, request or complaint about your data, use [Contact us](/contact) and choose Account. You will receive a reference number."),
+          p("Grievance Officer: Medhansh Pratap Singh, Founder and Grievance Officer. Email: mailfintrack@gmail.com. Put \"Grievance\" in the subject line so it is picked up first."),
+          p("We acknowledge a grievance within 24 hours and resolve it within 15 days. If you are not satisfied with our answer you may also complain to the data protection authority where you live, including the Data Protection Board of India."),
+        ],
       },
     ],
   },
