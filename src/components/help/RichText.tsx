@@ -1,9 +1,10 @@
 import Link from "next/link";
 import type { Block } from "@/content/help/articles";
 
-const LINK = /\[([^\]]+)\]\((\/[^)\s]*)\)/g;
+const LINK = /\[([^\]]+)\]\((\/[^)\s]*|mailto:[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})\)/g;
+const CLASS = "font-medium text-primary underline-offset-2 hover:underline";
 
-/** Renders text with [label](/internal/path) links. External or unsafe targets are never linked. */
+/** Renders text with [label](/internal/path) and [label](mailto:address) links. Any other target is never linked. */
 export function Inline({ text }: { text: string }) {
   const parts: React.ReactNode[] = [];
   let last = 0;
@@ -12,9 +13,15 @@ export function Inline({ text }: { text: string }) {
     const i = m.index ?? 0;
     if (i > last) parts.push(text.slice(last, i));
     if (href.startsWith("//")) parts.push(label);
+    else if (href.startsWith("mailto:"))
+      parts.push(
+        <a key={i} href={href} className={CLASS}>
+          {label}
+        </a>,
+      );
     else
       parts.push(
-        <Link key={i} href={href} className="font-medium text-primary underline-offset-2 hover:underline">
+        <Link key={i} href={href} className={CLASS}>
           {label}
         </Link>,
       );
