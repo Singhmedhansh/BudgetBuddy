@@ -57,6 +57,20 @@ export const STATIC_PAGES = {
     priority: 0.7,
     changeFrequency: "monthly",
   },
+  tools: {
+    path: "/tools",
+    title: "Free Money Calculators: Budget, SIP, EMI and Salary",
+    description: "Free calculators in rupees: 50/30/20 budget, student budget, in-hand salary for FY 2026-27, SIP, EMI, savings goal and emergency fund. No sign-up.",
+    priority: 0.8,
+    changeFrequency: "monthly",
+  },
+  guides: {
+    path: "/guides",
+    title: "Money Guides for Students and Young Earners in India",
+    description: "Plain-English guides to budgeting, tracking UPI spending, emergency funds, SIPs, your first salary and sharing costs with flatmates.",
+    priority: 0.8,
+    changeFrequency: "weekly",
+  },
   security: {
     path: "/security",
     title: "Security and privacy",

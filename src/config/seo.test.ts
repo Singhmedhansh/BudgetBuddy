@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import sitemap from "@/app/sitemap";
 import robots from "@/app/robots";
 import { ARTICLES } from "@/content/help/articles";
+import { GUIDES } from "@/content/guides";
 import { LEGAL_DOCS } from "@/content/legal";
+import { TOOLS } from "@/content/tools";
 import { STATIC_PAGES, pageMetadata, privatePageMetadata, staticPageMetadata } from "./seo";
 import { homeStructuredData, jsonLdString } from "./structured-data";
 
@@ -14,6 +16,8 @@ const titleOf = (m: ReturnType<typeof pageMetadata>) => (typeof m.title === "str
 const all = [
   ...Object.values(STATIC_PAGES).map((p) => ({ path: p.path, title: p.title, description: p.description })),
   ...ARTICLES.map((a) => ({ path: `/help/${a.slug}`, title: a.title, description: a.summary })),
+  ...TOOLS.map((t) => ({ path: `/tools/${t.slug}`, title: t.title, description: t.description })),
+  ...GUIDES.map((g) => ({ path: `/guides/${g.slug}`, title: g.seoTitle ?? g.title, description: g.description })),
   ...LEGAL_DOCS.map((d) => ({ path: `/legal/${d.slug}`, title: d.title, description: d.summary })),
 ];
 
@@ -75,7 +79,7 @@ describe("indexing and private routes", () => {
     for (const hidden of ["/login", "/signup", "/forgot-password", "/reset-password", "/app", "/auth", "/api"]) {
       expect(paths.some((p) => p === hidden || p.startsWith(`${hidden}/`)), hidden).toBe(false);
     }
-    expect(paths).toEqual(expect.arrayContaining(["/", "/pricing", "/about", "/expense-tracker", "/budget-planner", "/bank-statement-import", "/help", "/security", "/contact", "/legal/privacy", "/help/" + ARTICLES[0].slug]));
+    expect(paths).toEqual(expect.arrayContaining(["/", "/pricing", "/about", "/expense-tracker", "/budget-planner", "/bank-statement-import", "/help", "/security", "/contact", "/legal/privacy", "/help/" + ARTICLES[0].slug, "/tools", "/guides", "/tools/" + TOOLS[0].slug, "/guides/" + GUIDES[0].slug]));
     expect(paths.length).toBe(all.length);
   });
 

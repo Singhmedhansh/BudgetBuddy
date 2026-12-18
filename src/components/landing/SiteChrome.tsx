@@ -44,6 +44,8 @@ const MENUS: Menu[] = [
     label: "Resources",
     intro: "Help when you want it.",
     items: [
+      { href: "/tools", label: "Free calculators", description: "Budget, salary, SIP and EMI, in rupees." },
+      { href: "/guides", label: "Money guides", description: "Budgeting and saving, explained plainly." },
       { href: "/help", label: "Help Centre", description: "Guides for every part of the product." },
       { href: "/security", label: "Security and privacy", description: "How your data is protected." },
       { href: "/contact", label: "Contact support", description: "Ask a question and get a reference number." },
@@ -72,6 +74,10 @@ const FOOTER = [
   {
     title: "Resources",
     links: [
+      { href: "/tools", label: "Free calculators" },
+      { href: "/tools/budget-calculator", label: "Budget calculator" },
+      { href: "/tools/in-hand-salary-calculator", label: "In-hand salary calculator" },
+      { href: "/guides", label: "Money guides" },
       { href: "/help", label: "Help Centre" },
       { href: "/help/getting-started", label: "Getting started" },
       { href: "/help/how-budgets-work", label: "How budgets work" },

@@ -58,3 +58,63 @@ export function helpBreadcrumbData(slug: string, title: string) {
 
 /** JSON for a <script type="application/ld+json"> tag. "<" is escaped so content can never close the tag early. */
 export const jsonLdString = (data: unknown) => JSON.stringify(data).replace(/</g, String.raw`\u003c`);
+
+/** A trail of pages, as shown in the breadcrumb on the page itself. */
+export function breadcrumbData(trail: { name: string; path: string }[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: trail.map((t, i) => ({ "@type": "ListItem", position: i + 1, name: t.name, item: absoluteUrl(t.path) })),
+  };
+}
+
+/** A free calculator page: the calculator itself, and the questions answered on the page. */
+export function toolStructuredData(tool: { slug: string; name: string; description: string; faqs: { q: string; a: string }[] }) {
+  const url = absoluteUrl(`/tools/${tool.slug}`);
+  const origin = absoluteUrl("/");
+  const strip = (s: string) => s.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "@id": `${url}#app`,
+        name: tool.name,
+        url,
+        description: tool.description,
+        applicationCategory: "FinanceApplication",
+        operatingSystem: "Web",
+        inLanguage: "en-IN",
+        isAccessibleForFree: true,
+        offers: { "@type": "Offer", price: "0", priceCurrency: "INR" },
+        publisher: { "@id": `${origin}/#organization` },
+      },
+      {
+        "@type": "FAQPage",
+        "@id": `${url}#faq`,
+        mainEntity: tool.faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: strip(f.a) } })),
+      },
+    ],
+  };
+}
+
+/** A guide, as an article published by FinTrack. */
+export function guideStructuredData(guide: { slug: string; title: string; description: string; published: string; updated: string }) {
+  const url = absoluteUrl(`/guides/${guide.slug}`);
+  const origin = absoluteUrl("/");
+  return {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "@id": `${url}#article`,
+    headline: guide.title,
+    description: guide.description,
+    url,
+    mainEntityOfPage: url,
+    inLanguage: "en-IN",
+    datePublished: guide.published,
+    dateModified: guide.updated,
+    image: absoluteUrl("/opengraph-image"),
+    author: { "@type": "Organization", name: BRAND.name, url: origin },
+    publisher: { "@type": "Organization", "@id": `${origin}/#organization`, name: BRAND.name, logo: { "@type": "ImageObject", url: absoluteUrl("/icon.svg") } },
+  };
+}
