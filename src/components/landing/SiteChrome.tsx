@@ -44,7 +44,7 @@ const MENUS: Menu[] = [
     label: "Resources",
     intro: "Help when you want it.",
     items: [
-      { href: "/tools", label: "Free calculators", description: "Budget, salary, SIP and EMI, in rupees." },
+      { href: "/tools", label: "Free calculators", description: "Budget, loan, savings and salary, in your currency." },
       { href: "/guides", label: "Money guides", description: "Budgeting and saving, explained plainly." },
       { href: "/help", label: "Help Centre", description: "Guides for every part of the product." },
       { href: "/security", label: "Security and privacy", description: "How your data is protected." },
