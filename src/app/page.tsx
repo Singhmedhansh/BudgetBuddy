@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ArrowRight, BookOpen, Check, Calculator, CalendarClock, Camera, FileText, LineChart, LockKeyhole, MessageSquareText, MessageCircleQuestion, PiggyBank, ReceiptText, ShieldCheck } from "lucide-react";
+import { ArrowRight, BellRing, BookOpen, Check, Calculator, CalendarClock, Camera, FileText, Globe2, LineChart, LockKeyhole, MessageSquareText, MessageCircleQuestion, PiggyBank, ReceiptText, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { AssistantMark } from "@/components/app/AssistantMark";
 import { FinnDemo } from "@/components/demo/FinnDemo";
@@ -36,7 +36,7 @@ const FINN_TRUST = [
   `Every amount ${FINN} tells you about your money is checked against your records before you see it. If it cannot be checked, it is not shown.`,
   `${FINN} asks before it changes anything, and every entry it adds can be undone.`,
   `${FINN} never moves money, pays bills or connects to your bank.`,
-  `${FINN} gives general guidance and education. It is not a SEBI-registered investment adviser and never tells you to buy or sell a specific stock, fund or policy.`,
+  `${FINN} gives general guidance and education. It is not a licensed investment adviser (in India, not SEBI-registered) and never tells you to buy or sell a specific stock, fund or policy.`,
 ];
 
 const HERO_POINTS = ["No card to start free", "No bank login", "Review before saving"];
@@ -64,10 +64,13 @@ const SAY_ROW_TWO: Say[] = [
   { text: "Save ₹1 lakh by March: how much a month?", kind: "ask", Icon: Calculator },
 ];
 
-const FEATURES = [
+const FEATURES: { Icon: typeof ReceiptText; title: string; body: string; link?: { href: string; label: string } }[] = [
   { Icon: ReceiptText, title: "Track", body: "See spending across cash, bank accounts and cards. Import a CSV or PDF bank statement, including password-protected PDFs, and review the rows before saving." },
   { Icon: PiggyBank, title: "Plan", body: "Set budgets and savings goals, keep bills and subscriptions in one calendar, and see what you have left to spend." },
   { Icon: MessageCircleQuestion, title: `Ask ${FINN}`, body: "Find out where your money went, check how much is left in a budget, or work out how much to save each month for a goal." },
+  { Icon: BellRing, title: "Bill reminders by email", body: "Get an email a few days before each bill or subscription is due, and again on the day, until you mark it paid. You choose how far ahead, or turn it off." },
+  { Icon: Globe2, title: "Works where you live", body: "Set up in any of 38 currencies and 58 time zones. FinTrack suggests your country and currency from your browser, and Finn uses your country's terms." },
+  { Icon: Calculator, title: "Free calculators", body: "Budget, loan, savings goal and emergency fund calculators in 12 currencies, with no sign-up. Share your numbers by link or download your budget as a spreadsheet.", link: { href: "/tools", label: "Try the calculators" } },
 ];
 
 const STEPS = [
@@ -85,7 +88,9 @@ const AUDIENCES = [
 const FAQ = [
   { q: `What can ${BRAND.assistantName} do?`, a: `${BRAND.assistantName} records money from plain words ("400 on food"), answers questions about your own spending, bills, budgets and goals, works out EMIs, SIPs and savings plans, explains money topics for your country, and reads a statement you attach. It asks before changing anything.` },
   { q: `How much can I use ${BRAND.assistantName} for free?`, a: `On FinTrack Free, ${FREE_AI.questionsPerWindow} messages in any ${FREE_AI.windowHours} hours (up to ${FREE_AI.questionsPerDay} a day). Recording what you spent, like "400 on food", never counts.${BILLING_ON ? ` FinTrack One gives ${ONE_AI.questionsPerWindow} messages every ${ONE_AI.windowHours} hours.` : ""}` },
-  { q: `Is ${BRAND.assistantName} financial advice?`, a: `${BRAND.assistantName} gives general guidance and education: budgeting, saving, debt, goals and how products work. It is not a SEBI-registered investment adviser, does not recommend specific stocks, funds or policies, and does not predict markets. For tax filing or big decisions, it suggests a qualified professional.` },
+  { q: `Is ${BRAND.assistantName} financial advice?`, a: `${BRAND.assistantName} gives general guidance and education: budgeting, saving, debt, goals and how products work. It is not a licensed investment adviser (in India, not SEBI-registered), does not recommend specific stocks, funds or policies, and does not predict markets. For tax filing or big decisions, it suggests a qualified professional.` },
+  { q: "Does FinTrack work outside India?", a: "Yes. Choose your country, currency and time zone when you set up. FinTrack offers 38 currencies, and Finn uses your country's terms. Bank statement import is tuned for Indian banks, but a CSV with date, description and amount columns from any bank works." },
+  { q: "Will FinTrack remind me about bills?", a: "Yes. It emails you a few days before each bill or subscription is due (3 days by default, set on each item) and again on the due day, until you mark it paid. Turn reminders off in Settings, Notifications." },
   { q: "Does FinTrack connect to my bank?", a: "Not today. You add transactions yourself or import a statement file. Any bank connection in future will use a regulated provider and ask for your consent first." },
   { q: "Can FinTrack move money or pay bills?", a: "No. It records and explains your finances. It never makes payments or transfers for you." },
   { q: "Is the free plan enough to start?", a: "Yes. Transactions, accounts, budgets, goals, CSV and PDF statement import and the core dashboard are free. You can always export or delete your data." },
@@ -288,7 +293,17 @@ export default function Home() {
                       <f.Icon size={19} aria-hidden />
                     </span>
                     <dt className="mt-5 font-semibold">{f.title}</dt>
-                    <dd className="mt-2 text-sm leading-relaxed text-muted">{f.body}</dd>
+                    <dd className="mt-2 text-sm leading-relaxed text-muted">
+                      {f.body}
+                      {f.link ? (
+                        <>
+                          {" "}
+                          <Link href={f.link.href} className="font-medium text-primary underline underline-offset-2">
+                            {f.link.label}
+                          </Link>
+                        </>
+                      ) : null}
+                    </dd>
                   </div>
                 </Reveal>
               ))}
