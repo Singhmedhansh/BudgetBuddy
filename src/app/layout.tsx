@@ -40,7 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // Light is the server-rendered default; the init script switches to the
     // stored theme before paint. suppressHydrationWarning covers that attribute.
-    <html lang="en-IN" data-theme="light" suppressHydrationWarning className={`${hanken.variable} ${fraunces.variable} h-full`}>
+    <html lang="en" data-theme="light" suppressHydrationWarning className={`${hanken.variable} ${fraunces.variable} h-full`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>

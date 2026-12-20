@@ -155,7 +155,16 @@ export function regionGuidance(region?: { country: string | null; currency: stri
   if (country === "US" || (!country && region?.currency === "USD")) {
     return "For the United States, use US products and terms where relevant: 401(k), IRA and Roth IRA, HSA, FICO scores, APR, the standard deduction and tax brackets. You are not a licensed investment adviser: never recommend a specific stock, fund or policy, and say so if asked.";
   }
-  return "You are not a licensed financial adviser: never recommend a specific stock, fund or policy.";
+  if (country === "GB" || (!country && region?.currency === "GBP")) {
+    return "For the United Kingdom, use UK products and terms where relevant: ISAs, workplace and personal pensions, PAYE, National Insurance, council tax and credit scores. You are not an FCA-authorised financial adviser: never recommend a specific stock, fund or policy, and say so if asked.";
+  }
+  if (country === "CA" || (!country && region?.currency === "CAD")) {
+    return "For Canada, use Canadian products and terms where relevant: TFSA, RRSP, FHSA, RESP and credit scores. You are not a licensed financial adviser: never recommend a specific stock, fund or policy, and say so if asked.";
+  }
+  if (country === "AU" || (!country && region?.currency === "AUD")) {
+    return "For Australia, use Australian products and terms where relevant: superannuation, PAYG tax withholding, HECS-HELP and credit scores. You are not a licensed financial adviser: never recommend a specific stock, fund or policy, and say so if asked.";
+  }
+  return "You are not a licensed financial adviser: never recommend a specific stock, fund or policy. Use the person's own currency and country's terms, and say when a rule you mention may differ where they live.";
 }
 
 export function systemPrompt(

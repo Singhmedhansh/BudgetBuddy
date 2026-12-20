@@ -16,7 +16,7 @@ import {
 } from "@/app/app/actions";
 import { renameAccountAction, updateBudgetAction } from "@/app/app/manage-actions";
 import { Field, FormMessage, SubmitButton } from "@/components/auth/fields";
-import { CURRENCIES, COMMON_TIMEZONES, suggestedTimezone } from "@/config/categories";
+import { CURRENCIES, COMMON_TIMEZONES, currencyForCountry, suggestedTimezone, TIMEZONE_COUNTRY } from "@/config/categories";
 import { COUNTRIES } from "@/config/profile-options";
 import { ACCOUNT_TYPE_LABEL, LIABILITY_TYPES, type AccountType } from "@/server/types";
 import { ChoiceGroup, SelectField } from "./controls";
@@ -35,7 +35,13 @@ export function ProfileStepForm({ defaults }: { defaults: { currency: string; ti
   const timezone = useSyncExternalStore(subscribeToBrowserDefaults, browserTimezone, noBrowserDefault);
   const browserCountry = locale.split("-").slice(1).find((part) => /^[A-Z]{2}$/.test(part));
   const detectedTimezone = suggestedTimezone(timezone);
-  const country = defaults.country ?? (detectedTimezone === "Asia/Kolkata" ? "IN" : COUNTRIES.find((entry) => entry.code === browserCountry)?.code ?? "IN");
+  // The browser's own region wins, then the country its time zone points to; India only when neither says anything.
+  const country =
+    defaults.country ??
+    (detectedTimezone === "Asia/Kolkata"
+      ? "IN"
+      : COUNTRIES.find((entry) => entry.code === browserCountry)?.code ?? (detectedTimezone ? TIMEZONE_COUNTRY[detectedTimezone] : undefined) ?? "IN");
+  const suggestedCurrency = currencyForCountry(country) ?? defaults.currency;
   const fe = s?.fieldErrors ?? {};
   return (
     <form action={action} className="space-y-6" noValidate>
@@ -54,7 +60,7 @@ export function ProfileStepForm({ defaults }: { defaults: { currency: string; ti
       />
       <p className="-mt-3 text-xs text-muted">This only picks your starting categories. You can change them any time and nothing is locked.</p>
       <SelectField label="Country" name="country" defaultValue={s?.values?.country ?? country} options={COUNTRIES.map((entry) => ({ value: entry.code, label: entry.name }))} error={fe.country} />
-      <SelectField label="Currency" name="currency" defaultValue={s?.values?.currency ?? (country === "US" ? "USD" : defaults.currency)} options={CURRENCIES.map((c) => ({ value: c.code, label: c.label }))} error={fe.currency} />
+      <SelectField label="Currency" name="currency" defaultValue={s?.values?.currency ?? (defaults.country ? defaults.currency : suggestedCurrency)} options={CURRENCIES.map((c) => ({ value: c.code, label: c.label }))} error={fe.currency} />
       <SelectField label="Timezone" name="timezone" defaultValue={s?.values?.timezone ?? detectedTimezone ?? defaults.timezone} options={COMMON_TIMEZONES.map((z) => ({ value: z, label: z.replaceAll("_", " ") }))} error={fe.timezone} />
       <SubmitButton pendingLabel="Saving">Continue</SubmitButton>
     </form>

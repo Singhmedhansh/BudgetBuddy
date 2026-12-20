@@ -25,14 +25,14 @@ export function PlanCard({ plan, featured, heading: Heading = "h3" }: { plan: Pl
             {TRIAL_DAYS} days free
           </p>
           <p className="num mt-1 text-sm text-muted">
-            then {MONTHLY_INR} a month or {YEARLY_INR} a year ({MONTHLY_USD} or {YEARLY_USD} outside India), billed automatically unless you cancel first. Or skip the trial, pay today and start straight away.
+            then {MONTHLY_USD} a month or {YEARLY_USD} a year ({MONTHLY_INR} or {YEARLY_INR} in India), billed automatically unless you cancel first. Or skip the trial, pay today and start straight away.
           </p>
         </>
       ) : (
         <>
           <p className="num mt-6 text-4xl font-semibold tracking-tight">
-            {rupees(monthly?.amountMinor ?? 0)}
-            <span className="text-sm font-normal text-muted"> / month</span>
+            {(monthly?.amountMinor ?? 0) === 0 ? "Free" : rupees(monthly!.amountMinor)}
+            {(monthly?.amountMinor ?? 0) === 0 ? null : <span className="text-sm font-normal text-muted"> / month</span>}
           </p>
           <p className="mt-1 text-sm text-muted">No card needed</p>
         </>
