@@ -28,6 +28,14 @@ const isoToday = (timeZone: string) => {
   return `${d.year}-${String(d.month).padStart(2, "0")}-${String(d.day).padStart(2, "0")}`;
 };
 
+/** Addresses that can never receive mail (RFC 2606 and 6761 names), used by test accounts. Sending to them only bounces. */
+export function undeliverable(email: string): boolean {
+  const domain = email.split("@").pop()?.toLowerCase().trim() ?? "";
+  if (!domain || !domain.includes(".")) return true;
+  if (["example.com", "example.net", "example.org"].includes(domain)) return true;
+  return /\.(test|example|invalid|localhost)$/.test(domain);
+}
+
 const longDate = (iso: string) =>
   new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
 
@@ -142,8 +150,8 @@ export async function sendDueReminders(admin: Admin, origin: string, deadline: n
     try {
       const { data: found } = await admin.auth.admin.getUserById(p.user_id as string);
       const to = found?.user?.email;
-      if (!to) {
-        out.failed++;
+      if (!to || undeliverable(to)) {
+        out.people--;
         continue;
       }
       const firstName = (p.display_name as string | null)?.trim().split(/\s+/)[0] || null;

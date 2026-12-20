@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderReminderEmail } from "./reminders";
+import { renderReminderEmail, undeliverable } from "./reminders";
 
 const r = (over: Partial<Parameters<typeof renderReminderEmail>[2][number]> = {}) => ({
   itemId: "a",
@@ -36,5 +36,12 @@ describe("renderReminderEmail", () => {
   it("escapes item names in the HTML", () => {
     const m = renderReminderEmail("https://getfintrack.online", null, [r({ name: "<b>Gym</b>" })]);
     expect(m.html).not.toContain("<b>Gym</b>");
+  });
+});
+
+describe("undeliverable", () => {
+  it("skips reserved test domains and keeps real ones", () => {
+    expect(["a@example.com", "b@x.example.test", "c@example.org", "d@foo.invalid", "e@nodomain"].map(undeliverable)).toEqual([true, true, true, true, true]);
+    expect(["a@gmail.com", "b@getfintrack.online", "c@yahoo.co.in"].map(undeliverable)).toEqual([false, false, false]);
   });
 });
