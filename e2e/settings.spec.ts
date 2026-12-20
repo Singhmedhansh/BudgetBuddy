@@ -87,7 +87,7 @@ test.describe("settings area", () => {
 
   test("notifications explain what is and is not delivered yet, and security notices cannot be turned off", async ({ page }) => {
     await open(page, "/app/settings/notifications");
-    await expect(page.getByText(/does not send email or push notifications yet/i)).toBeVisible();
+    await expect(page.getByText(/Bill and subscription reminders are emailed/i)).toBeVisible();
     await expect(page.getByLabel(/Security notices/)).toBeDisabled();
     await expect(page.getByLabel(/Security notices/)).toBeChecked();
     await expect(page.getByLabel(/Budget alerts/)).toBeVisible();

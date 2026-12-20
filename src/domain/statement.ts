@@ -34,21 +34,35 @@ export interface RowProblem {
 }
 
 const HEADER_HINTS = {
-  date: ["date", "txn date", "transaction date", "value date", "posting date", "posted"],
-  description: ["description", "narration", "details", "particulars", "memo", "payee", "merchant", "remarks", "transaction details"],
-  amount: ["amount", "transaction amount", "amt"],
-  debit: ["debit", "withdrawal", "withdrawals", "dr", "paid out", "money out", "withdrawal amt", "withdrawal amount"],
-  credit: ["credit", "deposit", "deposits", "cr", "paid in", "money in", "deposit amt", "deposit amount"],
+  date: ["date", "txn date", "transaction date", "tran date", "trans date", "value date", "value dt", "posting date", "posted", "txn dt", "transaction dt"],
+  description: [
+    "description", "narration", "details", "particulars", "memo", "payee", "merchant", "remarks", "transaction details",
+    "transaction remarks", "transaction description", "transaction particulars", "txn description", "txn remarks",
+  ],
+  amount: ["amount", "transaction amount", "amt", "txn amount"],
+  debit: [
+    "debit", "withdrawal", "withdrawals", "dr", "paid out", "money out", "withdrawal amt", "withdrawal amount", "debit amount",
+    "debit amt", "withdrawal dr", "withdrawals dr", "dr amount",
+  ],
+  credit: [
+    "credit", "deposit", "deposits", "cr", "paid in", "money in", "deposit amt", "deposit amount", "credit amount", "credit amt",
+    "deposit cr", "deposits cr", "cr amount",
+  ],
 };
 
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+/**
+ * Lower case, punctuation to spaces, and a trailing currency note dropped, so "Withdrawal Amount (INR )" and
+ * "Deposit Amt." read as "withdrawal amount" and "deposit amt".
+ */
+const norm = (s: string) =>
+  s.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim().replace(/ (in )?(inr|rs|rupees)$/, "").trim();
 
 /** Finds the header row and a likely column mapping. Returns null if it cannot tell. */
 export function detectMapping(rows: string[][]): { headerRow: number; mapping: Mapping } | null {
   for (let h = 0; h < Math.min(rows.length, 15); h++) {
     const names = rows[h].map(norm);
     const find = (hints: string[]) => names.findIndex((n) => hints.includes(n));
-    const transactionDate = find(["date", "txn date", "transaction date"]);
+    const transactionDate = find(["date", "txn date", "transaction date", "tran date", "trans date", "txn dt", "transaction dt"]);
     const date = transactionDate >= 0 ? transactionDate : find(HEADER_HINTS.date);
     const description = find(HEADER_HINTS.description);
     const amount = find(HEADER_HINTS.amount);

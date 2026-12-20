@@ -160,3 +160,20 @@ describe("import fingerprints (idempotency)", () => {
     expect(fingerprints("a", [row(2, "CAFE")])[0]).toBe(base);
   });
 });
+
+describe("detectMapping: common Indian bank headers", () => {
+  it("reads ICICI-style headers with a currency note", () => {
+    const d = detectMapping([["S No.", "Value Date", "Transaction Date", "Cheque Number", "Transaction Remarks", "Withdrawal Amount (INR )", "Deposit Amount (INR )", "Balance (INR )"]]);
+    expect(d?.mapping).toEqual({ date: 2, description: 4, debit: 5, credit: 6 });
+  });
+
+  it("reads Axis-style headers", () => {
+    const d = detectMapping([["Tran Date", "CHQNO", "PARTICULARS", "DR", "CR", "BAL", "SOL"]]);
+    expect(d?.mapping).toEqual({ date: 0, description: 2, debit: 3, credit: 4 });
+  });
+
+  it("reads Debit Amount and Credit Amount columns", () => {
+    const d = detectMapping([["Txn Date", "Transaction Description", "Debit Amount", "Credit Amount", "Balance"]]);
+    expect(d?.mapping).toEqual({ date: 0, description: 1, debit: 2, credit: 3 });
+  });
+});

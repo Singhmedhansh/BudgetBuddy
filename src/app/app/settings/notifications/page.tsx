@@ -12,7 +12,7 @@ export default async function NotificationsPage() {
       <h2 id="notes" className="mb-1 font-semibold">
         What you want to hear about
       </h2>
-      <p className="mb-5 text-sm leading-relaxed text-muted">FinTrack does not send email or push notifications yet. Your choices are saved now and will apply the moment delivery is switched on, so you will not have to set them again.</p>
+      <p className="mb-5 text-sm leading-relaxed text-muted">Bill and subscription reminders are emailed to you each morning (about 9 AM India time), on the day each item asks for (3 days before by default) and again on the due day, until you mark it paid. The other choices are saved now and will apply once those emails are switched on. There are no push notifications yet.</p>
       <NotificationsForm initial={normalizeNotificationPrefs(profile.notification_prefs)} />
     </section>
   );

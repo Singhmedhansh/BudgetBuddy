@@ -404,6 +404,7 @@ export const ARTICLES: Article[] = [
           "If you scheduled 1,200 for electricity and paid 1,150 on the 4th, record 1,150 and the 4th. The next scheduled bill still uses 1,200.",
           "A monthly item due on the 31st falls on the last day of shorter months.",
           "Overdue: the due date has passed without being marked paid. Due soon: within your reminder days.",
+          "FinTrack emails you a reminder on your reminder day and again on the due day, until the payment is marked paid. Turn these off in [Settings, Notifications](/app/settings/notifications).",
           "Everything due in the next 30 days, and anything overdue, appears under Coming up on your dashboard and on the [calendar](/app/calendar).",
           "Subscriptions show their total cost per month and per year; weekly and yearly items are converted to a monthly average.",
           "Bills not yet paid are included in the forecast on their due dates.",

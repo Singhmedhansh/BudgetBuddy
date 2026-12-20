@@ -42,7 +42,7 @@ export const TOOLS: Tool[] = [
       { q: "Should I use my CTC or my in-hand salary?", a: "Use the in-hand amount that reaches your account each month. CTC includes employer PF and other parts you never receive as cash. The [in-hand salary calculator](/tools/in-hand-salary-calculator) estimates it from your CTC." },
       { q: "Are EMIs a need or a want?", a: "The minimum payment on a loan is a need, because missing it costs you. Paying extra to close it early counts as savings." },
     ],
-    guides: ["50-30-20-rule-india", "how-to-make-a-monthly-budget"],
+    guides: ["50-30-20-rule-india", "how-to-make-a-monthly-budget", "how-to-track-expenses"],
   },
   {
     slug: "student-budget-calculator",
@@ -94,7 +94,7 @@ export const TOOLS: Tool[] = [
       { q: "Is income up to ₹12 lakh tax-free in FY 2026-27?", a: "Under the new regime, the section 87A rebate brings tax to nil when taxable income is ₹12 lakh or less. With the ₹75,000 standard deduction, a salary of up to ₹12.75 lakh can have no income tax." },
       { q: "Does this calculator cover the old tax regime?", a: "No. The old regime depends on deductions such as 80C, HRA and home loan interest that differ for everyone, so this estimate uses the new regime only." },
     ],
-    guides: ["first-salary-money-plan", "50-30-20-rule-india"],
+    guides: ["ctc-vs-in-hand-salary", "first-salary-money-plan", "50-30-20-rule-india"],
   },
   {
     slug: "sip-calculator",
@@ -136,7 +136,7 @@ export const TOOLS: Tool[] = [
       { q: "What is a flat interest rate?", a: "Some lenders charge interest on the full original amount for the whole loan. That costs much more than the same rate on a reducing balance, so check which one you are being quoted." },
       { q: "Does prepaying a loan help?", a: "Paying extra reduces what you owe, so less interest is charged after that. Check whether your lender charges a prepayment fee first." },
     ],
-    guides: ["how-to-make-a-monthly-budget", "first-salary-money-plan"],
+    guides: ["credit-card-bill-basics", "how-to-make-a-monthly-budget", "first-salary-money-plan"],
   },
   {
     slug: "savings-goal-calculator",
@@ -155,7 +155,7 @@ export const TOOLS: Tool[] = [
       { q: "Where should I keep money for a short goal?", a: "For goals under a year or two, a savings account, a recurring deposit or a fixed deposit keeps the amount steady. Market-linked funds can fall just before you need the money." },
       { q: "What if I can't afford the monthly amount?", a: "Move the date out by a few months, or lower the goal. Both show up instantly in the calculator." },
     ],
-    guides: ["how-to-make-a-monthly-budget", "emergency-fund-india"],
+    guides: ["sinking-funds", "how-to-make-a-monthly-budget", "emergency-fund-india"],
   },
   {
     slug: "emergency-fund-calculator",
@@ -175,7 +175,7 @@ export const TOOLS: Tool[] = [
       { q: "Where should I keep it?", a: "Somewhere you can reach within a day or two and that does not fall in value, such as a savings account, a sweep-in fixed deposit or a liquid fund." },
       { q: "Should I invest before I have one?", a: "Most people build the fund first, so a surprise bill never forces them to sell investments or borrow at a high rate." },
     ],
-    guides: ["emergency-fund-india", "first-salary-money-plan"],
+    guides: ["emergency-fund-india", "save-money-on-a-low-salary", "first-salary-money-plan"],
   },
 ];
 

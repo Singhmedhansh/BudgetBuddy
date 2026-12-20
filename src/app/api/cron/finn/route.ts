@@ -7,12 +7,14 @@ import { buildRecap } from "@/server/ai/recap";
 import { emailConfigured, sendEmail } from "@/server/email";
 import { contextFor } from "@/server/impersonate";
 import { reviewerEmails } from "@/server/ai/reviewers";
+import { sendDueReminders } from "@/server/reminders";
 
 /**
  * Daily Finn maintenance, called by Vercel Cron with `Authorization: Bearer $CRON_SECRET`:
  *   1. the weekly recap: everyone who turned it on and has not had one in the last six days gets the email, built from
  *      their own verified figures;
- *   2. on Mondays, the reviewers get a short note: how many thumbs-down answers are waiting, and, once a month, the list
+ *   2. bill and subscription reminders: one email per person for anything due today or `remind_days` from now;
+ *   3. on Mondays, the reviewers get a short note: how many thumbs-down answers are waiting, and, once a month, the list
  *      of reference figures (rates, tax slabs) to re-check against their sources.
  * Failures are counted, never thrown, and carry no personal data.
  */
@@ -45,7 +47,15 @@ export async function GET(request: NextRequest) {
   const out = {
     recap: { due: 0, sent: 0, skipped: 0, failed: 0, email: emailConfigured() },
     reviewers: { notified: 0 },
+    reminders: { email: false, people: 0, sent: 0, failed: 0 },
   };
+
+  // Reminders first: they are quick, and a slow recap run must not push them past the function's time.
+  try {
+    out.reminders = await sendDueReminders(admin, origin, Date.now() + 50_000);
+  } catch {
+    out.reminders.failed++;
+  }
 
   if (out.recap.email) {
     const cutoff = new Date(Date.now() - 6 * 86_400_000).toISOString();
