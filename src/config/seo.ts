@@ -60,7 +60,7 @@ export const STATIC_PAGES = {
   tools: {
     path: "/tools",
     title: "Free Money Calculators: Budget, SIP, EMI and Salary",
-    description: "Free calculators in rupees: 50/30/20 budget, student budget, in-hand salary for FY 2026-27, SIP, EMI, savings goal and emergency fund. No sign-up.",
+    description: "Free money calculators in 12 currencies: 50/30/20 budget, student budget, loan EMI, savings goal, emergency fund, SIP and Indian in-hand salary. No sign-up.",
     priority: 0.8,
     changeFrequency: "monthly",
   },

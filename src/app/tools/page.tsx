@@ -15,7 +15,7 @@ export default function ToolsPage() {
       <JsonLd data={breadcrumbData([{ name: "Free calculators", path: "/tools" }])} />
       <h1 className="text-3xl font-semibold tracking-tight">Free money calculators</h1>
       <p className="mt-2 max-w-[60ch] text-muted">
-        Quick answers in rupees, with the maths explained on each page. Nothing you type is saved or sent anywhere, and you don&apos;t need an account.
+        Quick answers in your own currency, with the maths explained on each page. Nothing you type is saved or sent anywhere, and you don&apos;t need an account.
       </p>
       <ul className="mt-8 grid gap-4 sm:grid-cols-2">
         {TOOLS.map((t) => (

@@ -1,5 +1,6 @@
 /**
- * Arithmetic behind the free public calculators at /tools. Pure functions, no I/O, rupees in and rupees out.
+ * Arithmetic behind the free public calculators at /tools. Pure functions, no I/O. Amounts are plain numbers in whatever
+ * currency the reader chose; only the in-hand salary calculator is rupees-specific, because it applies Indian tax rules.
  * Every page that shows one of these numbers explains the formula next to it, so a reader can check it by hand.
  */
 
@@ -9,8 +10,52 @@ const round = (n: number) => Math.round(n);
 export function parseAmount(raw: string | number | undefined): number {
   if (typeof raw === "number") return Number.isFinite(raw) && raw > 0 ? raw : 0;
   if (!raw) return 0;
-  const n = Number(raw.replace(/[,\s₹]/g, ""));
+  const n = Number(raw.replace(/[,\s\p{Sc}]/gu, ""));
   return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/** Currencies the general calculators can show. The salary calculator stays in rupees because it applies Indian tax rules. */
+export const CALC_CURRENCIES = [
+  { code: "INR", label: "Indian rupee (₹)", locale: "en-IN" },
+  { code: "USD", label: "US dollar ($)", locale: "en-US" },
+  { code: "EUR", label: "Euro (€)", locale: "en-IE" },
+  { code: "GBP", label: "British pound (£)", locale: "en-GB" },
+  { code: "CAD", label: "Canadian dollar (CA$)", locale: "en-CA" },
+  { code: "AUD", label: "Australian dollar (A$)", locale: "en-AU" },
+  { code: "NZD", label: "New Zealand dollar (NZ$)", locale: "en-NZ" },
+  { code: "SGD", label: "Singapore dollar (S$)", locale: "en-SG" },
+  { code: "AED", label: "UAE dirham (AED)", locale: "en-AE" },
+  { code: "ZAR", label: "South African rand (R)", locale: "en-ZA" },
+  { code: "PHP", label: "Philippine peso (₱)", locale: "en-PH" },
+  { code: "NGN", label: "Nigerian naira (₦)", locale: "en-NG" },
+] as const;
+export type CalcCurrency = (typeof CALC_CURRENCIES)[number]["code"];
+
+export const isCalcCurrency = (c: string | null | undefined): c is CalcCurrency => CALC_CURRENCIES.some((x) => x.code === c);
+
+/** A whole amount in the chosen currency, grouped the way people there write it: ₹12,34,567 or $1,234,567. */
+export function formatAmount(n: number, currency: CalcCurrency = "INR"): string {
+  if (currency === "INR") return formatInr(n);
+  const def = CALC_CURRENCIES.find((x) => x.code === currency)!;
+  return new Intl.NumberFormat(def.locale, { style: "currency", currency, maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(round(n));
+}
+
+/** The short symbol shown next to a field, such as "₹" or "$". */
+export function currencySymbol(currency: CalcCurrency): string {
+  if (currency === "INR") return "₹";
+  const def = CALC_CURRENCIES.find((x) => x.code === currency)!;
+  const part = new Intl.NumberFormat(def.locale, { style: "currency", currency }).formatToParts(0).find((p) => p.type === "currency");
+  return part?.value ?? currency;
+}
+
+/** A sensible starting currency from the browser's language, such as "en-GB" to GBP. Anything unknown is rupees. */
+export function currencyForLocale(locale: string | undefined): CalcCurrency {
+  const region = (locale ?? "").split(/[-_]/)[1]?.toUpperCase();
+  const byRegion: Record<string, CalcCurrency> = {
+    IN: "INR", US: "USD", GB: "GBP", CA: "CAD", AU: "AUD", NZ: "NZD", SG: "SGD", AE: "AED", ZA: "ZAR", PH: "PHP", NG: "NGN",
+    IE: "EUR", DE: "EUR", FR: "EUR", ES: "EUR", IT: "EUR", NL: "EUR", BE: "EUR", AT: "EUR", PT: "EUR", FI: "EUR", GR: "EUR",
+  };
+  return (region && byRegion[region]) || "INR";
 }
 
 /** Indian digit grouping (1,23,45,678) with a rupee sign, no paise. */

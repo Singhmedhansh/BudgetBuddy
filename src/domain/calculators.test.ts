@@ -85,3 +85,25 @@ describe("public calculators", () => {
     expect(r.inHandYearly).toBe(r.gross - r.employeePf - r.totalTax);
   });
 });
+
+describe("currencies", () => {
+  it("formats each currency the local way", async () => {
+    const { formatAmount, currencySymbol, currencyForLocale, isCalcCurrency } = await import("./calculators");
+    expect(formatAmount(1234567, "INR")).toBe("₹12,34,567");
+    expect(formatAmount(1234567.4, "USD")).toBe("$1,234,567");
+    expect(formatAmount(2500, "GBP")).toBe("£2,500");
+    expect(currencySymbol("USD")).toBe("$");
+    expect(currencySymbol("INR")).toBe("₹");
+    expect(currencyForLocale("en-GB")).toBe("GBP");
+    expect(currencyForLocale("de-DE")).toBe("EUR");
+    expect(currencyForLocale("en")).toBe("INR");
+    expect(isCalcCurrency("USD")).toBe(true);
+    expect(isCalcCurrency("XYZ")).toBe(false);
+  });
+
+  it("reads amounts typed with any currency sign", async () => {
+    const { parseAmount } = await import("./calculators");
+    expect(parseAmount("$1,200")).toBe(1200);
+    expect(parseAmount("€ 50")).toBe(50);
+  });
+});
