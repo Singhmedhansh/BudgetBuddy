@@ -638,6 +638,218 @@ export const GUIDES: Guide[] = [
     tools: ["budget-calculator", "emergency-fund-calculator"],
     related: ["50-30-20-rule-india", "first-salary-money-plan", "emergency-fund-india"],
   },
+  {
+    slug: "how-much-emi-can-i-afford",
+    title: "How much EMI can you afford on your salary?",
+    seoTitle: "How Much EMI Can I Afford on My Salary? A Simple Rule",
+    description: "A simple way to work out a safe EMI from your take-home pay, why lenders look at the 40% to 50% mark, and what to leave room for before you borrow.",
+    published: "2026-12-26",
+    updated: "2026-12-26",
+    sections: [
+      {
+        heading: "Start from take-home pay, not CTC",
+        body: [
+          { t: "p", text: "Lenders and budgets both work from the money that actually reaches your account each month. If you only know your CTC, the [in-hand salary table](/salary) shows the monthly figure for every CTC from 3 to 50 LPA." },
+        ],
+      },
+      {
+        heading: "Keep all EMIs together under about 40%",
+        body: [
+          { t: "p", text: "A common rule of thumb is to keep every EMI you pay, added together, under about 40% of take-home pay. Lenders often look at a similar share when they decide how much to lend, but a figure a lender will approve is not the same as one that leaves you comfortable." },
+          { t: "note", text: "Worked example with made-up figures: take-home pay of ₹80,000 a month puts the 40% mark at ₹32,000. With a ₹6,000 phone EMI already running, that leaves about ₹26,000 for a new loan." },
+        ],
+      },
+      {
+        heading: "Leave room for the rest of your life",
+        body: [
+          { t: "list", items: ["Rent, food, travel and bills still have to fit in what is left.", "Keep saving something every month, even with a loan running.", "Have an emergency fund first, so a surprise cost does not mean a missed EMI."] },
+          { t: "p", text: "The [budget calculator](/tools/budget-calculator) shows what is left after needs and savings, and the [EMI table](/emi) shows the EMI on common personal, home, car and education loans." },
+        ],
+      },
+      {
+        heading: "Check the whole cost, not just the EMI",
+        body: [
+          { t: "p", text: "A longer tenure lowers the EMI but raises the total interest. Before you sign, look at what you repay in all, plus processing fees and any charge for paying early. The [EMI calculator](/tools/emi-calculator) shows the total next to the monthly figure." },
+        ],
+      },
+    ],
+    tools: ["emi-calculator", "budget-calculator"],
+    related: ["home-loan-prepayment", "credit-card-bill-basics", "emergency-fund-india"],
+  },
+  {
+    slug: "home-loan-prepayment",
+    title: "Home loan prepayment: lower the EMI or the tenure?",
+    seoTitle: "Home Loan Prepayment: Reduce EMI or Tenure? Worked Example",
+    description: "What happens when you prepay part of a home loan, why cutting the tenure usually saves more interest than cutting the EMI, and what to check with your lender.",
+    published: "2026-12-26",
+    updated: "2026-12-26",
+    sections: [
+      {
+        heading: "What a prepayment does",
+        body: [
+          { t: "p", text: "A prepayment is money you pay towards the loan on top of your EMIs. It goes straight to the amount you owe, so every later month charges interest on a smaller balance. The bank then lets you either keep the same EMI and finish sooner, or keep the same end date with a smaller EMI." },
+        ],
+      },
+      {
+        heading: "Cutting the tenure usually saves more",
+        body: [
+          { t: "note", text: "Worked example with made-up figures: a ₹30 lakh loan at 8.5% over 20 years has an EMI of about ₹26,035 and about ₹32.5 lakh of interest in all. Prepay ₹2 lakh after the first year. Keeping the EMI and cutting the tenure finishes the loan 34 months early and saves about ₹6.9 lakh of interest. Keeping the tenure and cutting the EMI brings it to about ₹24,264 a month and saves about ₹2 lakh." },
+          { t: "p", text: "Lowering the EMI still helps when money is tight each month. Cutting the tenure helps most when you can keep paying the same EMI comfortably." },
+        ],
+      },
+      {
+        heading: "Before you prepay",
+        body: [
+          { t: "list", items: ["Keep your emergency fund intact. Money paid into a loan is hard to get back quickly.", "Ask your lender whether a prepayment charge applies to your loan, and how to choose between a lower EMI and a shorter tenure.", "Get the new repayment schedule in writing after the prepayment."] },
+          { t: "p", text: "The [EMI table](/emi) shows EMIs for home loans from ₹20 lakh to ₹1 crore at several rates and tenures." },
+        ],
+      },
+    ],
+    tools: ["emi-calculator"],
+    related: ["how-much-emi-can-i-afford", "emergency-fund-india", "sinking-funds"],
+  },
+  {
+    slug: "envelope-budgeting",
+    title: "Envelope budgeting: the cash-envelope method, without the cash",
+    seoTitle: "Envelope Budgeting Explained: How the Envelope Method Works",
+    description: "How envelope budgeting works, how to choose your envelopes, what to do when one runs empty, and how to run the method with an app instead of cash.",
+    published: "2026-12-26",
+    updated: "2026-12-26",
+    sections: [
+      {
+        heading: "The idea",
+        body: [
+          { t: "p", text: "Envelope budgeting means splitting your money into labelled envelopes when it arrives, one for each kind of spending, and only spending from the matching envelope. When the groceries envelope is empty, grocery spending stops until next month or until you move money in from another envelope." },
+        ],
+      },
+      {
+        heading: "Setting up your envelopes",
+        body: [
+          { t: "steps", items: ["List your fixed costs first: rent, bills, loan payments and savings.", "Add envelopes for the things that vary: groceries, eating out, travel, shopping.", "Fill them from this month's take-home pay until every unit of money has a place.", "Record each purchase against its envelope as you go."] },
+        ],
+      },
+      {
+        heading: "When an envelope runs empty",
+        body: [
+          { t: "p", text: "Move money in from another envelope on purpose, and accept that the other one now has less. That one decision is the whole point of the method: it makes trade-offs visible instead of letting overspending pile up unnoticed." },
+        ],
+      },
+      {
+        heading: "Doing it with an app",
+        body: [
+          { t: "p", text: "In FinTrack, each budget category works like an envelope: set a monthly limit, record spending against it and get a warning before it runs out. Unspent money can carry forward to next month. The [budget calculator](/tools/budget-calculator) is a quick way to size the envelopes first." },
+        ],
+      },
+    ],
+    tools: ["budget-calculator"],
+    related: ["zero-based-budgeting", "how-to-make-a-monthly-budget", "50-30-20-rule-india"],
+  },
+  {
+    slug: "zero-based-budgeting",
+    title: "Zero-based budgeting: give every rupee a job",
+    seoTitle: "Zero-Based Budgeting Explained, With a Worked Example",
+    description: "What zero-based budgeting means, a worked example on a monthly salary, how it differs from the 50/30/20 rule, and how to keep it going month after month.",
+    published: "2026-12-26",
+    updated: "2026-12-26",
+    sections: [
+      {
+        heading: "What it means",
+        body: [
+          { t: "p", text: "In a zero-based budget, income minus everything you plan for comes to exactly zero. Savings and investments count as plans too, so zero does not mean spending it all. It means no money is left without a purpose." },
+        ],
+      },
+      {
+        heading: "A worked example",
+        body: [
+          { t: "note", text: "Worked example with made-up figures: take-home pay of ₹60,000. Rent ₹15,000, food ₹9,000, travel ₹3,000, bills and phone ₹2,500, eating out ₹4,000, shopping ₹3,000, emergency fund ₹8,000, SIP ₹10,000, trip fund ₹3,000 and a ₹2,500 buffer. Total: ₹60,000, so the budget is zero-based." },
+        ],
+      },
+      {
+        heading: "How it compares with 50/30/20",
+        body: [
+          { t: "p", text: "The [50/30/20 rule](/guides/50-30-20-rule-india) gives you three broad buckets and is quick to start. Zero-based budgeting asks for a line for everything, which takes longer but shows exactly where each part of your pay goes. Many people start with 50/30/20 and move to zero-based once they know their real costs." },
+        ],
+      },
+      {
+        heading: "Keeping it going",
+        body: [
+          { t: "list", items: ["Plan next month a few days before payday.", "Keep a small buffer line for things you forgot.", "At month end, move anything unspent to savings or next month's plan."] },
+          { t: "p", text: "FinTrack's monthly budgets, savings goals and carry-forward cover each part of this. You can tell Finn what you spent in a sentence, so keeping the record takes seconds." },
+        ],
+      },
+    ],
+    tools: ["budget-calculator", "savings-goal-calculator"],
+    related: ["envelope-budgeting", "how-to-make-a-monthly-budget", "sinking-funds"],
+  },
+  {
+    slug: "switch-budget-apps",
+    title: "How to move your budget to a new app without losing your history",
+    seoTitle: "Switching Budget Apps: How to Move Your Data Safely",
+    description: "How to switch money apps cleanly: export your old data, start from today's balances, bring in past statements and rebuild your budgets in the new app.",
+    published: "2026-12-26",
+    updated: "2026-12-26",
+    sections: [
+      {
+        heading: "Export before you leave",
+        body: [
+          { t: "p", text: "Most money apps can export your transactions as a CSV or spreadsheet file. Do it before you cancel or before an app closes, and keep the file somewhere safe. Even if the new app cannot read it directly, it is your record." },
+        ],
+      },
+      {
+        heading: "Start from today's balances",
+        body: [
+          { t: "p", text: "Rather than rebuilding years of history, set each account in the new app to its balance today. From then on the new app is the record, and the old export covers the past." },
+        ],
+      },
+      {
+        heading: "Bring in recent months from your bank",
+        body: [
+          { t: "p", text: "Your bank's own statements are often cleaner than another app's export. FinTrack imports CSV and PDF statements, including locked PDFs, and checks the closing balance. There are guides for [HDFC Bank, ICICI Bank, SBI, Axis Bank and Kotak](/bank-statement-import)." },
+        ],
+      },
+      {
+        heading: "Rebuild budgets from real spending",
+        body: [
+          { t: "steps", items: ["Import two or three months of statements.", "Look at what you actually spent in each category.", "Set each monthly budget a little below that figure.", "Review after the first month and adjust."] },
+          { t: "p", text: "Choosing a new app? The [budget app alternatives](/alternatives) pages compare prices and free plans from each app's own site." },
+        ],
+      },
+    ],
+    tools: ["budget-calculator"],
+    related: ["read-a-bank-statement", "how-to-track-expenses", "how-to-make-a-monthly-budget"],
+  },
+  {
+    slug: "step-up-sip",
+    title: "Step-up SIP: raising your SIP each year, explained",
+    seoTitle: "Step-Up SIP Explained: What a 10% Yearly Increase Does",
+    description: "What a step-up SIP is, a worked example of raising a ₹5,000 SIP by 10% a year, and how to decide how much to step up. Illustration only, not investment advice.",
+    published: "2026-12-26",
+    updated: "2026-12-26",
+    sections: [
+      {
+        heading: "What a step-up SIP is",
+        body: [
+          { t: "p", text: "A step-up SIP raises your monthly instalment by a set amount or percentage once a year, usually in line with a raise. Many funds let you set this up when you start the SIP; your fund or platform will say how." },
+        ],
+      },
+      {
+        heading: "A worked example",
+        body: [
+          { t: "note", text: "Worked example with made-up figures, at an assumed steady 12% a year: ₹5,000 a month for 10 years puts in ₹6 lakh and could grow to about ₹11.6 lakh. Raising the SIP by 10% each year puts in about ₹9.6 lakh over the same 10 years and could grow to about ₹16.9 lakh. Real returns go up and down and can be negative." },
+          { t: "p", text: "The [SIP table](/sip) shows what flat SIPs from ₹500 to ₹50,000 a month could grow to over 10, 15 and 20 years." },
+        ],
+      },
+      {
+        heading: "How much to step up",
+        body: [
+          { t: "list", items: ["A share of each raise, such as half of it, keeps your lifestyle growing too.", "Make sure the higher amount still fits your monthly budget.", "Keep your emergency fund topped up first, so you never have to stop the SIP early."] },
+          { t: "p", text: "This guide is for planning only and is not investment advice. FinTrack is not a licensed investment adviser (in India, not SEBI-registered). Mutual fund investments are subject to market risks." },
+        ],
+      },
+    ],
+    tools: ["sip-calculator", "budget-calculator"],
+    related: ["sip-basics", "first-salary-money-plan", "emergency-fund-india"],
+  },
 ];
 
 export const guideBySlug = (slug: string) => GUIDES.find((g) => g.slug === slug);
