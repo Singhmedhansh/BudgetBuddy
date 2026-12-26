@@ -5,9 +5,11 @@ import { ArticleBody, Inline } from "@/components/help/RichText";
 import { PublicPage } from "@/components/landing/PublicPage";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { Calculator } from "@/components/tools/Calculators";
-import { pageMetadata } from "@/config/seo";
+import { EmbedCode } from "@/components/tools/EmbedCode";
+import { absoluteUrl, pageMetadata } from "@/config/seo";
 import { breadcrumbData, toolStructuredData } from "@/config/structured-data";
 import { guideBySlug } from "@/content/guides";
+import { COUNTRY_TOOL_PAGES } from "@/content/country-tools";
 import { TOOLS, toolBySlug } from "@/content/tools";
 
 /** Ready-made tables for common figures, one per calculator that has them. */
@@ -60,6 +62,19 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
         <Calculator kind={tool.kind} />
       </div>
       <p className="mt-3 text-xs text-muted">Estimates only, for planning. Nothing you type here is saved or sent anywhere.</p>
+      {COUNTRY_TOOL_PAGES.some((p) => p.toolSlug === tool.slug) ? (
+        <p className="mt-2 text-sm text-muted">
+          Also for:{" "}
+          {COUNTRY_TOOL_PAGES.filter((p) => p.toolSlug === tool.slug).map((p, i) => (
+            <span key={p.path}>
+              {i > 0 ? ", " : null}
+              <Link href={p.path} className="text-primary hover:underline">
+                {p.country.short}
+              </Link>
+            </span>
+          ))}
+        </p>
+      ) : null}
       {TABLES[tool.kind] ? (
         <p className="mt-2 text-sm">
           <Link href={TABLES[tool.kind]!.href} className="text-primary hover:underline">
@@ -119,6 +134,8 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
           </ul>
         </section>
       ) : null}
+
+      <EmbedCode slug={tool.slug} name={tool.name} origin={absoluteUrl("/")} />
 
       <section aria-labelledby="more" className="mt-10">
         <h2 id="more" className="font-semibold">

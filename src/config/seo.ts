@@ -85,6 +85,13 @@ export const STATIC_PAGES = {
     priority: 0.8,
     changeFrequency: "monthly",
   },
+  alternatives: {
+    path: "/alternatives",
+    title: "Budget App Alternatives: Mint, YNAB, Goodbudget and More",
+    description: "Alternatives to Mint, YNAB, Goodbudget, Spendee, Splitwise, Walnut and Money Manager, with prices and free plans from each app's own site.",
+    priority: 0.7,
+    changeFrequency: "monthly",
+  },
   guides: {
     path: "/guides",
     title: "Money Guides for Students and Young Earners in India",

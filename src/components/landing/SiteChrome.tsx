@@ -80,6 +80,7 @@ const FOOTER = [
       { href: "/salary", label: "In-hand salary by CTC" },
       { href: "/emi", label: "Loan EMI table" },
       { href: "/sip", label: "SIP return table" },
+      { href: "/alternatives", label: "Budget app alternatives" },
       { href: "/guides", label: "Money guides" },
       { href: "/help", label: "Help Centre" },
       { href: "/help/getting-started", label: "Getting started" },

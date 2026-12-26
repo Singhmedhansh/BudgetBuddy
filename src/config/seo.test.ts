@@ -7,6 +7,8 @@ import { ARTICLES } from "@/content/help/articles";
 import { GUIDES } from "@/content/guides";
 import { LEGAL_DOCS } from "@/content/legal";
 import { BANK_PAGES } from "@/content/bank-pages";
+import { COMPETITORS, VERSUS, alternativesSeo, alternativesSlug, versusSeo, versusSlug } from "@/content/competitors";
+import { COUNTRY_TOOL_PAGES } from "@/content/country-tools";
 import { EMI_PAGES } from "@/content/emi-pages";
 import { SALARY_PAGES } from "@/content/salary-pages";
 import { SIP_PAGES } from "@/content/sip-pages";
@@ -27,6 +29,9 @@ const all = [
   ...EMI_PAGES.map((p) => ({ path: `/emi/${p.slug}`, title: p.title, description: p.description })),
   ...SIP_PAGES.map((p) => ({ path: `/sip/${p.slug}`, title: p.title, description: p.description })),
   ...BANK_PAGES.map((p) => ({ path: `/bank-statement-import/${p.slug}`, title: p.title, description: p.description })),
+  ...COMPETITORS.map((c) => ({ path: `/alternatives/${alternativesSlug(c)}`, ...alternativesSeo(c) })),
+  ...VERSUS.map((c) => ({ path: `/compare/${versusSlug(c)}`, ...versusSeo(c) })),
+  ...COUNTRY_TOOL_PAGES.map((p) => ({ path: p.path, title: p.title, description: p.description })),
 ];
 
 describe("public page metadata", () => {

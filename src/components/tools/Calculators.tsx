@@ -24,6 +24,8 @@ import type { ToolKind } from "@/content/tools";
 
 /** The currency every general calculator on the page shows. The salary calculator ignores it: it is rupees by law. */
 const CurrencyCtx = createContext<CalcCurrency>("INR");
+/** Starting values for a page that sets its own, such as a country page: field key to value. */
+const DefaultsCtx = createContext<Record<string, string>>({});
 const useMoney = () => {
   const c = useContext(CurrencyCtx);
   return { fmt: (n: number) => formatAmount(n, c), sym: currencySymbol(c) };
@@ -34,7 +36,8 @@ const useMoney = () => {
  * with the same numbers. The address is read after the first render, so the server and the browser start alike.
  */
 function useParam(key: string, initial: string): [string, (v: string) => void] {
-  const [value, setValue] = useState(initial);
+  const overrides = useContext(DefaultsCtx);
+  const [value, setValue] = useState(overrides[key] ?? initial);
   useEffect(() => {
     const fromUrl = new URLSearchParams(window.location.search).get(key);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the address after hydration
@@ -409,15 +412,24 @@ function CopyLink() {
   );
 }
 
-export function Calculator({ kind }: { kind: ToolKind }) {
+export function Calculator({ kind, currency: fixed, defaults }: { kind: ToolKind; currency?: CalcCurrency; defaults?: Record<string, string> }) {
+  return (
+    <DefaultsCtx.Provider value={defaults ?? {}}>
+      <CalculatorInner kind={kind} fixed={fixed} />
+    </DefaultsCtx.Provider>
+  );
+}
+
+function CalculatorInner({ kind, fixed }: { kind: ToolKind; fixed?: CalcCurrency }) {
   const C = CALCULATORS[kind];
   const rupeesOnly = kind === "salary";
   const [currency, setCurrencyRaw] = useParam("c", "");
-  const [guess, setGuess] = useState<CalcCurrency>("INR");
+  const [guess, setGuess] = useState<CalcCurrency>(fixed ?? "INR");
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the browser's language is known only after hydration
-    setGuess(currencyForLocale(navigator.language));
-  }, []);
+    // A country page names its currency; elsewhere the browser's language suggests one, known only after hydration.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
+    if (!fixed) setGuess(currencyForLocale(navigator.language));
+  }, [fixed]);
   const active: CalcCurrency = rupeesOnly ? "INR" : isCalcCurrency(currency) ? currency : guess;
   const selectId = useId();
   return (

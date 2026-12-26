@@ -27,7 +27,6 @@ const nextConfig: NextConfig = {
         source: "/:path*",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(self)" },
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
@@ -35,6 +34,9 @@ const nextConfig: NextConfig = {
           { key: "X-FinTrack-Build", value: BUILD_SHA },
         ],
       },
+      // Every page refuses to be framed except the embeddable calculators under /embed, which any site may show.
+      ...["/", "/:path((?!embed/).*)"].map((source) => ({ source, headers: [{ key: "X-Frame-Options", value: "DENY" }] })),
+      { source: "/embed/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
       // Private areas and non-page endpoints are never indexed, whatever a page inside sets.
       ...["/app/:path*", "/api/:path*", "/auth/:path*"].map((source) => ({ source, headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] })),
     ];
