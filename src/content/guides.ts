@@ -468,7 +468,7 @@ export const GUIDES: Guide[] = [
         heading: "A worked example",
         body: [
           { t: "note", text: "Worked example with made-up figures: a CTC of ₹6,00,000 includes ₹21,600 of employer PF, ₹8,700 of gratuity and ₹30,000 of variable pay. The fixed gross is ₹5,39,700, about ₹45,000 a month. Take out ₹1,800 of employee PF and ₹200 of professional tax, and about ₹43,000 a month arrives before any TDS." },
-          { t: "p", text: "Your own breakup will differ. The [in-hand salary calculator](/tools/in-hand-salary-calculator) estimates take-home pay under the new tax regime from the figures in your offer." },
+          { t: "p", text: "Your own breakup will differ. The [in-hand salary calculator](/tools/in-hand-salary-calculator) estimates take-home pay under the new tax regime from the figures in your offer, and the [in-hand salary table](/salary) shows it for every CTC from 3 to 50 LPA." },
         ],
       },
       {

@@ -6,6 +6,7 @@ import robots from "@/app/robots";
 import { ARTICLES } from "@/content/help/articles";
 import { GUIDES } from "@/content/guides";
 import { LEGAL_DOCS } from "@/content/legal";
+import { SALARY_PAGES } from "@/content/salary-pages";
 import { TOOLS } from "@/content/tools";
 import { STATIC_PAGES, pageMetadata, privatePageMetadata, staticPageMetadata } from "./seo";
 import { homeStructuredData, jsonLdString } from "./structured-data";
@@ -19,6 +20,7 @@ const all = [
   ...TOOLS.map((t) => ({ path: `/tools/${t.slug}`, title: t.title, description: t.description })),
   ...GUIDES.map((g) => ({ path: `/guides/${g.slug}`, title: g.seoTitle ?? g.title, description: g.description })),
   ...LEGAL_DOCS.map((d) => ({ path: `/legal/${d.slug}`, title: d.title, description: d.summary })),
+  ...SALARY_PAGES.map((p) => ({ path: `/salary/${p.slug}`, title: p.title, description: p.description })),
 ];
 
 describe("public page metadata", () => {

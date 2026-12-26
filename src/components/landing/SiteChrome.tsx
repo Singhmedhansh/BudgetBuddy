@@ -77,6 +77,7 @@ const FOOTER = [
       { href: "/tools", label: "Free calculators" },
       { href: "/tools/budget-calculator", label: "Budget calculator" },
       { href: "/tools/in-hand-salary-calculator", label: "In-hand salary calculator" },
+      { href: "/salary", label: "In-hand salary by CTC" },
       { href: "/guides", label: "Money guides" },
       { href: "/help", label: "Help Centre" },
       { href: "/help/getting-started", label: "Getting started" },

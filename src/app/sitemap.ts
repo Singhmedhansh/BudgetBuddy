@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { ARTICLES } from "@/content/help/articles";
 import { GUIDES } from "@/content/guides";
 import { LEGAL_DOCS } from "@/content/legal";
+import { SALARY_PAGES, SALARY_PAGES_UPDATED } from "@/content/salary-pages";
 import { TOOLS } from "@/content/tools";
 import { STATIC_PAGES, absoluteUrl } from "@/config/seo";
 
@@ -14,6 +15,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...Object.values(STATIC_PAGES).map((p) => ({ url: absoluteUrl(p.path), changeFrequency: p.changeFrequency, priority: p.priority })),
     ...ARTICLES.map((a) => ({ url: absoluteUrl(`/help/${a.slug}`), changeFrequency: "monthly" as const, priority: 0.6 })),
     ...TOOLS.map((t) => ({ url: absoluteUrl(`/tools/${t.slug}`), changeFrequency: "monthly" as const, priority: 0.7 })),
+    ...SALARY_PAGES.map((p) => ({ url: absoluteUrl(`/salary/${p.slug}`), lastModified: SALARY_PAGES_UPDATED, changeFrequency: "yearly" as const, priority: 0.6 })),
     ...GUIDES.map((g) => ({ url: absoluteUrl(`/guides/${g.slug}`), lastModified: g.updated, changeFrequency: "monthly" as const, priority: 0.7 })),
     ...LEGAL_DOCS.map((d) => ({ url: absoluteUrl(`/legal/${d.slug}`), changeFrequency: "yearly" as const, priority: 0.3 })),
   ];

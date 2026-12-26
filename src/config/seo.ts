@@ -59,8 +59,15 @@ export const STATIC_PAGES = {
   },
   tools: {
     path: "/tools",
-    title: "Free Money Calculators: Budget, SIP, EMI and Salary",
+    title: "Free Money Calculators (2026): Budget, SIP, EMI and Salary",
     description: "Free money calculators in 12 currencies: 50/30/20 budget, student budget, loan EMI, savings goal, emergency fund, SIP and Indian in-hand salary. No sign-up.",
+    priority: 0.8,
+    changeFrequency: "monthly",
+  },
+  salary: {
+    path: "/salary",
+    title: "In-Hand Salary for Every CTC from 3 to 50 LPA (FY 2026-27)",
+    description: "Monthly take-home pay and yearly tax for every CTC from ₹3 lakh to ₹50 lakh under the new tax regime, with the full breakdown for each.",
     priority: 0.8,
     changeFrequency: "monthly",
   },

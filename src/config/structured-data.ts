@@ -118,3 +118,14 @@ export function guideStructuredData(guide: { slug: string; title: string; descri
     publisher: { "@type": "Organization", "@id": `${origin}/#organization`, name: BRAND.name, logo: { "@type": "ImageObject", url: absoluteUrl("/icon.svg") } },
   };
 }
+
+/** Questions answered on a page, as FAQPage data. Markdown links in the answers are reduced to their text. */
+export function faqStructuredData(path: string, faqs: { q: string; a: string }[]) {
+  const strip = (s: string) => s.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "@id": `${absoluteUrl(path)}#faq`,
+    mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: strip(f.a) } })),
+  };
+}
