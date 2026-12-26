@@ -5,7 +5,7 @@ import { BRAND } from "@/config/brand";
 import type { FeatureContent } from "@/content/features";
 
 /** One public feature page: heading, plain sections and a way to start. */
-export function FeaturePage({ content }: { content: FeatureContent }) {
+export function FeaturePage({ content, children }: { content: FeatureContent; children?: React.ReactNode }) {
   return (
     <PublicPage>
       <h1 className="text-3xl font-semibold tracking-tight">{content.heading}</h1>
@@ -20,6 +20,7 @@ export function FeaturePage({ content }: { content: FeatureContent }) {
           </section>
         ))}
       </div>
+      {children}
       <div className="mt-10 flex flex-wrap items-center gap-x-5 gap-y-3">
         <Link href="/signup" className="rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-fg hover:bg-primary-hover">
           Start free with {BRAND.assistantName}

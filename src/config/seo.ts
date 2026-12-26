@@ -71,6 +71,20 @@ export const STATIC_PAGES = {
     priority: 0.8,
     changeFrequency: "monthly",
   },
+  emi: {
+    path: "/emi",
+    title: "Loan EMI Table (2026): Personal, Home, Car and Education Loans",
+    description: "Monthly EMIs for common personal, home, car and education loan amounts, with EMIs at other rates and tenures for each loan.",
+    priority: 0.8,
+    changeFrequency: "monthly",
+  },
+  sip: {
+    path: "/sip",
+    title: "SIP Return Table (2026): ₹500 to ₹50,000 a Month",
+    description: "What a monthly SIP from ₹500 to ₹50,000 could grow to over 10, 15 and 20 years at assumed returns, with each figure broken down.",
+    priority: 0.8,
+    changeFrequency: "monthly",
+  },
   guides: {
     path: "/guides",
     title: "Money Guides for Students and Young Earners in India",

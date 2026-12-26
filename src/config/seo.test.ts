@@ -6,7 +6,10 @@ import robots from "@/app/robots";
 import { ARTICLES } from "@/content/help/articles";
 import { GUIDES } from "@/content/guides";
 import { LEGAL_DOCS } from "@/content/legal";
+import { BANK_PAGES } from "@/content/bank-pages";
+import { EMI_PAGES } from "@/content/emi-pages";
 import { SALARY_PAGES } from "@/content/salary-pages";
+import { SIP_PAGES } from "@/content/sip-pages";
 import { TOOLS } from "@/content/tools";
 import { STATIC_PAGES, pageMetadata, privatePageMetadata, staticPageMetadata } from "./seo";
 import { homeStructuredData, jsonLdString } from "./structured-data";
@@ -21,6 +24,9 @@ const all = [
   ...GUIDES.map((g) => ({ path: `/guides/${g.slug}`, title: g.seoTitle ?? g.title, description: g.description })),
   ...LEGAL_DOCS.map((d) => ({ path: `/legal/${d.slug}`, title: d.title, description: d.summary })),
   ...SALARY_PAGES.map((p) => ({ path: `/salary/${p.slug}`, title: p.title, description: p.description })),
+  ...EMI_PAGES.map((p) => ({ path: `/emi/${p.slug}`, title: p.title, description: p.description })),
+  ...SIP_PAGES.map((p) => ({ path: `/sip/${p.slug}`, title: p.title, description: p.description })),
+  ...BANK_PAGES.map((p) => ({ path: `/bank-statement-import/${p.slug}`, title: p.title, description: p.description })),
 ];
 
 describe("public page metadata", () => {

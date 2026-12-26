@@ -78,6 +78,8 @@ const FOOTER = [
       { href: "/tools/budget-calculator", label: "Budget calculator" },
       { href: "/tools/in-hand-salary-calculator", label: "In-hand salary calculator" },
       { href: "/salary", label: "In-hand salary by CTC" },
+      { href: "/emi", label: "Loan EMI table" },
+      { href: "/sip", label: "SIP return table" },
       { href: "/guides", label: "Money guides" },
       { href: "/help", label: "Help Centre" },
       { href: "/help/getting-started", label: "Getting started" },

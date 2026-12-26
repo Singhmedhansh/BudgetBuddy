@@ -10,6 +10,13 @@ import { breadcrumbData, toolStructuredData } from "@/config/structured-data";
 import { guideBySlug } from "@/content/guides";
 import { TOOLS, toolBySlug } from "@/content/tools";
 
+/** Ready-made tables for common figures, one per calculator that has them. */
+const TABLES: Partial<Record<string, { href: string; label: string }>> = {
+  salary: { href: "/salary", label: "In-hand salary for every CTC from 3 to 50 LPA" },
+  emi: { href: "/emi", label: "EMIs for common personal, home, car and education loans" },
+  sip: { href: "/sip", label: "What SIPs from ₹500 to ₹50,000 a month could grow to" },
+};
+
 export function generateStaticParams() {
   return TOOLS.map((t) => ({ slug: t.slug }));
 }
@@ -53,6 +60,13 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
         <Calculator kind={tool.kind} />
       </div>
       <p className="mt-3 text-xs text-muted">Estimates only, for planning. Nothing you type here is saved or sent anywhere.</p>
+      {TABLES[tool.kind] ? (
+        <p className="mt-2 text-sm">
+          <Link href={TABLES[tool.kind]!.href} className="text-primary hover:underline">
+            {TABLES[tool.kind]!.label}
+          </Link>
+        </p>
+      ) : null}
 
       <section aria-labelledby="how" className="mt-12">
         <h2 id="how" className="text-xl font-semibold">

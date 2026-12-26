@@ -2,7 +2,10 @@ import type { MetadataRoute } from "next";
 import { ARTICLES } from "@/content/help/articles";
 import { GUIDES } from "@/content/guides";
 import { LEGAL_DOCS } from "@/content/legal";
+import { BANK_PAGES, BANK_PAGES_UPDATED } from "@/content/bank-pages";
+import { EMI_PAGES, EMI_PAGES_UPDATED } from "@/content/emi-pages";
 import { SALARY_PAGES, SALARY_PAGES_UPDATED } from "@/content/salary-pages";
+import { SIP_PAGES, SIP_PAGES_UPDATED } from "@/content/sip-pages";
 import { TOOLS } from "@/content/tools";
 import { STATIC_PAGES, absoluteUrl } from "@/config/seo";
 
@@ -16,6 +19,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...ARTICLES.map((a) => ({ url: absoluteUrl(`/help/${a.slug}`), changeFrequency: "monthly" as const, priority: 0.6 })),
     ...TOOLS.map((t) => ({ url: absoluteUrl(`/tools/${t.slug}`), changeFrequency: "monthly" as const, priority: 0.7 })),
     ...SALARY_PAGES.map((p) => ({ url: absoluteUrl(`/salary/${p.slug}`), lastModified: SALARY_PAGES_UPDATED, changeFrequency: "yearly" as const, priority: 0.6 })),
+    ...EMI_PAGES.map((p) => ({ url: absoluteUrl(`/emi/${p.slug}`), lastModified: EMI_PAGES_UPDATED, changeFrequency: "yearly" as const, priority: 0.6 })),
+    ...SIP_PAGES.map((p) => ({ url: absoluteUrl(`/sip/${p.slug}`), lastModified: SIP_PAGES_UPDATED, changeFrequency: "yearly" as const, priority: 0.6 })),
+    ...BANK_PAGES.map((p) => ({ url: absoluteUrl(`/bank-statement-import/${p.slug}`), lastModified: BANK_PAGES_UPDATED, changeFrequency: "monthly" as const, priority: 0.7 })),
     ...GUIDES.map((g) => ({ url: absoluteUrl(`/guides/${g.slug}`), lastModified: g.updated, changeFrequency: "monthly" as const, priority: 0.7 })),
     ...LEGAL_DOCS.map((d) => ({ url: absoluteUrl(`/legal/${d.slug}`), changeFrequency: "yearly" as const, priority: 0.3 })),
   ];
