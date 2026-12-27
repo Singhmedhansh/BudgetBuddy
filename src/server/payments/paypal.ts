@@ -276,13 +276,14 @@ export function paypalEventSaleId(event: unknown): string | null {
   return null;
 }
 
-export type PaypalCheck = "ok" | "found" | "not_found" | "missing" | "failed";
+export type PaypalCheck = "ok" | "found" | "not_found" | "missing" | "failed" | "plan_mismatch" | "wrong_url" | "missing_events";
 
 /**
  * Whether the configured PayPal keys, plans and webhook work, without moving money or creating anything: one
- * sign-in, then a read of each plan and of the webhook. Only these words come back, never an id, a key or PayPal's reply.
+ * sign-in, then a read of each plan (checked the way checkout checks it) and of the webhook. Only these words and
+ * each plan's public price come back, never an id, a key or PayPal's reply.
  */
-export async function paypalHealth(cfg: PaypalConfig, fetcher: typeof fetch = fetch) {
+export async function paypalHealth(cfg: PaypalConfig, webhookUrl: string, fetcher: typeof fetch = fetch) {
   let tokenOk = true;
   try {
     tokenCache = null;
@@ -290,22 +291,39 @@ export async function paypalHealth(cfg: PaypalConfig, fetcher: typeof fetch = fe
   } catch {
     tokenOk = false;
   }
-  const read = async (path: string | undefined, id: string | undefined): Promise<PaypalCheck> => {
-    if (!id) return "missing";
-    if (!tokenOk) return "failed";
+  const fail = (e: unknown): PaypalCheck => (e instanceof BillingError && (e.code === "not_found" || e.code === "plan_mismatch") ? e.code : "failed");
+  const plan = async (interval: Interval, id: string | undefined, trialDays?: number): Promise<{ check: PaypalCheck; price?: string }> => {
+    if (!id) return { check: "missing" };
+    if (!tokenOk) return { check: "failed" };
     try {
-      await call(cfg, "GET", `${path}/${encodeURIComponent(id)}`, undefined, fetcher);
-      return "found";
+      const p = await readPlanPrice(cfg, interval, fetcher, { trialDays, planId: id });
+      return { check: "ok", price: `${p.currency} ${(p.amountMinor / 100).toFixed(2)}` };
     } catch (e) {
-      return e instanceof BillingError && e.code === "not_found" ? "not_found" : "failed";
+      return { check: fail(e) };
     }
   };
-  const plans = {
-    monthly: await read("/v1/billing/plans", cfg.planIds.month),
-    yearly: await read("/v1/billing/plans", cfg.planIds.year),
-    monthlyTrial: await read("/v1/billing/plans", cfg.trialPlanIds?.month),
-    yearlyTrial: await read("/v1/billing/plans", cfg.trialPlanIds?.year),
+  const webhook = async (): Promise<PaypalCheck> => {
+    if (!cfg.webhookId) return "missing";
+    if (!tokenOk) return "failed";
+    try {
+      const w = await call<{ url?: string; event_types?: { name?: string }[] }>(cfg, "GET", `/v1/notifications/webhooks/${encodeURIComponent(cfg.webhookId)}`, undefined, fetcher);
+      if (w.url !== webhookUrl) return "wrong_url";
+      const names = new Set((w.event_types ?? []).map((e) => e.name));
+      if (!names.has("*") && PAYPAL_REQUIRED_EVENTS.some((e) => !names.has(e))) return "missing_events";
+      return "ok";
+    } catch (e) {
+      return fail(e);
+    }
   };
-  const webhook = await read("/v1/notifications/webhooks", cfg.webhookId);
-  return { mode: cfg.mode, signIn: (tokenOk ? "ok" : "failed") as PaypalCheck, plans, webhook };
+  return {
+    mode: cfg.mode,
+    signIn: (tokenOk ? "ok" : "failed") as PaypalCheck,
+    plans: {
+      monthly: await plan("month", cfg.planIds.month),
+      yearly: await plan("year", cfg.planIds.year),
+      monthlyTrial: await plan("month", cfg.trialPlanIds?.month, TRIAL_DAYS),
+      yearlyTrial: await plan("year", cfg.trialPlanIds?.year, TRIAL_DAYS),
+    },
+    webhook: await webhook(),
+  };
 }
