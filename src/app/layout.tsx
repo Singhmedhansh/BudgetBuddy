@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Fraunces, Hanken_Grotesk } from "next/font/google";
+import { ConsentBanner } from "@/components/analytics/ConsentBanner";
+import { ProductAnalytics } from "@/components/analytics/ProductAnalytics";
+import { posthogBrowserConfig } from "@/server/posthog";
 import { NavTracker } from "@/components/nav/NavTracker";
 import { PublicAnalytics } from "@/components/nav/PublicAnalytics";
 import { BRAND } from "@/config/brand";
@@ -49,6 +52,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <NavTracker />
         </Suspense>
         <PublicAnalytics />
+        <ProductAnalytics {...posthogBrowserConfig()} />
+        <ConsentBanner enabled={!!posthogBrowserConfig().token} />
       </body>
     </html>
   );

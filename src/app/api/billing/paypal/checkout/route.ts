@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { captureProductEvent } from "@/server/posthog";
 import { z } from "zod";
 import { BRAND } from "@/config/brand";
 import { TRIAL_DAYS } from "@/config/plans";
@@ -52,6 +53,7 @@ export async function POST(request: NextRequest) {
     }
     const origin = await siteUrl();
     const created = await createPaypalSubscription(cfg, interval, session.user.id, { returnUrl: `${origin}/api/billing/paypal/return`, cancelUrl: `${origin}/app/checkout?checkout=cancelled`, brand: BRAND.name }, undefined, trialOpts);
+    captureProductEvent("checkout started", session.user.id);
     await insertPending(admin, { userId: session.user.id, provider: "paypal", providerSubscriptionId: created.id, interval, amountMinor: created.amountMinor, currency: created.currency, trialDays, ...(coupon ? { couponId: coupon.id, planRef: created.planId } : {}) });
     return NextResponse.json({ approveUrl: created.approveUrl, trial: trialDays > 0, trialDays, testMode: cfg.mode === "sandbox" });
   } catch (e) {

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { captureProductEvent } from "@/server/posthog";
 import { createAdminClient } from "@/server/admin";
 import { paypalConfig } from "@/server/payments/config";
 import { currentUser } from "@/server/payments/http";
@@ -25,6 +26,7 @@ export async function GET(request: NextRequest) {
     if (!row || row.user_id !== session.user.id) return done("failed");
     const event = await syncPaypalSubscription(cfg, row, { eventId: `return:${id}:${Math.floor(Date.now() / 60_000)}`, eventType: "checkout.returned" });
     await applyBillingEvent(admin, event);
+    captureProductEvent("checkout returned", session.user.id);
     return done(event.subscription?.status === "active" ? "success" : event.subscription?.status === "pending" ? "pending" : "failed");
   } catch (e) {
     if (e instanceof BillingError && e.code !== "provider_error") await audit(admin, { userId: session.user.id, provider: "paypal", actor: "checkout", action: "verification_failed", detail: { reason: e.code, subscription: id } });

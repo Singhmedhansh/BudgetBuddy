@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ConsentSettingsLink } from "@/components/analytics/ConsentBanner";
 import { Logo } from "@/components/brand/Logo";
 import { BRAND } from "@/config/brand";
 import { HeaderClient, type Menu } from "./HeaderClient";
@@ -140,6 +141,7 @@ export function SiteFooter() {
       <div className="relative border-t border-white/10">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-5 py-6 text-xs text-white/50 sm:flex-row sm:justify-between">
           <p>© FinTrack. All rights reserved.</p>
+          <ConsentSettingsLink className="text-left hover:text-white" />
           <p className="max-w-xl sm:text-right">FinTrack helps you record and understand your finances. It does not give financial advice or move money.</p>
         </div>
       </div>

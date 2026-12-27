@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { captureProductEvent } from "@/server/posthog";
 import { z } from "zod";
 import { BRAND } from "@/config/brand";
 import { TRIAL_DAYS } from "@/config/plans";
@@ -54,6 +55,7 @@ export async function POST(request: NextRequest) {
       await insertPending(admin, { userId: session.user.id, provider: "razorpay", providerSubscriptionId: created.id, interval, amountMinor: created.amountMinor, currency: created.currency, trialDays, ...(coupon ? { couponId: coupon.id } : {}) });
       providerId = created.id;
     }
+    captureProductEvent("checkout started", session.user.id);
     const price = expectedRazorpayPrice(interval);
     const period = interval === "month" ? "1 month" : "1 year";
     const billed = interval === "month" ? "monthly" : "yearly";

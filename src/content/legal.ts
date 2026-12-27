@@ -42,7 +42,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
             "You decide what goes into FinTrack. It never connects to your bank, never asks for your bank password and never sees your card number.",
             "Your records live in a database in Mumbai, India, behind access rules enforced by the database itself, so no other user can read them.",
             `When you ask ${FINN} about your own money, only the figures that question needs, with the names you gave things in your records (for example your accounts, categories, merchants, bills and goals), are sent to an AI provider to write the answer. Your own name, email, phone number, password and payment details are never sent.`,
-            "We do not sell your data or run ads. When enabled, PostHog receives a pseudonymous identifier and a small set of product milestone events from our servers.",
+            "We do not sell your data or run ads. When enabled, PostHog receives a pseudonymous identifier and a small set of product milestone events from our servers, and, only if you allow analytics, which pages you open in your browser.",
             "You can download everything or delete your account yourself, at any time, on any plan, from Settings, Data and privacy.",
           ),
         ],
@@ -99,7 +99,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
           list(
             "Supabase: database, sign-in and private file storage. Your records are stored in its Mumbai, India (ap-south-1) region.",
             "Vercel: hosts the website and the servers that run FinTrack.",
-            "PostHog: when enabled, processes pseudonymous milestone events to measure how people set up and use FinTrack. It receives no bank statements, amounts, merchant names, Finn messages, email addresses or browser recordings from this integration.",
+            "PostHog: when enabled, processes pseudonymous milestone events to measure how people set up and use FinTrack and, only if you allow analytics, the pages you open and the features you use in your browser, with every address cut to its path. It receives no bank statements, amounts, merchant names, Finn messages, email addresses or screen recordings from this integration.",
             "Sentry: receives a report when FinTrack itself breaks (the kind of error, the page it happened on and the build). Reports are stripped of amounts, descriptions, statement text, names, emails, cookies and IP addresses before they leave our servers, and are only sent when error monitoring is switched on.",
             "Razorpay (customers in India) and PayPal (customers elsewhere): take payments for FinTrack One. Card, UPI and bank details go straight to them and never reach FinTrack.",
             `AI providers used by ${FINN} and the statement reader, listed in the next section.`,
@@ -340,11 +340,11 @@ export const LEGAL_DOCS: LegalDoc[] = [
   {
     slug: "cookies",
     title: "Cookie Policy",
-    summary: "Every cookie and browser storage item FinTrack sets, what each one does and how long it lasts. No advertising or analytics cookies.",
+    summary: "Every cookie and browser storage item FinTrack sets, what each one does and how long it lasts. No advertising cookies, and analytics only if you allow it.",
     sections: [
       {
         heading: "Our approach",
-        blocks: [p("FinTrack sets only what it needs to work and to remember a few choices you make. There are no advertising, analytics or third-party tracking cookies. The payment providers' checkout windows (Razorpay, PayPal) set their own cookies while you are paying, under their own policies.")],
+        blocks: [p("FinTrack sets only what it needs to work and to remember a few choices you make. There are no advertising cookies. Analytics cookies are set only if you choose Allow when asked, and you can change your answer at any time from Cookie settings at the foot of every page. The payment providers' checkout windows (Razorpay, PayPal) set their own cookies while you are paying, under their own policies.")],
       },
       {
         heading: "Cookies",
@@ -355,6 +355,8 @@ export const LEGAL_DOCS: LegalDoc[] = [
             "bb-space (essential, 1 year): remembers which of your spaces (for example personal or household) you last opened.",
             "bb-last-provider (convenience, 180 days): remembers whether you last signed in with email or Google on this device, to show a hint on the login page. It stores no email address.",
             "bb-finn-try (essential for the home page demo, 30 days): a signed counter of the two messages a visitor can send Finn without an account, so they can be counted towards an account created afterwards. It holds only the count.",
+            "ft_analytics (essential, 180 days): remembers whether you allowed analytics, so you are asked only once.",
+            "ph_…_posthog (analytics, 1 year, only if you allow analytics): a random visitor id PostHog uses to count visits and page views. A copy is kept in this site's local storage.",
           ),
         ],
       },

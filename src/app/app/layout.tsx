@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { IdentifyVisitor } from "@/components/analytics/ProductAnalytics";
+import { analyticsId } from "@/server/posthog";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -106,6 +108,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
       <ThemeSync theme={profile.theme} />
+      {analyticsId(user.id) ? <IdentifyVisitor id={analyticsId(user.id)!} /> : null}
       {profile.onboarding_completed_at ? <ProductActivity key={user.id} /> : null}
       <BottomNav />
       <BackToTop />

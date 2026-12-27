@@ -7,15 +7,31 @@ type ProductEvent =
   | "account created"
   | "transaction recorded"
   | "statement imported"
-  | "finn transaction recorded";
+  | "finn transaction recorded"
+  | "checkout started"
+  | "checkout returned";
 
-export function captureProductEvent(event: ProductEvent, userId: string, sample = false) {
+const HOSTS = ["https://us.i.posthog.com", "https://eu.i.posthog.com"];
+
+/** The project token and ingestion host, or nothing when PostHog is not set up. The token is public by design. */
+export function posthogBrowserConfig(): { token?: string; host?: string } {
   const token = process.env.POSTHOG_PROJECT_TOKEN?.trim();
   const host = process.env.POSTHOG_HOST?.trim().replace(/\/$/, "");
-  if (sample || !token?.startsWith("phc_") || !host ||
-      !["https://us.i.posthog.com", "https://eu.i.posthog.com"].includes(host)) return;
+  if (!token?.startsWith("phc_") || !host || !HOSTS.includes(host)) return {};
+  return { token, host };
+}
 
-  const distinctId = createHmac("sha256", token).update("fintrack:" + userId).digest("hex");
+/** The pseudonymous id a person has in PostHog, the same from the server and the browser. Never their email or name. */
+export function analyticsId(userId: string): string | null {
+  const { token } = posthogBrowserConfig();
+  return token ? createHmac("sha256", token).update("fintrack:" + userId).digest("hex") : null;
+}
+
+export function captureProductEvent(event: ProductEvent, userId: string, sample = false) {
+  const { token, host } = posthogBrowserConfig();
+  if (sample || !token || !host) return;
+
+  const distinctId = analyticsId(userId)!;
   const timestamp = new Date().toISOString();
   after(async () => {
     try {

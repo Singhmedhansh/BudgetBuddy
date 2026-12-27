@@ -4,6 +4,7 @@ import { Bell, CircleUserRound, HelpCircle, LogOut, Settings, ShieldCheck, Slide
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { signOut } from "@/app/(auth)/actions";
+import { resetVisitor } from "@/components/analytics/ProductAnalytics";
 
 export interface AccountMenuProps {
   name: string;
@@ -131,7 +132,7 @@ export function AccountMenu({ name, email, avatarUrl, isPlatformOwner, profile, 
             </Link>
           ) : null}
           <div className="my-1 border-t border-line" />
-          <form action={signOut}>
+          <form action={signOut} onSubmit={() => resetVisitor()}>
             <button type="submit" role="menuitem" tabIndex={-1} className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-sm outline-none transition-colors hover:bg-sage focus-visible:bg-sage">
               <LogOut size={16} aria-hidden className="text-muted" />
               Sign out
