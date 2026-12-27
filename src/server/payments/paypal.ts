@@ -275,3 +275,37 @@ export function paypalEventSaleId(event: unknown): string | null {
   if (type === "PAYMENT.SALE.REFUNDED" || type === "PAYMENT.SALE.REVERSED") return e.resource?.sale_id ?? null;
   return null;
 }
+
+export type PaypalCheck = "ok" | "found" | "not_found" | "missing" | "failed";
+
+/**
+ * Whether the configured PayPal keys, plans and webhook work, without moving money or creating anything: one
+ * sign-in, then a read of each plan and of the webhook. Only these words come back, never an id, a key or PayPal's reply.
+ */
+export async function paypalHealth(cfg: PaypalConfig, fetcher: typeof fetch = fetch) {
+  let tokenOk = true;
+  try {
+    tokenCache = null;
+    await token(cfg, fetcher);
+  } catch {
+    tokenOk = false;
+  }
+  const read = async (path: string | undefined, id: string | undefined): Promise<PaypalCheck> => {
+    if (!id) return "missing";
+    if (!tokenOk) return "failed";
+    try {
+      await call(cfg, "GET", `${path}/${encodeURIComponent(id)}`, undefined, fetcher);
+      return "found";
+    } catch (e) {
+      return e instanceof BillingError && e.code === "not_found" ? "not_found" : "failed";
+    }
+  };
+  const plans = {
+    monthly: await read("/v1/billing/plans", cfg.planIds.month),
+    yearly: await read("/v1/billing/plans", cfg.planIds.year),
+    monthlyTrial: await read("/v1/billing/plans", cfg.trialPlanIds?.month),
+    yearlyTrial: await read("/v1/billing/plans", cfg.trialPlanIds?.year),
+  };
+  const webhook = await read("/v1/notifications/webhooks", cfg.webhookId);
+  return { mode: cfg.mode, signIn: (tokenOk ? "ok" : "failed") as PaypalCheck, plans, webhook };
+}
