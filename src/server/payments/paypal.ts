@@ -302,6 +302,7 @@ export async function paypalHealth(cfg: PaypalConfig, webhookUrl: string, fetche
       return { check: fail(e) };
     }
   };
+  let missingEvents: string[] = [];
   const webhook = async (): Promise<PaypalCheck> => {
     if (!cfg.webhookId) return "missing";
     if (!tokenOk) return "failed";
@@ -309,7 +310,8 @@ export async function paypalHealth(cfg: PaypalConfig, webhookUrl: string, fetche
       const w = await call<{ url?: string; event_types?: { name?: string }[] }>(cfg, "GET", `/v1/notifications/webhooks/${encodeURIComponent(cfg.webhookId)}`, undefined, fetcher);
       if (w.url !== webhookUrl) return "wrong_url";
       const names = new Set((w.event_types ?? []).map((e) => e.name));
-      if (!names.has("*") && PAYPAL_REQUIRED_EVENTS.some((e) => !names.has(e))) return "missing_events";
+      missingEvents = names.has("*") ? [] : PAYPAL_REQUIRED_EVENTS.filter((e) => !names.has(e));
+      if (missingEvents.length) return "missing_events";
       return "ok";
     } catch (e) {
       return fail(e);
@@ -325,5 +327,7 @@ export async function paypalHealth(cfg: PaypalConfig, webhookUrl: string, fetche
       yearlyTrial: await plan("year", cfg.trialPlanIds?.year, TRIAL_DAYS),
     },
     webhook: await webhook(),
+    /** Event names the webhook does not subscribe to yet. Event names are public, so they can be shown. */
+    missingEvents,
   };
 }

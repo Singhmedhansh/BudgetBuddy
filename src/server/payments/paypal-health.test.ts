@@ -40,6 +40,7 @@ describe("paypalHealth", () => {
       signIn: "ok",
       plans: { monthly: { check: "ok", price: "USD 2.99" }, yearly: { check: "not_found" }, monthlyTrial: { check: "ok", price: "USD 2.99" }, yearlyTrial: { check: "missing" } },
       webhook: "ok",
+      missingEvents: [],
     });
     expect(calls.filter((c) => !c.endsWith("/v1/oauth2/token")).every((c) => c.startsWith("GET "))).toBe(true);
   });
@@ -47,6 +48,16 @@ describe("paypalHealth", () => {
   it("flags a webhook pointed at another address", async () => {
     const r = await paypalHealth(cfg, "https://elsewhere.example/api/webhooks/paypal", fake([]));
     expect(r.webhook).toBe("wrong_url");
+  });
+
+  it("names the events the webhook is missing", async () => {
+    const saved = bodies["WH-1"];
+    bodies["WH-1"] = { url: URL_OK, event_types: [{ name: "PAYMENT.SALE.COMPLETED" }] };
+    const r = await paypalHealth(cfg, URL_OK, fake([]));
+    bodies["WH-1"] = saved;
+    expect(r.webhook).toBe("missing_events");
+    expect(r.missingEvents).toContain("BILLING.SUBSCRIPTION.ACTIVATED");
+    expect(r.missingEvents).not.toContain("PAYMENT.SALE.COMPLETED");
   });
 
   it("says the sign-in failed when the keys are refused", async () => {
