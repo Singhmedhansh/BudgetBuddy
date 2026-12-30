@@ -57,11 +57,11 @@ describe("payment configuration", () => {
   it("with billing off, no provider is offered even when both are fully configured", () => {
     const env = { RAZORPAY_KEY_ID: "rzp_test_abc", RAZORPAY_KEY_SECRET: "s", PAYPAL_CLIENT_ID: "c", PAYPAL_CLIENT_SECRET: "s", PAYPAL_PLAN_ID_ONE_MONTHLY: "P" };
     expect(checkoutProviders(env).razorpay.length).toBeGreaterThan(0);
-    expect(checkoutProviders({ ...env, BILLING_ENABLED: "false" })).toEqual({ razorpay: [], paypal: [], paypalTrial: [], testMode: false });
+    expect(checkoutProviders({ ...env, BILLING_ENABLED: "false" })).toEqual({ razorpay: [], paypal: [], paypalTrial: [], dodo: [], testMode: false });
   });
   it("tells the UI only which providers and periods are available, never ids or secrets", () => {
     const s = checkoutProviders({ RAZORPAY_KEY_ID: "rzp_test_abc", RAZORPAY_KEY_SECRET: "SECRETVALUE", RAZORPAY_PLAN_ID_ONE_MONTHLY: "plan_M", PAYPAL_CLIENT_ID: "c", PAYPAL_CLIENT_SECRET: "s" });
-    expect(s).toEqual({ razorpay: ["month"], paypal: [], paypalTrial: [], testMode: true });
+    expect(s).toEqual({ razorpay: ["month"], paypal: [], paypalTrial: [], dodo: [], testMode: true });
     expect(JSON.stringify(s)).not.toMatch(/SECRETVALUE|plan_M|rzp_/);
   });
 });

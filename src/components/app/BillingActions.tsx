@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AUTH_CHARGE_INR } from "@/config/plans";
 
-type Provider = "razorpay" | "paypal";
+type Provider = "razorpay" | "paypal" | "dodo_inr" | "dodo";
+const isDodo = (p: Provider) => p === "dodo" || p === "dodo_inr";
 type Interval = "month" | "year";
 
 interface RazorpayCheckoutResponse {
@@ -56,15 +57,17 @@ export interface CheckoutProps {
   /** Which providers can start a checkout, and for which periods. Never keys or ids. */
   razorpay: Interval[];
   paypal: Interval[];
+  /** Dodo Payments periods: sold in rupees (UPI and Indian cards) and dollars (cards), both with the free trial. */
+  dodo?: Interval[];
   /** The PayPal periods that have a free-trial plan. */
   paypalTrial: Interval[];
   defaultProvider: Provider;
   /** Formatted prices in the currency each provider charges. */
-  prices: { razorpay: PlanPrices; paypal: PlanPrices };
+  prices: Record<Provider, PlanPrices>;
   /** How much cheaper the yearly plan is than twelve months, in percent, per provider. */
-  savings: { razorpay: number; paypal: number };
+  savings: Record<Provider, number>;
   /** The yearly price spread over twelve months, formatted, per provider. */
-  yearlyPerMonth?: { razorpay: string; paypal: string };
+  yearlyPerMonth?: Record<Provider, string>;
   /** This person can start the free trial (first subscription only). */
   trial?: boolean;
   trialDays?: number;
@@ -75,14 +78,19 @@ export interface CheckoutProps {
   features: string[];
 }
 
-const PROVIDER_NAME: Record<Provider, string> = { razorpay: "Razorpay", paypal: "PayPal" };
+const PROVIDER_NAME: Record<Provider, string> = { razorpay: "Razorpay", paypal: "PayPal", dodo_inr: "Dodo Payments", dodo: "Dodo Payments" };
+const PROVIDER_CHOICE: Record<Provider, string> = { razorpay: "India (UPI, cards, netbanking)", dodo_inr: "India (UPI or card, in ₹)", dodo: "Card (in US$)", paypal: "PayPal (in US$)" };
 const pill = (on: boolean) => `cursor-pointer rounded-full border px-4 py-1.5 text-sm transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary ${on ? "border-primary bg-sage font-medium" : "border-line-strong hover:border-primary"}`;
 
-export function CheckoutPanel({ razorpay, paypal, paypalTrial, defaultProvider, prices, savings, yearlyPerMonth, trial = false, trialDays = 0, razorpayOneTime = false, planName, features }: CheckoutProps) {
+export function CheckoutPanel({ razorpay, paypal, dodo = [], paypalTrial, defaultProvider, prices, savings, yearlyPerMonth, trial = false, trialDays = 0, razorpayOneTime = false, planName, features }: CheckoutProps) {
   const router = useRouter();
-  const available: Provider[] = [...(razorpay.length ? (["razorpay"] as const) : []), ...(paypal.length ? (["paypal"] as const) : [])];
+  const available: Provider[] = [
+    ...(dodo.length ? (["dodo_inr"] as const) : razorpay.length ? (["razorpay"] as const) : []),
+    ...(dodo.length ? (["dodo"] as const) : []),
+    ...(paypal.length ? (["paypal"] as const) : []),
+  ];
   const [provider, setProvider] = useState<Provider>(available.includes(defaultProvider) ? defaultProvider : available[0]);
-  const periods = provider === "razorpay" ? razorpay : paypal;
+  const periods = isDodo(provider) ? dodo : provider === "razorpay" ? razorpay : paypal;
   const [interval, setInterval] = useState<Interval>("year");
   const chosen: Interval = periods.includes(interval) ? interval : periods[0];
   const [openedAt] = useState(() => Date.now());
@@ -93,11 +101,11 @@ export function CheckoutPanel({ razorpay, paypal, paypalTrial, defaultProvider, 
   const [applied, setApplied] = useState<{ code: string; days: number; key: string } | null>(null);
   const [codeNote, setCodeNote] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
   const key = `${provider}:${chosen}`;
-  const subscription = provider === "paypal" || !razorpayOneTime;
+  const subscription = provider !== "razorpay" || !razorpayOneTime;
   const coupon = applied && applied.key === key ? applied : null;
   // The trial is offered, never forced: a first-time subscriber chooses between it and paying today.
   const [start, setStart] = useState<"trial" | "now">("trial");
-  const trialAvailable = subscription && trial && (provider === "razorpay" ? true : paypalTrial.includes(chosen));
+  const trialAvailable = subscription && trial && (provider === "razorpay" || isDodo(provider) ? true : paypalTrial.includes(chosen));
   const trialHere = trialAvailable && start === "trial";
   const startNow = trialAvailable && start === "now";
   const days = coupon ? coupon.days : trialDays;
@@ -136,11 +144,17 @@ export function CheckoutPanel({ razorpay, paypal, paypalTrial, defaultProvider, 
     setBusy(true);
     setNote(null);
     try {
-      if (code.trim() && trialHere && !(await applyCode())) {
+      if (code.trim() && trialHere && !isDodo(provider) && !(await applyCode())) {
         setBusy(false);
         return;
       }
       const withCode = trialHere && code.trim() ? { coupon: code.trim() } : startNow ? { startNow: true } : {};
+      if (isDodo(provider)) {
+        const r = await post<{ checkoutUrl?: string }>("/api/billing/dodo/checkout", { interval: chosen, currency: provider === "dodo_inr" ? "INR" : "USD", ...(startNow ? { startNow: true } : {}) });
+        if (!r.ok || !r.data.checkoutUrl) throw new Error(r.data.message ?? "Could not start checkout.");
+        window.location.assign(r.data.checkoutUrl);
+        return; // leaving the page: keep the button disabled
+      }
       if (provider === "paypal") {
         const r = await post<{ approveUrl?: string }>("/api/billing/paypal/checkout", { interval: chosen, ...withCode });
         if (!r.ok || !r.data.approveUrl) throw new Error(r.data.message ?? "Could not start PayPal.");
@@ -180,7 +194,7 @@ export function CheckoutPanel({ razorpay, paypal, paypalTrial, defaultProvider, 
   }
 
   if (available.length === 0) return <p className="text-sm text-muted">Payments are not switched on yet. Your Free plan keeps working in the meantime.</p>;
-  const firstCharge = new Date(openedAt + days * 86_400_000).toLocaleDateString(provider === "razorpay" ? "en-IN" : "en-US", { day: "numeric", month: "short", year: "numeric" });
+  const firstCharge = new Date(openedAt + days * 86_400_000).toLocaleDateString(provider === "razorpay" || provider === "dodo_inr" ? "en-IN" : "en-US", { day: "numeric", month: "short", year: "numeric" });
   const dueToday = trialHere ? "Free" : price;
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
@@ -192,7 +206,7 @@ export function CheckoutPanel({ razorpay, paypal, paypalTrial, defaultProvider, 
               {available.map((p) => (
                 <label key={p} className={pill(provider === p)}>
                   <input type="radio" name="provider" value={p} checked={provider === p} onChange={() => setProvider(p)} className="sr-only" />
-                  {p === "razorpay" ? "India (UPI, cards, netbanking)" : "International (PayPal)"}
+                  {PROVIDER_CHOICE[p]}
                 </label>
               ))}
             </div>
@@ -224,7 +238,7 @@ export function CheckoutPanel({ razorpay, paypal, paypalTrial, defaultProvider, 
             <div className="grid gap-3 sm:grid-cols-2">
               {(
                 [
-                  { id: "trial", title: `Try free for ${days} days`, body: <>{provider === "razorpay" ? `₹${AUTH_CHARGE_INR} refundable authorisation today.` : "Nothing to pay today."} {price} on <span suppressHydrationWarning>{firstCharge}</span>, unless you cancel before then.</> },
+                  { id: "trial", title: `Try free for ${days} days`, body: <>{provider === "razorpay" ? `₹${AUTH_CHARGE_INR} refundable authorisation today.` : isDodo(provider) ? "Nothing to pay today. You set up your card or UPI autopay now." : "Nothing to pay today."} {price} on <span suppressHydrationWarning>{firstCharge}</span>, unless you cancel before then.</> },
                   { id: "now", title: "Start now and pay today", body: <>Pay {price} today. {planName} is active straight away and renews every {per}.</> },
                 ] as const
               ).map((o) => (
@@ -239,7 +253,7 @@ export function CheckoutPanel({ razorpay, paypal, paypalTrial, defaultProvider, 
             </div>
           </fieldset>
         ) : null}
-        {trialHere ? (
+        {trialHere && !isDodo(provider) ? (
           <div>
             <label htmlFor="promo" className="mb-2 block font-semibold">
               Promo code <span className="font-normal text-muted">(optional)</span>
@@ -356,7 +370,7 @@ export function CheckoutPanel({ razorpay, paypal, paypalTrial, defaultProvider, 
               ? `Pay ${price} for 1 ${per}`
               : trialHere
                 ? `Start your ${days}-day free trial`
-                : provider === "razorpay"
+                : provider === "razorpay" || isDodo(provider)
                   ? `Subscribe for ${price} a ${per}`
                   : "Continue to PayPal"}
         </button>
@@ -379,6 +393,7 @@ export function CheckoutPanel({ razorpay, paypal, paypalTrial, defaultProvider, 
           </p>
         ) : null}
         {provider === "paypal" ? <p className="text-sm text-muted">{PROVIDER_NAME.paypal} shows the exact price and currency before you approve anything.</p> : null}
+        {isDodo(provider) ? <p className="text-sm text-muted">You pay on Dodo Payments&apos; secure page. Dodo is the seller of record and the price includes any tax.</p> : null}
         {note ? (
           <p role={note.kind === "error" ? "alert" : "status"} className={`rounded-md border px-3 py-2.5 text-sm ${note.kind === "error" ? "border-neg/50 bg-neg/10 text-neg-text" : "border-pos/50 bg-pos/10 text-pos-text"}`}>
             {note.text}

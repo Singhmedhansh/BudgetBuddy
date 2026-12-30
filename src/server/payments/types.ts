@@ -29,7 +29,7 @@ export interface PaymentPatch {
 
 /** One provider event, normalised. The database applies it atomically and idempotently (billing_apply_event). */
 export interface BillingEvent {
-  provider: "razorpay" | "paypal";
+  provider: "razorpay" | "paypal" | "dodo";
   eventId: string;
   eventType: string;
   eventAt: Date;

@@ -17,7 +17,7 @@ export type WebhookResult =
 /** Provider event types are short upper/lower-case dotted names. Anything else is cut, so a hostile body cannot fill the log. */
 const safeType = (t: unknown) => (typeof t === "string" && /^[A-Za-z0-9._-]{1,80}$/.test(t) ? t : undefined);
 
-export function logWebhook(provider: "razorpay" | "paypal", result: WebhookResult, status: number, detail: { type?: unknown; eventId?: unknown } = {}): void {
+export function logWebhook(provider: "razorpay" | "paypal" | "dodo", result: WebhookResult, status: number, detail: { type?: unknown; eventId?: unknown } = {}): void {
   const eventId = typeof detail.eventId === "string" && /^[A-Za-z0-9._:-]{1,80}$/.test(detail.eventId) ? detail.eventId : undefined;
   const line = JSON.stringify({ event: "billing.webhook", provider, result, status, type: safeType(detail.type), eventId });
   if (status >= 500 || result === "invalid_signature") console.warn(line);

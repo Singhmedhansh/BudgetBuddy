@@ -149,7 +149,7 @@ export default async function BillingPage({
       <div className="max-w-2xl space-y-10">
         {notice ? <Notice kind={notice.kind}>{notice.text}</Notice> : null}
         {providers.testMode &&
-        (providers.razorpay.length > 0 || providers.paypal.length > 0) ? (
+        (providers.razorpay.length > 0 || providers.paypal.length > 0 || providers.dodo.length > 0) ? (
           <p
             role="note"
             className="rounded-md border border-warn/50 bg-warn/10 px-3 py-2.5 text-sm text-warn-text"
@@ -211,7 +211,7 @@ export default async function BillingPage({
                     <dd className="font-medium">
                       <Money minor={sub.amount_minor} currency={sub.currency} />{" "}
                       {sub.interval === "month" ? "monthly" : "yearly"} via{" "}
-                      {sub.provider === "razorpay" ? "Razorpay" : "PayPal"}
+                      {sub.provider === "razorpay" ? "Razorpay" : sub.provider === "dodo" ? "Dodo Payments" : "PayPal"}
                     </dd>
                   </div>
                 ) : null}

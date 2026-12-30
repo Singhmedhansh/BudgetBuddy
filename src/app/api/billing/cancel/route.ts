@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/server/admin";
-import { paypalConfig, razorpayConfig } from "@/server/payments/config";
+import { dodoConfig, paypalConfig, razorpayConfig } from "@/server/payments/config";
+import { cancelDodoSubscription } from "@/server/payments/dodo";
 import { billingFailure, currentUser, sameOrigin } from "@/server/payments/http";
 import { cancelPaypalSubscription } from "@/server/payments/paypal";
 import { cancelRazorpaySubscription } from "@/server/payments/razorpay";
@@ -30,6 +31,12 @@ export async function POST(request: NextRequest) {
       const stopped = row.provider_subscription_id.startsWith("order_") ? { immediate: false } : await cancelRazorpaySubscription(cfg, row.provider_subscription_id);
       // Cancelled during a free trial (never charged): nothing will renew, so the record is `canceled` and access runs to the trial end already stored.
       await applyBillingEvent(admin, { ...base, provider: "razorpay", subscription: { provider_subscription_id: row.provider_subscription_id, status: stopped.immediate ? "canceled" : row.status, cancel_at_period_end: true, canceled_at: now.toISOString() } });
+    } else if (row.provider === "dodo") {
+      const cfg = dodoConfig();
+      if (!cfg) throw new BillingError("not_configured", 503);
+      // Dodo stops renewal at the next billing date; the paid period (or free trial) already stored runs to its end.
+      await cancelDodoSubscription(cfg, row.provider_subscription_id);
+      await applyBillingEvent(admin, { ...base, provider: "dodo", subscription: { provider_subscription_id: row.provider_subscription_id, status: "canceled", cancel_at_period_end: true, canceled_at: now.toISOString() } });
     } else {
       const cfg = paypalConfig();
       if (!cfg) throw new BillingError("not_configured", 503);

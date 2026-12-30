@@ -1,4 +1,5 @@
-import { paypalConfig, razorpayConfig, type PaypalConfig, type RazorpayConfig } from "./config";
+import { dodoConfig, paypalConfig, razorpayConfig, type DodoConfig, type PaypalConfig, type RazorpayConfig } from "./config";
+import { cancelDodoSubscription, getDodoSubscription } from "./dodo";
 import { getPaypalSubscription, cancelPaypalSubscription } from "./paypal";
 import { getRazorpaySubscription, cancelRazorpaySubscription } from "./razorpay";
 import { applyBillingEvent, type Admin, type SubscriptionRow } from "./store";
@@ -22,7 +23,7 @@ const PAYPAL_NOTHING_TO_STOP = new Set(["APPROVAL_PENDING", "CANCELLED", "EXPIRE
  * Deletion is not the same as "cancel at the end of the period": nothing is refunded here, but no further charge may happen.
  * A one-time prepaid order (`order_…`) never renews, so it needs no provider call.
  */
-export async function stopSubscriptionsForDeletion(admin: Admin, userId: string, opts: { fetcher?: typeof fetch; now?: Date; razorpay?: RazorpayConfig | null; paypal?: PaypalConfig | null } = {}): Promise<StopOutcome> {
+export async function stopSubscriptionsForDeletion(admin: Admin, userId: string, opts: { fetcher?: typeof fetch; now?: Date; razorpay?: RazorpayConfig | null; paypal?: PaypalConfig | null; dodo?: DodoConfig | null } = {}): Promise<StopOutcome> {
   const { fetcher, now = new Date() } = opts;
   const { data, error } = await admin.from("billing_subscriptions").select("*").eq("user_id", userId).in("status", [...CHARGEABLE_STATUSES]);
   if (error) return { ok: false, reason: "provider_error" };
@@ -41,6 +42,20 @@ export async function stopSubscriptionsForDeletion(admin: Admin, userId: string,
         if (live && !RAZORPAY_NOTHING_TO_STOP.has(live.status)) {
           await cancelRazorpaySubscription(cfg, row.provider_subscription_id, fetcher, { immediately: true });
           didCancel = true;
+        }
+      } else if (row.provider === "dodo") {
+        // A checkout that never became a subscription (cks_…) cannot charge anyone.
+        if (row.provider_subscription_id.startsWith("sub_")) {
+          const cfg = opts.dodo !== undefined ? opts.dodo : dodoConfig();
+          if (!cfg) return { ok: false, reason: "not_configured" };
+          const live = await getDodoSubscription(cfg, row.provider_subscription_id, fetcher).catch((e) => {
+            if (e instanceof BillingError && e.code === "not_found") return null;
+            throw e;
+          });
+          if (live && !["cancelled", "expired", "failed"].includes(live.status) && !live.cancel_at_next_billing_date) {
+            await cancelDodoSubscription(cfg, row.provider_subscription_id, fetcher);
+            didCancel = true;
+          }
         }
       } else {
         const cfg = opts.paypal !== undefined ? opts.paypal : paypalConfig();

@@ -84,7 +84,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                 <div>
                   <dt className="text-muted">Billing</dt>
                   <dd className="font-medium">
-                    <Money minor={sub.amount_minor} currency={sub.currency} /> {sub.interval === "month" ? "monthly" : "yearly"} via {sub.provider === "razorpay" ? "Razorpay" : "PayPal"}
+                    <Money minor={sub.amount_minor} currency={sub.currency} /> {sub.interval === "month" ? "monthly" : "yearly"} via {sub.provider === "razorpay" ? "Razorpay" : sub.provider === "dodo" ? "Dodo Payments" : "PayPal"}
                   </dd>
                 </div>
               ) : null}

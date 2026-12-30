@@ -35,7 +35,7 @@ export interface SubscriptionRow {
   id: string;
   /** Null once the sign-in identity has been removed: the record is kept, the person is gone. */
   user_id: string | null;
-  provider: "razorpay" | "paypal";
+  provider: "razorpay" | "paypal" | "dodo";
   provider_subscription_id: string;
   interval: Interval;
   amount_minor: number;
@@ -86,7 +86,7 @@ export async function audit(admin: Admin, row: { userId: string | null; provider
  */
 export async function reservePending(
   admin: Admin,
-  args: { userId: string; provider: "razorpay" | "paypal"; interval: Interval },
+  args: { userId: string; provider: "razorpay" | "paypal" | "dodo"; interval: Interval },
   now = new Date(),
 ): Promise<{ existing: SubscriptionRow | null }> {
   if ((await checkoutsInLastHour(admin, args.userId, now)) >= CHECKOUTS_PER_HOUR) throw new BillingError("rate_limited", 429);
@@ -105,7 +105,7 @@ export async function reservePending(
 
 export async function insertPending(
   admin: Admin,
-  row: { userId: string; provider: "razorpay" | "paypal"; providerSubscriptionId: string; interval: Interval; amountMinor: number; currency: string; trialDays?: number; planRef?: string; couponId?: string },
+  row: { userId: string; provider: "razorpay" | "paypal" | "dodo"; providerSubscriptionId: string; interval: Interval; amountMinor: number; currency: string; trialDays?: number; planRef?: string; couponId?: string },
 ): Promise<void> {
   const { error } = await admin.from("billing_subscriptions").insert({
     user_id: row.userId,

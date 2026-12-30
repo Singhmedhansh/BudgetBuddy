@@ -52,7 +52,7 @@ export default async function CheckoutPage() {
         description={trialEligible ? `${one.summary} Start with a ${TRIAL_DAYS}-day free trial, or pay today and start straight away.` : one.summary}
         back={{ href: "/app/billing", label: "Plan and billing" }}
       />
-      {providers.testMode && (providers.razorpay.length > 0 || providers.paypal.length > 0) ? (
+      {providers.testMode && (providers.razorpay.length > 0 || providers.paypal.length > 0 || providers.dodo.length > 0) ? (
         <p role="note" className="mb-6 rounded-md border border-warn/50 bg-warn/10 px-3 py-2.5 text-sm text-warn-text">
           Payments are in test mode. No real money moves, and test cards or sandbox accounts are the only ones that work.
         </p>
@@ -60,11 +60,12 @@ export default async function CheckoutPage() {
       <CheckoutPanel
         razorpay={providers.razorpay}
         paypal={providers.paypal}
+        dodo={providers.dodo}
         paypalTrial={providers.paypalTrial}
-        defaultProvider={profile.country === "IN" ? "razorpay" : "paypal"}
-        prices={{ razorpay: inrPrices, paypal: usdPrices }}
-        savings={{ razorpay: saving("INR"), paypal: saving("USD") }}
-        yearlyPerMonth={{ razorpay: perMonth("INR"), paypal: perMonth("USD") }}
+        defaultProvider={profile.country === "IN" ? (providers.dodo.length ? "dodo_inr" : "razorpay") : providers.dodo.length ? "dodo" : "paypal"}
+        prices={{ razorpay: inrPrices, dodo_inr: inrPrices, paypal: usdPrices, dodo: usdPrices }}
+        savings={{ razorpay: saving("INR"), dodo_inr: saving("INR"), paypal: saving("USD"), dodo: saving("USD") }}
+        yearlyPerMonth={{ razorpay: perMonth("INR"), dodo_inr: perMonth("INR"), paypal: perMonth("USD"), dodo: perMonth("USD") }}
         trial={trialEligible}
         trialDays={TRIAL_DAYS}
         razorpayOneTime={!!rz && isRazorpayOrderMode(rz)}

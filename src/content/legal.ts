@@ -16,7 +16,7 @@ const ONE_AI = AI_ALLOWANCE.pro;
  * feature changes what is collected, stored, sent or charged, update this file in the same change. Prices, the trial and
  * Finn's allowances are read from the plan configuration so the policies cannot disagree with what is offered.
  */
-export const LEGAL_UPDATED = "1 December 2026";
+export const LEGAL_UPDATED = "30 December 2026";
 
 export interface LegalDoc {
   slug: string;
@@ -101,7 +101,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
             "Vercel: hosts the website and the servers that run FinTrack.",
             "PostHog: when enabled, processes pseudonymous milestone events to measure how people set up and use FinTrack and, only if you allow analytics, the pages you open and the features you use in your browser, with every address cut to its path. It receives no bank statements, amounts, merchant names, Finn messages, email addresses or screen recordings from this integration.",
             "Sentry: receives a report when FinTrack itself breaks (the kind of error, the page it happened on and the build). Reports are stripped of amounts, descriptions, statement text, names, emails, cookies and IP addresses before they leave our servers, and are only sent when error monitoring is switched on.",
-            "Razorpay (customers in India) and PayPal (customers elsewhere): take payments for FinTrack One. Card, UPI and bank details go straight to them and never reach FinTrack.",
+            "Dodo Payments (in India and elsewhere, as the seller of record), Razorpay (customers in India) and PayPal (customers elsewhere): take payments for FinTrack One. Card, UPI and bank details go straight to them and never reach FinTrack. Dodo Payments receives your email address and the plan you buy.",
             `AI providers used by ${FINN} and the statement reader, listed in the next section.`,
             "Meta (WhatsApp), only if you choose to link WhatsApp to talk to Finn: messages you send there pass through WhatsApp as they would for any chat.",
           ),
@@ -128,7 +128,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
       {
         heading: "Where your data is stored",
         blocks: [
-          p("Your account and financial records are stored in India, in our database provider's Mumbai region. Some providers we use, including the AI providers and PayPal, may process the specific data sent to them in other countries, under their own security and privacy commitments. We send each one only what it needs for its task."),
+          p("Your account and financial records are stored in India, in our database provider's Mumbai region. Some providers we use, including the AI providers, Dodo Payments and PayPal, may process the specific data sent to them in other countries, under their own security and privacy commitments. We send each one only what it needs for its task."),
         ],
       },
       {
@@ -312,7 +312,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
         heading: "The free plan and the free trial",
         blocks: [
           p(`${planName("free")} costs nothing, so there is nothing to refund. The ${planName("pro")} trial costs nothing either: cancel in Settings, Plan and billing before it ends and no charge is made.`),
-          p(`In India, when you start a free trial, Razorpay takes a ₹${AUTH_CHARGE_INR} authorisation to set up card or UPI autopay and refunds it automatically. It is not a purchase and it is not kept. PayPal takes none.`),
+          p(`If you pay through Razorpay in India, starting a free trial means Razorpay takes a ₹${AUTH_CHARGE_INR} authorisation to set up card or UPI autopay and refunds it automatically. It is not a purchase and it is not kept. PayPal takes none.`),
         ],
       },
       {
@@ -332,7 +332,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
         heading: "How to ask for a refund",
         blocks: [
           { t: "steps", items: ["Open [Contact us](/contact) and choose Billing.", "Tell us the date and amount of the charge and, if you have it, the invoice number from Settings, Plan and billing.", "You get a reference number straight away, and we confirm the outcome as soon as we have checked the charge with the payment provider."] },
-          p("Refunds go back to the original payment method through Razorpay or PayPal. Once issued, Razorpay refunds usually reach you in 5 to 7 working days and PayPal refunds in up to 5 working days, depending on your bank."),
+          p("Refunds go back to the original payment method through Dodo Payments, Razorpay or PayPal. Once issued, Razorpay and Dodo Payments refunds usually reach you in 5 to 10 working days and PayPal refunds in up to 5 working days, depending on your bank."),
         ],
       },
     ],
@@ -411,9 +411,9 @@ export const LEGAL_DOCS: LegalDoc[] = [
         heading: "How payment works",
         blocks: [
           list(
-            "Customers in India pay in INR through Razorpay (UPI, cards and net banking). Customers elsewhere pay in USD through PayPal.",
+            "Customers in India pay in INR by UPI or card, through Dodo Payments or Razorpay. Customers elsewhere pay in USD by card through Dodo Payments, or through PayPal. When you pay through Dodo Payments, Dodo is the seller of record: the price shown includes any tax, and Dodo's name may appear on your statement.",
             "You pay on the provider's own secure checkout. Card, UPI and bank details never reach FinTrack.",
-            `In India, starting a free trial shows a ₹${AUTH_CHARGE_INR} authorisation from Razorpay to set up autopay, which is refunded automatically. It is not a purchase.`,
+            `If you pay through Razorpay in India, starting a free trial shows a ₹${AUTH_CHARGE_INR} authorisation to set up autopay, which is refunded automatically. It is not a purchase.`,
             `Your plan changes only after our servers confirm the payment with the provider. Every payment gets an invoice in Settings, Plan and billing that you can print or save as a PDF.`,
           ),
         ],

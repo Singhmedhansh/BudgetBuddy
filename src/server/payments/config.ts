@@ -8,7 +8,7 @@
  *   PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_WEBHOOK_ID
  */
 export const LIVE_PAYMENTS_ALLOWED = true as boolean;
-export type PaymentProvider = "razorpay" | "paypal";
+export type PaymentProvider = "razorpay" | "paypal" | "dodo";
 
 export interface PaymentsStatus {
   mode: "sandbox" | "live";
@@ -22,13 +22,16 @@ export function paymentsStatus(env: Record<string, string | undefined> = process
   const configured: PaymentProvider[] = [];
   if (env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET) configured.push("razorpay");
   if (env.PAYPAL_CLIENT_ID && env.PAYPAL_CLIENT_SECRET) configured.push("paypal");
-  const live = (env.RAZORPAY_KEY_ID ?? "").startsWith("rzp_live_") || (env.PAYPAL_ENVIRONMENT ?? "").trim().toLowerCase() === "live";
+  if (dodoConfig(env)) configured.push("dodo");
+  const live = (env.RAZORPAY_KEY_ID ?? "").startsWith("rzp_live_") || (env.PAYPAL_ENVIRONMENT ?? "").trim().toLowerCase() === "live" || dodoConfig(env)?.mode === "live";
   return { mode: live ? "live" : "sandbox", configured, checkoutOpen: LIVE_PAYMENTS_ALLOWED && configured.length > 0 };
 }
 
 // ───────────── provider configuration (server only) ─────────────
 // Razorpay:  RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET,
 //            RAZORPAY_PLAN_ID_ONE_MONTHLY (and optionally RAZORPAY_PLAN_ID_ONE_YEARLY)
+// Dodo:      DODO_PAYMENTS_API_KEY, DODO_PAYMENTS_WEBHOOK_KEY, DODO_PAYMENTS_ENVIRONMENT=test_mode|live_mode, DODO_BRAND_ID (optional)
+//            Products are created by the server the first time they are needed (billing_provider_products).
 // PayPal:    PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_WEBHOOK_ID, PAYPAL_ENVIRONMENT=sandbox|live,
 //            PAYPAL_PLAN_ID_ONE_MONTHLY (and optionally PAYPAL_PLAN_ID_ONE_YEARLY)
 // Plans are created once in each provider's dashboard (or with scripts/billing), so the price a customer is charged
@@ -101,6 +104,34 @@ export function paypalConfig(env: Env = process.env, liveAllowed: boolean = LIVE
   };
 }
 
+export interface DodoConfig {
+  apiKey: string;
+  webhookKey: string | undefined;
+  mode: "test" | "live";
+  baseUrl: string;
+  /** The Dodo brand FinTrack sells under, when the account has more than one (AI Compass shares it). */
+  brandId: string | undefined;
+}
+
+/**
+ * Dodo Payments credentials, or null. Live only when DODO_PAYMENTS_ENVIRONMENT=live_mode, as on AI Compass. A key whose prefix
+ * names the other mode is refused, so a test key cannot pose as live or the other way round.
+ */
+export function dodoConfig(env: Env = process.env, liveAllowed: boolean = LIVE_PAYMENTS_ALLOWED): DodoConfig | null {
+  const apiKey = trim(env.DODO_PAYMENTS_API_KEY);
+  if (!apiKey) return null;
+  const mode = trim(env.DODO_PAYMENTS_ENVIRONMENT) === "live_mode" ? "live" : "test";
+  if (mode === "live" && !liveAllowed) return null;
+  if ((mode === "live" && apiKey.startsWith("dodo_test_")) || (mode === "test" && apiKey.startsWith("dodo_live_"))) return null;
+  return {
+    apiKey,
+    webhookKey: trim(env.DODO_PAYMENTS_WEBHOOK_KEY),
+    mode,
+    baseUrl: mode === "live" ? "https://live.dodopayments.com" : "https://test.dodopayments.com",
+    brandId: trim(env.DODO_BRAND_ID),
+  };
+}
+
 /**
  * The BILLING_ENABLED switch (default on). Set it to false, 0, off or no to launch with FinTrack Free only: pricing shows the Free plan,
  * trial and upgrade buttons are hidden, and the checkout routes answer "not available yet". People who already pay can still see and
@@ -112,13 +143,17 @@ export function billingEnabled(env: Env = process.env): boolean {
 }
 
 /** What the UI may know: which providers can start a checkout right now. Never keys, ids or modes of secrets. */
-export function checkoutProviders(env: Env = process.env): { razorpay: Interval[]; paypal: Interval[]; paypalTrial: Interval[]; testMode: boolean } {
-  if (!billingEnabled(env)) return { razorpay: [], paypal: [], paypalTrial: [], testMode: false };
+export function checkoutProviders(env: Env = process.env): { razorpay: Interval[]; paypal: Interval[]; paypalTrial: Interval[]; dodo: Interval[]; testMode: boolean } {
+  if (!billingEnabled(env)) return { razorpay: [], paypal: [], paypalTrial: [], dodo: [], testMode: false };
   const rz = razorpayConfig(env);
   const pp = paypalConfig(env);
   const intervals = (c: { planIds: Partial<Record<Interval, string>> } | null) => (c ? (Object.entries(c.planIds).filter(([, v]) => v).map(([k]) => k) as Interval[]) : []);
   // Razorpay with no plan ids configured sells one-time prepaid periods (Standard Checkout with the Orders API).
   const razorpay: Interval[] = rz ? (isRazorpayOrderMode(rz) ? ["month", "year"] : intervals(rz)) : [];
   const paypalTrial = pp ? (Object.entries(pp.trialPlanIds ?? {}).filter(([, v]) => v).map(([k]) => k) as Interval[]) : [];
-  return { razorpay, paypal: intervals(pp), paypalTrial, testMode: [rz, pp].some((c) => c && c.mode === "sandbox") };
+  const dd = dodoConfig(env);
+  // Dodo sells both periods in both currencies: its products are created on demand from src/config/plans.ts.
+  const dodo: Interval[] = dd ? ["month", "year"] : [];
+  // Dodo takes UPI and Indian cards, so it replaces Razorpay at checkout once it is set up (Razorpay keeps any subscription it already holds).
+  return { razorpay: dd ? [] : razorpay, paypal: intervals(pp), paypalTrial, dodo, testMode: [rz && !dd ? rz : null, pp].some((c) => c && c.mode === "sandbox") || dd?.mode === "test" };
 }

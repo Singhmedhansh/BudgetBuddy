@@ -13,7 +13,7 @@ export const metadata: Metadata = BILLING_ON ? staticPageMetadata("pricing") : {
 const QUESTIONS = [
   { q: "What does FinTrack One cost?", a: `${MONTHLY_INR} a month or ${YEARLY_INR} a year in India, and ${MONTHLY_USD} a month or ${YEARLY_USD} a year elsewhere.` },
   { q: `How does the ${TRIAL_DAYS}-day free trial work?`, a: `You add a payment method (card, UPI or PayPal) and nothing is charged for the plan that day. When the ${TRIAL_DAYS} days end you are charged automatically for the plan you chose. Cancel before then in Settings, Plan and billing, and you are not charged.` },
-  { q: "Is anything taken when the trial starts?", a: `In India, Razorpay takes a ₹${AUTH_CHARGE_INR} authorisation to set up your card or UPI autopay, and refunds it automatically. PayPal takes none.` },
+  { q: "Is anything taken when the trial starts?", a: `If you pay through Razorpay in India, it takes a ₹${AUTH_CHARGE_INR} authorisation to set up your card or UPI autopay and refunds it automatically. PayPal takes none. With Dodo Payments, its checkout page shows anything it needs before you confirm.` },
   { q: "Is recording what I spend limited?", a: "No. Telling Finn what you spent never counts against your message allowance, on either plan." },
 ];
 

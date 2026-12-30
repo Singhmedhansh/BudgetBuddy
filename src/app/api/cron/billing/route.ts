@@ -1,7 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/server/admin";
-import { paypalConfig, razorpayConfig } from "@/server/payments/config";
+import { dodoConfig, paypalConfig, razorpayConfig } from "@/server/payments/config";
+import { syncDodoSubscription } from "@/server/payments/dodo";
 import { syncPaypalSubscription } from "@/server/payments/paypal";
 import { reconcileRazorpaySubscription, syncRazorpayOrder } from "@/server/payments/razorpay";
 import { applyBillingEvent, expireStalePending, type SubscriptionRow } from "@/server/payments/store";
@@ -35,6 +36,7 @@ export async function GET(request: NextRequest) {
   const { data } = await admin.from("billing_subscriptions").select("*").in("status", ["active", "past_due", "canceled"]).not("user_id", "is", null).order("updated_at", { ascending: true }).limit(200);
   const rz = razorpayConfig();
   const pp = paypalConfig();
+  const dd = dodoConfig();
   const out = { swept: Number(swept ?? 0), pendingExpired: 0, checked: 0, updated: 0, failed: 0 };
   try {
     out.pendingExpired = await expireStalePending(admin);
@@ -44,7 +46,10 @@ export async function GET(request: NextRequest) {
   for (const row of (data ?? []) as SubscriptionRow[]) {
     try {
       const eventId = `reconcile:${row.provider_subscription_id}:${day}`;
-      const ev = row.provider === "paypal" ? (pp ? await syncPaypalSubscription(pp, row, { eventId, eventType: "reconcile" }) : null) : rz ? await reconcileRazorpaySubscription(rz, row, eventId) : null;
+      const ev =
+        row.provider === "paypal" ? (pp ? await syncPaypalSubscription(pp, row, { eventId, eventType: "reconcile" }) : null)
+          : row.provider === "dodo" ? (dd && row.provider_subscription_id.startsWith("sub_") ? await syncDodoSubscription(dd, admin, row, { eventId, eventType: "reconcile" }) : null)
+            : rz ? await reconcileRazorpaySubscription(rz, row, eventId) : null;
       if (!ev) continue;
       out.checked++;
       if ((await applyBillingEvent(admin, ev)) === "applied") out.updated++;

@@ -22,7 +22,7 @@ export function invoiceSeller(env: Record<string, string | undefined> = process.
 
 export interface InvoicePayment {
   id: string;
-  provider: "razorpay" | "paypal";
+  provider: "razorpay" | "paypal" | "dodo";
   provider_payment_id: string;
   provider_order_id?: string | null;
   amount_minor: number;
@@ -47,7 +47,7 @@ export interface Invoice {
   period: { start: string | null; end: string | null };
   amountMinor: number;
   currency: string;
-  provider: "Razorpay" | "PayPal";
+  provider: "Razorpay" | "PayPal" | "Dodo Payments";
   providerPaymentId: string;
 }
 
@@ -75,7 +75,7 @@ export function buildInvoice(payment: InvoicePayment, sub: InvoiceSubscription |
     period: { start: sub?.current_period_start ?? null, end: sub?.current_period_end ?? null },
     amountMinor: payment.amount_minor,
     currency: payment.currency,
-    provider: payment.provider === "razorpay" ? "Razorpay" : "PayPal",
+    provider: payment.provider === "razorpay" ? "Razorpay" : payment.provider === "dodo" ? "Dodo Payments" : "PayPal",
     providerPaymentId: payment.provider_payment_id,
   };
 }
