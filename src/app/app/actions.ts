@@ -312,6 +312,7 @@ async function createBudgetActionImpl(_: ActionState | undefined, form: FormData
     await supabase.from("budgets").delete().eq("id", budget.id); // do not leave an empty budget behind
     return { error: friendlyDbError(allocErr.message) };
   }
+  captureProductEvent("budget created", user.id, space.is_sample);
   revalidatePath("/app", "layout");
   redirect("/app/budgets");
 }

@@ -10,6 +10,7 @@ import { parseDate } from "@/domain/recurrence";
 import { atLeast, requireSpace } from "@/server/context";
 import { friendlyDbError } from "@/server/ledger-write";
 import { todayFor } from "@/server/planning";
+import { captureProductEvent } from "@/server/posthog";
 
 export interface PlanState {
   error?: string;
@@ -69,6 +70,7 @@ async function createGoalImpl(form: FormData): Promise<PlanState> {
     created_by: user.id,
   });
   if (error) return { error: friendlyDbError(error.message) };
+  captureProductEvent("goal created", user.id, space.is_sample);
   return {};
 }
 export async function createGoalAction(_: PlanState | undefined, form: FormData): Promise<PlanState> {

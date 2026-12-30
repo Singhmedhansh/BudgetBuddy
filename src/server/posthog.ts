@@ -8,6 +8,9 @@ type ProductEvent =
   | "transaction recorded"
   | "statement imported"
   | "finn transaction recorded"
+  | "budget created"
+  | "goal created"
+  | "active day"
   | "checkout started"
   | "checkout returned";
 
