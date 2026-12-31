@@ -31,6 +31,8 @@ export async function POST(request: NextRequest) {
     const { existing } = await reservePending(admin, { userId: session.user.id, provider: "dodo", interval });
     // An unfinished Dodo checkout is not reused: a fresh session is cheap, and the old one simply lapses.
     if (existing) await admin.from("billing_subscriptions").update({ status: "expired" }).eq("id", existing.id);
+    // Any other unfinished Dodo checkout of theirs lapses too, whatever its period, so a later subscription is tied to this one.
+    await admin.from("billing_subscriptions").update({ status: "expired" }).eq("user_id", session.user.id).eq("provider", "dodo").eq("status", "pending").like("provider_subscription_id", "cks_%");
     const trialDays = body.data.startNow === true ? 0 : (await trialEligible(admin, session.user.id)) ? TRIAL_DAYS : 0;
 
     const origin = await siteUrl();

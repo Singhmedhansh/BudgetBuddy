@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { checkoutProviders, dodoConfig } from "./config";
-import { checkoutBody, dodoEventTarget, dodoPaymentPatch, dodoSubscriptionPatch, productBody, verifyDodoWebhook, DODO_REQUIRED_EVENTS } from "./dodo";
+import { checkoutBody, dodoEventTarget, dodoPaymentPatch, dodoSubscriptionPatch, linkDodoSubscription, productBody, syncDodoSubscription, verifyDodoWebhook, DODO_REQUIRED_EVENTS } from "./dodo";
 
 const SECRET_BYTES = Buffer.from("fintrack-dodo-test-secret-32bytes!!");
 const SECRET = `whsec_${SECRET_BYTES.toString("base64")}`;
@@ -82,5 +82,55 @@ describe("Dodo webhook", () => {
   it("lists the events to switch on in Dodo", () => {
     expect(DODO_REQUIRED_EVENTS).toContain("subscription.active");
     expect(DODO_REQUIRED_EVENTS).toContain("payment.succeeded");
+  });
+});
+
+// A tiny stand-in for the Supabase client: enough for the product and subscription reads the linking code makes.
+function fakeAdmin(tables: Record<string, Record<string, unknown>[]>) {
+  const updates: { table: string; patch: Record<string, unknown>; where: Record<string, unknown> }[] = [];
+  const from = (table: string) => {
+    const where: Record<string, unknown> = {};
+    const likes: Record<string, string> = {};
+    let patch: Record<string, unknown> | null = null;
+    const rows = () =>
+      (tables[table] ?? []).filter((r) => Object.entries(where).every(([k, v]) => r[k] === v) && Object.entries(likes).every(([k, v]) => String(r[k]).startsWith(v.replace("%", ""))));
+    const q: Record<string, unknown> = {
+      select: () => q, gte: () => q, order: () => q, limit: () => q,
+      eq: (k: string, v: unknown) => ((where[k] = v), q),
+      like: (k: string, v: string) => ((likes[k] = v), q),
+      update: (p: Record<string, unknown>) => ((patch = p), q),
+      maybeSingle: async () => {
+        const hit = rows()[0] ?? null;
+        if (patch && hit) { updates.push({ table, patch, where: { ...where } }); Object.assign(hit, patch); }
+        return { data: hit };
+      },
+      then: (res: (v: { data: unknown[] }) => unknown) => res({ data: rows() }),
+    };
+    return q;
+  };
+  return { admin: { from } as never, updates };
+}
+
+describe("Dodo subscription linking", () => {
+  const cfg = { mode: "live", apiKey: "k", baseUrl: "https://live.dodopayments.com", webhookKey: null, brandId: null } as never;
+  const sub = { subscription_id: "sub_abc123def", product_id: "pdt_monthinr", currency: "USD", status: "active", created_at: new Date().toISOString(), metadata: { fintrack_user: "u1" }, customer: { email: "a@b.co" } };
+  const fetcher = (async () => new Response(JSON.stringify(sub), { status: 200 })) as unknown as typeof fetch;
+
+  it("ties the subscription to the checkout for its own product, even when Dodo reports it in dollars", async () => {
+    const now = new Date().toISOString();
+    const { admin } = fakeAdmin({
+      billing_provider_products: [
+        { provider: "dodo", mode: "live", ref: "one:year:USD", product_id: "pdt_yearusd" },
+        { provider: "dodo", mode: "live", ref: "one:month:INR", product_id: "pdt_monthinr" },
+      ],
+      billing_subscriptions: [
+        { id: "r-year", provider: "dodo", user_id: "u1", provider_subscription_id: "cks_yearusd1", interval: "year", currency: "USD", created_at: now },
+        { id: "r-month", provider: "dodo", user_id: "u1", provider_subscription_id: "cks_monthinr1", interval: "month", currency: "INR", created_at: now },
+      ],
+    });
+    const linked = await linkDodoSubscription(cfg, admin, { userId: "u1", email: "a@b.co", subscriptionId: "sub_abc123def" }, fetcher);
+    expect(linked).toMatchObject({ id: "r-month", provider_subscription_id: "sub_abc123def" });
+    const ev = await syncDodoSubscription(cfg, admin, linked!, { eventId: "e1", eventType: "subscription.active" }, {}, fetcher);
+    expect(ev.subscription).toMatchObject({ status: "active", provider_subscription_id: "sub_abc123def" });
   });
 });

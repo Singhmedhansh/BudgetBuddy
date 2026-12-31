@@ -246,8 +246,9 @@ export async function syncDodoSubscription(
   if (!row.user_id) throw new BillingError("owner_mismatch", 403);
   const sub = await getDodoSubscription(cfg, row.provider_subscription_id, fetcher);
   const products = await knownProducts(cfg, admin, row.interval, row.currency);
+  // The product pins the plan, period, price and currency. Dodo reports a subscription's currency as the account's settlement
+  // currency (US dollars here) even when the customer pays in rupees, so the subscription's own currency is not compared.
   if (!products.includes(sub.product_id)) throw new BillingError("plan_mismatch");
-  if (sub.currency !== row.currency) throw new BillingError("amount_mismatch");
   const owner = sub.metadata?.fintrack_user;
   if (typeof owner === "string" && owner && owner !== row.user_id) throw new BillingError("owner_mismatch", 403);
   return { provider: "dodo", eventId: ids.eventId, eventType: ids.eventType, eventAt: new Date(), userId: row.user_id, subscription: dodoSubscriptionPatch(sub), payment: extra.payment ?? null };
@@ -287,7 +288,8 @@ export async function linkDodoSubscription(
       proven = sub.customer.email.trim().toLowerCase() === args.email.trim().toLowerCase() && Date.parse(sub.created_at) >= Date.parse(row.created_at) - 60_000;
     }
     if (!proven) continue;
-    if (sub.currency !== row.currency) continue;
+    // Tie it only to the checkout for the same product: one person can have opened more than one checkout.
+    if (!(await knownProducts(cfg, admin, row.interval, row.currency)).includes(sub.product_id)) continue;
     const { data: moved } = await admin.from("billing_subscriptions").update({ provider_subscription_id: args.subscriptionId }).eq("id", row.id).eq("provider_subscription_id", row.provider_subscription_id).select("*").maybeSingle();
     return (moved as SubscriptionRow | null) ?? null;
   }
